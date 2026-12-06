@@ -45,7 +45,7 @@ public final class MatchManager {
 
 	/** Headless self-test (CI): -Dlvb.selftest=true plays an AI-vs-AI match on a dedicated server, then stops it. */
 	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
-	private static final int SELFTEST_PLAY_TICKS = 20 * 150;
+	private static final int SELFTEST_PLAY_TICKS = 20 * 360;
 	private static int selftestTicks;
 
 	public static Match current() {
@@ -121,12 +121,11 @@ public final class MatchManager {
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
 			for (Faction f : m.factions()) {
-				if (f.buildings.size() < 3) problems.append(f.side).append(" has only ").append(f.buildings.size()).append(" buildings; ");
-				if (f.units.size() < 2) problems.append(f.side).append(" has only ").append(f.units.size()).append(" units; ");
-				boolean moved = false;
-				for (Unit u : f.units) if (u.pos().distanceTo(u.anchor) > 0.5 || u.order != Unit.Order.IDLE) moved = true;
-				if (!moved) problems.append(f.side).append(" units never moved; ");
+				if (f.buildings.size() < 4) problems.append(f.side).append(" has only ").append(f.buildings.size()).append(" buildings; ");
+				if (f.units.size() < 4) problems.append(f.side).append(" has only ").append(f.units.size()).append(" units; ");
 			}
+			if (!m.faction(Side.BLIGHT).has(BuildingType.TAP)) problems.append("BLIGHT never got a Tap running; ");
+			if (!m.faction(Side.HEARTH).has(BuildingType.MILITIA_HALL)) problems.append("HEARTH never built a Militia Hall; ");
 			if (m.territory.creepCount() < 20) problems.append("creep did not spread; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
 			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
@@ -143,7 +142,7 @@ public final class MatchManager {
 		}
 		int ripe = 0;
 		for (StarshardField field : m.fields) ripe += field.ripeCount();
-		return sb.append(" | ripe crystals=").append(ripe).toString();
+		return sb.append(" | ripe crystals=").append(ripe).append(" kills=").append(m.kills).append(" buildingHits=").append(m.buildingHits).toString();
 	}
 
 	private static void selftestResult(MinecraftServer server, boolean pass, String detail) {

@@ -25,8 +25,8 @@ public class AiCommander {
 			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
 
 	private static final BuildingType[] BLIGHT_ORDER = {
-			BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.GRAVEYARD, BuildingType.HEART_NODE,
-			BuildingType.BROOD_NEST, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.TAP,
+			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST,
+			BuildingType.BONE_SPIRE, BuildingType.TAP,
 			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
@@ -94,7 +94,12 @@ public class AiCommander {
 			seen[t.ordinal()]++;
 			if (f.count(t) < seen[t.ordinal()]) {
 				if (!f.canBuild(t)) return null; // wait for prerequisites
-				if (t == BuildingType.TAP && freeFieldForTap() == null) continue;
+				if (t == BuildingType.TAP) {
+					StarshardField field = freeFieldForTap();
+					if (field == null) continue;
+					// Creep doesn't reach the field yet: grow a Heart Node toward it first.
+					if (!creepReaches(field) && f.count(BuildingType.HEART_NODE) < 8) return BuildingType.HEART_NODE;
+				}
 				return t;
 			}
 		}
@@ -130,7 +135,8 @@ public class AiCommander {
 		double maxR = 30;
 		if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
 				|| (type == BuildingType.PYLON)) {
-			StarshardField target = type == BuildingType.TAP ? freeFieldForTap() : nearestUnclaimedField();
+			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null
+					? freeFieldForTap() : nearestUnclaimedField();
 			if (target != null) goal = Vec3.atCenterOf(target.core);
 			maxR = 60;
 		}
@@ -161,6 +167,14 @@ public class AiCommander {
 			}
 		}
 		return best;
+	}
+
+	private boolean creepReaches(StarshardField field) {
+		int cx = field.core.getX(), cz = field.core.getZ();
+		for (int dx = -10; dx <= 10; dx += 2)
+			for (int dz = -10; dz <= 10; dz += 2)
+				if (dx * dx + dz * dz <= 100 && match.creepNear(cx + dx, cz + dz, 4)) return true;
+		return false;
 	}
 
 	/** Quick rejection before the full placement check. */

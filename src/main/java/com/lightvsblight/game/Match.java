@@ -599,11 +599,17 @@ public class Match {
 		return m;
 	}
 
+	public int kills;
+	public int buildingHits;
+
 	public void damageUnit(Unit target, float amount, Unit attacker) {
 		if (!target.alive()) return;
 		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
-		if (!target.alive()) onKill(attacker.faction, target);
+		if (!target.alive()) {
+			kills++;
+			onKill(attacker.faction, target);
+		}
 	}
 
 	private void onKill(Faction killer, Unit victim) {
@@ -615,6 +621,7 @@ public class Match {
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
 		b.hp -= amount;
+		buildingHits++;
 		b.lastHurtTick = tick;
 		b.faction.announceUnderAttack(b.center());
 		if (b.hp <= 0) destroyBuilding(b);

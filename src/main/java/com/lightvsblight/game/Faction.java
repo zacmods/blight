@@ -15,7 +15,7 @@ public class Faction {
 	/** Player in command, or null when the AI runs this side. */
 	public UUID commander;
 	public AiCommander ai;
-	public int shards = 1200;
+	public int shards = 2000;
 	public final List<Unit> units = new ArrayList<>();
 	public final List<Building> buildings = new ArrayList<>();
 	public final EnumSet<Research> research = EnumSet.noneOf(Research.class);

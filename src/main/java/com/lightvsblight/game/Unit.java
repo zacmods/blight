@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 public class Unit {
 	public enum Order { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, REPAIR }
 
-	public static final int CARRY_MAX = 4;
+	public static final int CARRY_MAX = 5;
 
 	public Mob mob;
 	public final UnitType type;
