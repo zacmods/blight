@@ -21,7 +21,12 @@ public class StarshardField {
 	public static final int RIPE = 3;
 	public static final int VALUE = 25;
 	/** Seconds a Tap needs to drink one ripe cluster sitting on creep. */
-	public static final int DRAIN_SECONDS = 10;
+	public static final int DRAIN_SECONDS = 8;
+	/** Seconds a greedy Tap needs per crystal, whatever its stage. */
+	public static final int GREEDY_DRAIN_SECONDS = 4;
+	public static final int DORMANT_TICKS = 20 * 120;
+	/** Creep can't survive this close to a dormant core. */
+	public static final double DORMANT_RADIUS = 9.5;
 
 	private static final Block[] STAGES = {Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD, Blocks.AMETHYST_CLUSTER};
 
@@ -31,6 +36,12 @@ public class StarshardField {
 	public int[] stage;
 	public int[] drain;
 	public Unit[] reservedBy;
+	/** Match tick until which the field is dormant (stripped bare by Greedy Roots): no growth, no creep. */
+	public int dormantUntil = -1;
+
+	public boolean isDormant(int tick) {
+		return tick < dormantUntil;
+	}
 
 	public StarshardField(int index, BlockPos core) {
 		this.index = index;
@@ -81,11 +92,15 @@ public class StarshardField {
 	/** Called once per second. */
 	public void tickGrowth(Match match, RandomSource random) {
 		ServerLevel level = match.level;
+		boolean dormant = isDormant(match.tick);
+		if (dormant && random.nextInt(3) == 0) {
+			Fx.burst(level, ParticleTypes.SMOKE, Vec3.atCenterOf(core).add(0, 1.5, 0), 6, 3, 0.01);
+		}
 		for (int i = 0; i < crystals.size(); i++) {
 			if (reservedBy[i] != null && (!reservedBy[i].alive() || reservedBy[i].harvestTarget != this)) reservedBy[i] = null;
 			// Make sure the crystal is still there (an explosion or another mod could remove it).
 			if (!level.getBlockState(crystals.get(i)).is(STAGES[stage[i]])) setBlock(level, i);
-			if (stage[i] < RIPE && random.nextFloat() < 0.11f) {
+			if (!dormant && stage[i] < RIPE && random.nextFloat() < 0.11f) {
 				stage[i]++;
 				setBlock(level, i);
 				if (stage[i] == RIPE) {
@@ -117,12 +132,18 @@ public class StarshardField {
 		return VALUE;
 	}
 
-	/** The Blight's Tap slowly drinks ripe clusters that sit on creep. Called once per second per Tap. Returns shards. */
-	public int tickDrain(Match match, Building tap) {
+	/**
+	 * The Blight's Tap drinks crystals that sit on creep. Normally only ripe clusters; with Greedy Roots it drinks
+	 * any stage for less value, and a field stripped bare goes dormant. Called once per second per Tap. Returns shards.
+	 */
+	public int tickDrain(Match match, Building tap, boolean greedy) {
+		if (isDormant(match.tick)) return 0;
 		int gained = 0;
+		boolean drankAny = false;
 		for (int i = 0; i < crystals.size(); i++) {
 			BlockPos c = crystals.get(i);
-			if (stage[i] != RIPE || !match.territory.isCreep(c.getX(), c.getZ())) {
+			boolean drinkable = greedy ? stage[i] >= 1 : stage[i] == RIPE;
+			if (!drinkable || !match.territory.isCreep(c.getX(), c.getZ())) {
 				drain[i] = 0;
 				continue;
 			}
@@ -130,12 +151,23 @@ public class StarshardField {
 			if (drain[i] % 3 == 0) {
 				Fx.line(match.level, ParticleTypes.SCULK_SOUL, Vec3.atCenterOf(c), tap.center().add(0, 2, 0), 1.5);
 			}
-			if (drain[i] >= DRAIN_SECONDS) {
+			if (drain[i] >= (greedy ? GREEDY_DRAIN_SECONDS : DRAIN_SECONDS)) {
+				gained += greedy ? stage[i] * 6 : VALUE;
 				drain[i] = 0;
 				stage[i] = 0;
+				drankAny = true;
 				setBlock(match.level, i);
 				Fx.burst(match.level, ParticleTypes.SCULK_SOUL, Vec3.atCenterOf(c), 6, 0.3, 0.03);
-				gained += VALUE;
+			}
+		}
+		if (greedy && drankAny) {
+			int bare = 0;
+			for (int s : stage) if (s == 0) bare++;
+			if (bare >= crystals.size() * 0.8) {
+				dormantUntil = match.tick + DORMANT_TICKS;
+				Fx.burst(match.level, ParticleTypes.LARGE_SMOKE, Vec3.atCenterOf(core).add(0, 1, 0), 40, 4, 0.02);
+				match.announce(tap.faction, "Field stripped bare: it has gone dormant and the creep over it is withering", "block.sculk_catalyst.bloom");
+				match.announce(tap.faction.enemy(), "A Starshard field has gone dormant", "");
 			}
 		}
 		return gained;

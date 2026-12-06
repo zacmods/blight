@@ -20,6 +20,7 @@ loom {
 			server()
 			name = "Selftest"
 			vmArg "-Dlvb.selftest=true"
+			vmArg "-Dlvb.selftest.seed=${project.findProperty('lvb.seed') ?: '42'}"
 			runDir "run-selftest"
 		}
 	}

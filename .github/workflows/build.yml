@@ -10,38 +10,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
-
       - uses: gradle/actions/setup-gradle@v4
-
       - name: Build
         run: |
           chmod +x gradlew
           ./gradlew build --stacktrace
-
-      - name: AI vs AI self-test (headless server)
-        run: |
-          mkdir -p run-selftest
-          echo "eula=true" > run-selftest/eula.txt
-          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-selftest/server.properties
-          timeout -k 30 900 ./gradlew runSelftest --console=plain --no-daemon > selftest.log 2>&1 || true
-          grep -E -A 25 "LVB SELFTEST|ERROR|Exception" selftest.log | grep -v "^\s*at java\." | head -150
-          grep -q "LVB SELFTEST PASS" selftest.log
-
-      - name: Upload self-test log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: selftest-log
-          path: selftest.log
-
       - name: Upload mod jar
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: light-vs-blight
           path: build/libs/*.jar
+
+  selftest:
+    # Plays an 8-minute AI-vs-AI match on a headless server for several terrain seeds.
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7, 1234]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: AI vs AI self-test
+        run: |
+          chmod +x gradlew
+          mkdir -p run-selftest
+          echo "eula=true" > run-selftest/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-selftest/server.properties
+          timeout -k 30 900 ./gradlew runSelftest --console=plain --no-daemon -Plvb.seed=${{ matrix.seed }} > selftest.log 2>&1 || true
+          grep -E -A 25 "LVB SELFTEST|ERROR|Exception" selftest.log | grep -v "^\s*at java\." | head -150
+          grep -q "LVB SELFTEST PASS" selftest.log
+      - name: Upload self-test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-log-${{ matrix.seed }}
+          path: selftest.log

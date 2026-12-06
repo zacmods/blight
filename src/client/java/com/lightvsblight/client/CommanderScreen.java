@@ -42,7 +42,7 @@ public class CommanderScreen extends Screen {
 	private static final int C_SELECT = 0xFF6CF0FF;
 	private static final int C_CRYSTAL = 0xFFB67CFF;
 
-	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON }
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL }
 
 	private record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
 		boolean contains(double mx, double my) {
@@ -65,6 +65,8 @@ public class CommanderScreen extends Screen {
 	private long leaveArmedAt;
 	private String hoverTip = "";
 	private CommanderCamera.Basis basis;
+	/** Wall mode: the first corner, or null until it's clicked. */
+	private Vec3 wallStart;
 
 	public CommanderScreen() {
 		super(Component.literal("Commander"));
@@ -122,6 +124,7 @@ public class CommanderScreen extends Screen {
 		}
 		drawDragBox(g);
 		drawPlacementGhost(g, mc, view);
+		drawWallGhost(g, mc, view);
 		drawAnnouncements(g);
 		if (view != null) {
 			drawSidebar(g, view);
@@ -146,8 +149,11 @@ public class CommanderScreen extends Screen {
 		for (MatchView.FieldEntry f : view.fields) {
 			double[] s = project(new Vec3(f.x() + 0.5, f.y() + 3.5, f.z() + 0.5));
 			if (s == null) continue;
-			String label = f.ripe() + "/" + f.total();
-			g.centeredText(font, label, (int) s[0], (int) s[1], C_CRYSTAL);
+			if (f.dormant()) {
+				g.centeredText(font, "dormant", (int) s[0], (int) s[1], C_DIM);
+			} else {
+				g.centeredText(font, f.ripe() + "/" + f.total(), (int) s[0], (int) s[1], C_CRYSTAL);
+			}
 		}
 		// light zones: faint rings so you can see where the creep can't go
 		for (MatchView.BuildingEntry b : view.buildings) {
@@ -171,7 +177,7 @@ public class CommanderScreen extends Screen {
 			}
 			if (b.status() == MatchView.BuildingEntry.STATUS_BUILDING) {
 				g.centeredText(font, (int) (b.progress() * 100) + "%", cx, top - 10, C_WARN);
-			} else if (b.status() == MatchView.BuildingEntry.STATUS_OFFLINE && mine) {
+			} else if (b.status() == MatchView.BuildingEntry.STATUS_OFFLINE && mine && !BuildingType.values()[b.type()].isWall()) {
 				g.centeredText(font, ClientMatch.side == Side.HEARTH ? "NO POWER" : "STARVING", cx, top - 10, C_BAD);
 			} else if (mine && b.queueSize() > 0) {
 				g.fill(cx - 16, top - 4, cx - 16 + (int) (32 * b.queueProgress()), top - 2, C_GOOD);
@@ -290,6 +296,23 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	private void drawWallGhost(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
+		if (mode != Mode.WALL || view == null || overUi(mouseX, mouseY)) return;
+		Vec3 hit = CommanderCamera.pickGround(mc, basis, mouseX, mouseY, this.width, this.height);
+		if (hit == null) return;
+		Vec3 from = wallStart != null ? wallStart : hit;
+		double len = Math.max(Math.abs(Math.floor(hit.x) - Math.floor(from.x)), Math.abs(Math.floor(hit.z) - Math.floor(from.z))) + 1;
+		int cost = (int) Math.min(48, len) * BuildingType.WALL.cost;
+		double[] a = project(new Vec3(Math.floor(from.x) + 0.5, from.y + 0.1, Math.floor(from.z) + 0.5));
+		double[] b = project(new Vec3(Math.floor(hit.x) + 0.5, hit.y + 0.1, Math.floor(hit.z) + 0.5));
+		double[] at = project(new Vec3(Math.floor(from.x) + 0.5, from.y + 3, Math.floor(from.z) + 0.5));
+		double[] bt = project(new Vec3(Math.floor(hit.x) + 0.5, hit.y + 3, Math.floor(hit.z) + 0.5));
+		int color = view.shards >= cost ? 0xFFB8C0C8 : C_BAD;
+		if (a != null && b != null) line(g, a[0], a[1], b[0], b[1], color);
+		if (at != null && bt != null) line(g, at[0], at[1], bt[0], bt[1], color & 0x80FFFFFF);
+		if (wallStart != null) g.text(font, "\u2726" + cost, (int) mouseX + 10, (int) mouseY + 20, view.shards >= cost ? C_CRYSTAL : C_BAD);
+	}
+
 	private boolean clientValid(MatchView view, BuildingType type, int minX, int minZ, int maxX, int maxZ) {
 		if (minX < view.arenaMinX + 6 || minZ < view.arenaMinZ + 6 || maxX > view.arenaMinX + view.arenaSize - 6 || maxZ > view.arenaMinZ + view.arenaSize - 6) return false;
 		for (MatchView.BuildingEntry b : view.buildings) {
@@ -349,6 +372,7 @@ public class CommanderScreen extends Screen {
 	private void drawCursorHint(GuiGraphicsExtractor g) {
 		String hint = switch (mode) {
 			case PLACE -> "Left-click to place, right-click or Esc to cancel";
+			case WALL -> wallStart == null ? "Wall: click where it starts" : "Wall: click where it ends (Esc to stop)";
 			case ATTACK_MOVE -> "Attack-move: left-click a destination";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			default -> "";
@@ -522,8 +546,17 @@ public class CommanderScreen extends Screen {
 			tip.append('.');
 		}
 		tip.append(" Right-click cancels.");
+		if (t.isWall()) {
+			tip.setLength(0);
+			tip.append(t.displayName).append(" (\u2726").append(t.cost).append(" per block). ").append(t.description);
+		}
 		buttons.add(new Btn(x, y, w, h, () -> {
-			if (ready) {
+			if (t.isWall()) {
+				if (available) {
+					mode = Mode.WALL;
+					wallStart = null;
+				}
+			} else if (ready) {
 				mode = Mode.PLACE;
 			} else if (available && view.buildingInProgress.isEmpty() && view.readyBuilding.isEmpty()) {
 				send(Net.ActionPayload.simple("queue_building", t.name()));
@@ -631,6 +664,12 @@ public class CommanderScreen extends Screen {
 					actions.add(() -> {
 						if (!busy) send(new Net.ActionPayload("research", r.name(), new int[0], 0, 0, 0, -1, sel.id()));
 					});
+				}
+				if (t == BuildingType.TAP && view.research.contains(Research.GREEDY_ROOTS.name())) {
+					boolean on = (sel.flags() & MatchView.BuildingEntry.FLAG_GREEDY) != 0;
+					labels.add(on ? "Greedy Roots: ON" : "Greedy Roots: OFF");
+					tips.add(Research.GREEDY_ROOTS.description);
+					actions.add(() -> send(new Net.ActionPayload("toggle_greedy", "", new int[0], 0, 0, 0, -1, sel.id())));
 				}
 				if (t.isSuperweapon()) {
 					boolean ready = sel.charge() >= 100;
@@ -814,6 +853,18 @@ public class CommanderScreen extends Screen {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 					if (hit != null) send(new Net.ActionPayload("place", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
 					mode = Mode.NONE;
+					return true;
+				}
+				case WALL -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit == null) return true;
+					if (wallStart == null) {
+						wallStart = hit;
+					} else {
+						send(new Net.ActionPayload("wall", hit.x + "," + hit.z, new int[0], wallStart.x, wallStart.y, wallStart.z, -1, -1));
+						// keep drawing: the next wall starts where this one ended (shift-free chaining)
+						wallStart = hit;
+					}
 					return true;
 				}
 				case SUPERWEAPON -> {

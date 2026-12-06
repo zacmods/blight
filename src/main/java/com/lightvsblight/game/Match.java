@@ -342,7 +342,7 @@ public class Match {
 			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
-				tap.faction.shards += e.getValue().tickDrain(this, tap);
+				tap.faction.shards += e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS));
 			}
 		}
 		if (tick % 40 == 0) purgeStrays();
@@ -618,7 +618,7 @@ public class Match {
 
 	private void onKill(Faction killer, Unit victim) {
 		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
-			killer.shards += Math.round(victim.type.cost * 0.15f);
+			killer.shards += Math.round(victim.type.cost * 0.25f);
 		}
 	}
 
@@ -663,7 +663,8 @@ public class Match {
 		if (!inArena(minX - MARGIN, minZ - MARGIN) || !inArena(maxX + MARGIN, maxZ + MARGIN)) return "Too close to the edge of the battlefield";
 		for (Building b : buildings) {
 			if (b.destroyed) continue;
-			if (maxX + 1 >= b.minX() && minX - 1 <= b.maxX() && maxZ + 1 >= b.minZ() && minZ - 1 <= b.maxZ()) return "Overlaps another building";
+			int gap = type.isWall() && b.type.isWall() ? 0 : 1;
+			if (maxX + gap >= b.minX() && minX - gap <= b.maxX() && maxZ + gap >= b.minZ() && minZ - gap <= b.maxZ()) return "Overlaps another building";
 		}
 		for (StarshardField field : fields) {
 			for (BlockPos c : field.crystals) {
@@ -686,7 +687,9 @@ public class Match {
 		if (water * 4 > cols) return "Can't build on water";
 
 		if (f.side == Side.HEARTH) {
-			if (type != BuildingType.TOWN_HALL && !nearGrid(f, cx + 0.5, cz + 0.5)) return "Must be within " + GRID_RADIUS + " blocks of the Town Hall or a powered Copper Pylon";
+			if (type.isWall()) {
+				if (!nearGrid(f, cx + 0.5, cz + 0.5, GRID_RADIUS + 10)) return "Walls must be within " + (GRID_RADIUS + 10) + " blocks of the Town Hall or a Copper Pylon";
+			} else if (type != BuildingType.TOWN_HALL && !nearGrid(f, cx + 0.5, cz + 0.5)) return "Must be within " + GRID_RADIUS + " blocks of the Town Hall or a powered Copper Pylon";
 		} else {
 			if (territory.isLit(cx + 0.5, cz + 0.5)) return "The light here burns the creep away";
 			switch (type) {
@@ -726,13 +729,55 @@ public class Match {
 	private final Map<Side, List<Building>> gridNodes = new EnumMap<>(Side.class);
 
 	public boolean nearGrid(Faction f, double x, double z) {
+		return nearGrid(f, x, z, GRID_RADIUS);
+	}
+
+	public boolean nearGrid(Faction f, double x, double z, double radius) {
 		List<Building> nodes = gridNodes.get(f.side);
 		if (nodes == null) return false;
 		for (Building n : nodes) {
 			double dx = n.centerX() - x, dz = n.centerZ() - z;
-			if (dx * dx + dz * dz <= GRID_RADIUS * GRID_RADIUS) return true;
+			if (dx * dx + dz * dz <= radius * radius) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Builds a straight wall between two points, one block at a time, skipping blocks that can't be built
+	 * (other buildings, fields, water). Returns how many blocks were placed.
+	 */
+	public int placeWall(Faction f, int x1, int z1, int x2, int z2) {
+		// Walk the line in small steps; whenever both x and z change at once, add the corner block so the
+		// wall has no diagonal gap a mob could slip through.
+		List<int[]> cells = new ArrayList<>();
+		double len = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
+		int steps = (int) Math.ceil(len * 4) + 1;
+		int px = x1, pz = z1;
+		cells.add(new int[]{px, pz});
+		for (int i = 1; i <= steps && cells.size() < 48; i++) {
+			double t = i / (double) steps;
+			int x = (int) Math.floor(x1 + 0.5 + (x2 - x1) * t);
+			int z = (int) Math.floor(z1 + 0.5 + (z2 - z1) * t);
+			if (x == px && z == pz) continue;
+			if (x != px && z != pz) cells.add(new int[]{x, pz});
+			cells.add(new int[]{x, z});
+			px = x;
+			pz = z;
+		}
+		int placed = 0;
+		java.util.Set<Long> seen = new java.util.HashSet<>();
+		for (int[] c : cells) {
+			if (!seen.add(Territory.key(c[0], c[1]))) continue;
+			if (canPlace(f, BuildingType.WALL, c[0], c[1]) != null) continue;
+			if (f.shards < BuildingType.WALL.cost) {
+				announce(f, "Out of Starshard: wall stopped short", "block.note_block.bass");
+				break;
+			}
+			f.shards -= BuildingType.WALL.cost;
+			place(f, BuildingType.WALL, c[0], c[1]);
+			placed++;
+		}
+		return placed;
 	}
 
 	public List<Building> gridNodes(Side side) {
@@ -870,7 +915,7 @@ public class Match {
 			int made = 0, used = 0;
 			for (Building b : f.buildings) {
 				if (b.destroyed) continue;
-				boolean connected = b.type == BuildingType.TOWN_HALL || nodes.contains(b) || connectedToGrid(nodes, b);
+				boolean connected = b.type == BuildingType.TOWN_HALL || b.type.isWall() || nodes.contains(b) || connectedToGrid(nodes, b);
 				b.active = connected;
 				if (!b.complete || !connected) continue;
 				if (b.type == BuildingType.TOWN_HALL) made += b.type.power;
@@ -1141,11 +1186,11 @@ public class Match {
 				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
 				v.buildings.add(new MatchView.BuildingEntry(b.id, b.type.ordinal(), any.side.ordinal(), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
 						Math.max(0, Math.round(b.hp)), Math.round(b.maxHp()), b.complete ? 1f : b.placed / (float) Math.max(1, b.template.size()), status,
-						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge));
+						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, b.greedy ? 1 : 0));
 			}
 		}
 		for (StarshardField field : fields) {
-			v.fields.add(new MatchView.FieldEntry(field.core.getX(), field.core.getY(), field.core.getZ(), field.ripeCount(), field.crystals.size()));
+			v.fields.add(new MatchView.FieldEntry(field.core.getX(), field.core.getY(), field.core.getZ(), field.ripeCount(), field.crystals.size(), field.isDormant(tick)));
 		}
 		return v;
 	}
@@ -1275,6 +1320,24 @@ public class Match {
 							return;
 						}
 					}
+				}
+			}
+			case "wall" -> {
+				if (!f.canBuild(BuildingType.WALL)) return;
+				String[] end = a.arg().split(",");
+				if (end.length != 2) return;
+				try {
+					int x2 = (int) Math.floor(Double.parseDouble(end[0])), z2 = (int) Math.floor(Double.parseDouble(end[1]));
+					int n = placeWall(f, (int) Math.floor(a.x()), (int) Math.floor(a.z()), x2, z2);
+					if (n == 0) announce(f, "Can't build a wall there", "entity.villager.no");
+				} catch (NumberFormatException ignored) {
+				}
+			}
+			case "toggle_greedy" -> {
+				Building b = buildingById(a.building());
+				if (b != null && b.faction == f && b.type == BuildingType.TAP && f.research.contains(Research.GREEDY_ROOTS)) {
+					b.greedy = !b.greedy;
+					announce(f, b.greedy ? "Greedy Roots: this Tap now drinks unripe crystals" : "Greedy Roots off: drinking ripe crystals only", "");
 				}
 			}
 			case "rally" -> {

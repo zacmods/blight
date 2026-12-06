@@ -44,7 +44,9 @@ public class MatchView {
 	public record UnitEntry(int entityId, int type, int side) {}
 
 	public record BuildingEntry(int id, int type, int side, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
-			int hp, int maxHp, float progress, int status, int queueSize, float queueProgress, int charge) {
+			int hp, int maxHp, float progress, int status, int queueSize, float queueProgress, int charge, int flags) {
+		public static final int FLAG_GREEDY = 1;
+
 		public static final int STATUS_OK = 0;
 		public static final int STATUS_OFFLINE = 1;
 		public static final int STATUS_BUILDING = 2;
@@ -58,7 +60,7 @@ public class MatchView {
 		}
 	}
 
-	public record FieldEntry(int x, int y, int z, int ripe, int total) {}
+	public record FieldEntry(int x, int y, int z, int ripe, int total, boolean dormant) {}
 
 	public void write(RegistryFriendlyByteBuf buf) {
 		buf.writeInt(arenaMinX);
@@ -112,6 +114,7 @@ public class MatchView {
 			buf.writeVarInt(b.queueSize());
 			buf.writeFloat(b.queueProgress());
 			buf.writeInt(b.charge());
+			buf.writeVarInt(b.flags());
 		}
 		buf.writeVarInt(fields.size());
 		for (FieldEntry f : fields) {
@@ -120,6 +123,7 @@ public class MatchView {
 			buf.writeInt(f.z());
 			buf.writeVarInt(f.ripe());
 			buf.writeVarInt(f.total());
+			buf.writeBoolean(f.dormant());
 		}
 	}
 
@@ -158,11 +162,11 @@ public class MatchView {
 		for (int i = 0; i < nb; i++) {
 			v.buildings.add(new BuildingEntry(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
 					buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(),
-					buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readInt()));
+					buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readInt(), buf.readVarInt()));
 		}
 		int nf = buf.readVarInt();
 		for (int i = 0; i < nf; i++) {
-			v.fields.add(new FieldEntry(buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt()));
+			v.fields.add(new FieldEntry(buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
 		}
 		return v;
 	}

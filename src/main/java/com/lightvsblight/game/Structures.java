@@ -113,6 +113,12 @@ public final class Structures {
 				t.set(0, 4, 0, Blocks.CUT_COPPER.weathering().unaffected());
 				t.set(0, 5, 0, Blocks.LIGHTNING_ROD.weathering().unaffected());
 			}
+			case WALL -> {
+				t.set(0, 0, 0, Blocks.STONE_BRICKS);
+				t.set(0, 1, 0, Blocks.STONE_BRICKS);
+				t.set(0, 2, 0, Blocks.STONE_BRICKS);
+				t.set(0, 3, 0, Blocks.STONE_BRICK_WALL);
+			}
 			case DEPOT -> {
 				t.floor(Blocks.COBBLESTONE);
 				t.walls(0, 1, 0, 6, 2, 6, Blocks.OAK_PLANKS);

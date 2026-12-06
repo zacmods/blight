@@ -45,7 +45,8 @@ public final class MatchManager {
 
 	/** Headless self-test (CI): -Dlvb.selftest=true plays an AI-vs-AI match on a dedicated server, then stops it. */
 	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
-	private static final int SELFTEST_PLAY_TICKS = 20 * 360;
+	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
+	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	private static int selftestTicks;
 	private static final int[] peakBuildings = new int[2];
 	private static boolean sawTap;
@@ -62,7 +63,7 @@ public final class MatchManager {
 				selftestResult(server, false, "arena dimension missing");
 				return;
 			}
-			int[] origin = findArenaOrigin(arena, RandomSource.create(42));
+			int[] origin = findArenaOrigin(arena, RandomSource.create(SELFTEST_SEED));
 			LightVsBlight.LOGGER.info("LVB SELFTEST: starting AI vs AI match at {} {}", origin[0], origin[1]);
 			current = new Match(server, arena, origin[0], origin[1]);
 			current.beginPreparing();
@@ -133,8 +134,19 @@ public final class MatchManager {
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
+			int hs = score(m.faction(Side.HEARTH)), bs = score(m.faction(Side.BLIGHT));
+			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} hearth={} blight={} ratio={} winner={}", SELFTEST_SEED, hs, bs,
+					String.format("%.2f", hs / (double) Math.max(1, bs)), m.winner == null ? "none" : m.winner);
 			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
 		}
+	}
+
+	/** Rough strength: banked Starshard plus the cost of everything still standing. */
+	private static int score(Faction f) {
+		int s = f.shards;
+		for (Building b : f.buildings) s += b.type.isConstructionYard() ? 2000 : b.type.cost;
+		for (Unit u : f.units) s += Math.max(u.type.cost, 50);
+		return s;
 	}
 
 	private static String summary(Match m) {

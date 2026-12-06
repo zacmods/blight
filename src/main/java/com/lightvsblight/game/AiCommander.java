@@ -21,6 +21,7 @@ public class AiCommander {
 	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
 	/** Hearth: the base ran out of room, so extend the grid with a Pylon. */
 	private boolean needPylon;
+	private boolean wallBuilt;
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
@@ -30,7 +31,7 @@ public class AiCommander {
 
 	private static final BuildingType[] BLIGHT_ORDER = {
 			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST,
-			BuildingType.BONE_SPIRE, BuildingType.TAP,
+			BuildingType.TAP, BuildingType.BONE_SPIRE,
 			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
@@ -62,6 +63,40 @@ public class AiCommander {
 		manageDefense();
 		manageAttacks();
 		manageSuperweapon();
+		manageWalls();
+		manageTaps();
+	}
+
+	/** Hearth: once established, throw a wall across the approach from the enemy base, with a gate-gap in the middle. */
+	private void manageWalls() {
+		if (wallBuilt || f.side != Side.HEARTH || match.playTicks < 20 * 150 || !f.has(BuildingType.MILITIA_HALL) || f.shards < 700) return;
+		Building yard = f.constructionYard();
+		Faction enemy = f.enemy();
+		if (yard == null || enemy.basePos == null) return;
+		wallBuilt = true;
+		Vec3 home = yard.center();
+		Vec3 dir = new Vec3(enemy.basePos.x - home.x, 0, enemy.basePos.z - home.z).normalize();
+		Vec3 side = new Vec3(-dir.z, 0, dir.x);
+		Vec3 mid = home.add(dir.scale(20));
+		Vec3 a1 = mid.add(side.scale(3)), a2 = mid.add(side.scale(13));
+		Vec3 b1 = mid.add(side.scale(-3)), b2 = mid.add(side.scale(-13));
+		match.placeWall(f, (int) Math.floor(a1.x), (int) Math.floor(a1.z), (int) Math.floor(a2.x), (int) Math.floor(a2.z));
+		match.placeWall(f, (int) Math.floor(b1.x), (int) Math.floor(b1.z), (int) Math.floor(b2.x), (int) Math.floor(b2.z));
+	}
+
+	/** Blight: switch on Greedy Roots where Hearth golems are picking at the same field, to starve them out. */
+	private void manageTaps() {
+		if (f.side != Side.BLIGHT || !f.research.contains(Research.GREEDY_ROOTS)) return;
+		for (Building b : f.buildings) {
+			if (b.type != BuildingType.TAP || !b.complete) continue;
+			StarshardField field = match.fieldNear((int) b.centerX(), (int) b.centerZ(), 10);
+			if (field == null) continue;
+			boolean contested = false;
+			for (Unit u : f.enemy().units) {
+				if (u.type == UnitType.COPPER_GOLEM && u.alive() && field.distanceTo(u.pos()) < 14) contested = true;
+			}
+			b.greedy = contested;
+		}
 	}
 
 	// ------------------------------------------------------------ building

@@ -11,6 +11,8 @@ public enum BuildingType {
 			"Generates 100 power for the copper grid."),
 	PYLON(Side.HEARTH, "Copper Pylon", 50, 3, 1, 1, 150, 0, 0, 0, 0, 0, 0, true,
 			"Extends the copper grid and your build area by 18 blocks. Cut it and everything past it goes dark."),
+	WALL(Side.HEARTH, "Wall", 15, 0, 1, 1, 220, 0, 0, 0, 0, 0, 0, true,
+			"Click two points to build a stone wall (15 per block). Stops most Blight units; spiders climb it and creepers blow holes in it."),
 	DEPOT(Side.HEARTH, "Depot", 600, 14, 7, 7, 800, -30, 0, 0, 0, 0, 0, true,
 			"Copper Golems bring Starshard here. Comes with one free Copper Golem."),
 	MILITIA_HALL(Side.HEARTH, "Militia Hall", 400, 12, 7, 7, 800, -20, 0, 0, 0, 0, 0, true,
@@ -82,7 +84,7 @@ public enum BuildingType {
 	/** Buildings that must exist (completed) before this one can be started. */
 	public BuildingType[] prereqs() {
 		return switch (this) {
-			case GENERATOR, PYLON -> new BuildingType[]{TOWN_HALL};
+			case GENERATOR, PYLON, WALL -> new BuildingType[]{TOWN_HALL};
 			case DEPOT, MILITIA_HALL -> new BuildingType[]{TOWN_HALL, GENERATOR};
 			case LANTERN_TOWER -> new BuildingType[]{MILITIA_HALL};
 			case GOLEM_FORGE -> new BuildingType[]{DEPOT, MILITIA_HALL};
@@ -106,6 +108,10 @@ public enum BuildingType {
 		return false;
 	}
 
+	public boolean isWall() {
+		return this == WALL;
+	}
+
 	public boolean isSuperweapon() {
 		return this == BEACON_LANCE || this == ECLIPSE_ALTAR;
 	}
@@ -115,6 +121,7 @@ public enum BuildingType {
 		return switch (this) {
 			case MILITIA_HALL -> Research.NIGHT_WATCH;
 			case GRAVEYARD -> Research.IRON_HELMS;
+			case TAP -> Research.GREEDY_ROOTS;
 			default -> null;
 		};
 	}

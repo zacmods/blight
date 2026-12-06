@@ -74,6 +74,16 @@ public class Territory {
 		return false;
 	}
 
+	/** Creep can't live on a dormant Starshard field. */
+	public boolean isSuppressed(double x, double z) {
+		for (StarshardField f : match.fields) {
+			if (!f.isDormant(match.tick)) continue;
+			double dx = x - (f.core.getX() + 0.5), dz = z - (f.core.getZ() + 0.5);
+			if (dx * dx + dz * dz <= StarshardField.DORMANT_RADIUS * StarshardField.DORMANT_RADIUS) return true;
+		}
+		return false;
+	}
+
 	public boolean isFedByCreep(double x, double z) {
 		for (CreepSource s : sources.values()) {
 			if (!s.active) continue;
@@ -154,7 +164,7 @@ public class Territory {
 				}
 			}
 			boolean lit = isLit(x + 0.5, z + 0.5);
-			if (!covered || lit) {
+			if (!covered || lit || isSuppressed(x + 0.5, z + 0.5)) {
 				revert(level, x, z, idx);
 				if (lit && random.nextInt(3) == 0) {
 					Fx.burst(level, ParticleTypes.WHITE_SMOKE, x + 0.5, creepY(x, z) + 1.1, z + 0.5, 2, 0.2, 0.01);
@@ -173,6 +183,7 @@ public class Territory {
 		long k = key(x, z);
 		if (creep.containsKey(k)) return;
 		if (isLit(x + 0.5, z + 0.5)) return;
+		if (isSuppressed(x + 0.5, z + 0.5)) return;
 		if (match.isProtectedColumn(x, z)) return;
 		int y = match.groundBlockY(x, z);
 		BlockPos pos = new BlockPos(x, y, z);
