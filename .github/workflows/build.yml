@@ -29,7 +29,7 @@ jobs:
           echo "eula=true" > run-selftest/eula.txt
           printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-selftest/server.properties
           timeout -k 30 900 ./gradlew runSelftest --console=plain --no-daemon > selftest.log 2>&1 || true
-          grep -E "LVB SELFTEST|ERROR|Exception" selftest.log | head -80
+          grep -E -A 25 "LVB SELFTEST|ERROR|Exception" selftest.log | grep -v "^\s*at java\." | head -150
           grep -q "LVB SELFTEST PASS" selftest.log
 
       - name: Upload self-test log

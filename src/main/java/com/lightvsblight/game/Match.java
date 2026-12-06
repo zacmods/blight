@@ -299,12 +299,11 @@ public class Match {
 		if (tick % 20 == 0) night = computeNight();
 
 		// units
+		// Iterate over snapshots: a unit's action can add or remove units (spawns, conversions, deaths).
 		for (Faction f : factions.values()) {
-			Iterator<Unit> it = f.units.iterator();
-			while (it.hasNext()) {
-				Unit u = it.next();
+			for (Unit u : new ArrayList<>(f.units)) {
 				if (!u.alive()) {
-					it.remove();
+					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					continue;
 				}
@@ -318,7 +317,7 @@ public class Match {
 		}
 
 		// buildings rising
-		for (Building b : buildings) {
+		for (Building b : new ArrayList<>(buildings)) {
 			if (!b.complete && !b.destroyed && b.tickRise(level)) {
 				onBuildingComplete(b);
 			}
@@ -340,7 +339,7 @@ public class Match {
 
 		if (tick % 20 == 0) {
 			for (StarshardField field : fields) field.tickGrowth(this, random);
-			for (Map.Entry<Building, StarshardField> e : tapFields.entrySet()) {
+			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
 				tap.faction.shards += e.getValue().tickDrain(this, tap);
@@ -877,7 +876,7 @@ public class Match {
 			f.powerUsed = used;
 			if (f.lowPower() && tick % 400 == 0 && f.commander != null) announce(f, "Low power. Build another Windmill.", "block.beacon.deactivate");
 		} else {
-			for (Building b : f.buildings) {
+			for (Building b : new ArrayList<>(f.buildings)) {
 				if (b.destroyed) continue;
 				if (b.type == BuildingType.HEART) {
 					b.active = true;
@@ -914,7 +913,7 @@ public class Match {
 	private void tickProduction(Faction f) {
 		int alivePop = 0;
 		for (Unit u : f.units) alivePop += u.type.pop;
-		for (Building b : f.buildings) {
+		for (Building b : new ArrayList<>(f.buildings)) {
 			if (!b.complete || b.destroyed || !b.active) continue;
 			// research
 			if (b.researching != null) {
@@ -1036,7 +1035,7 @@ public class Match {
 	}
 
 	private void tickDefenses() {
-		for (Building b : buildings) {
+		for (Building b : new ArrayList<>(buildings)) {
 			if (b.type.attackDamage <= 0 || !b.complete || b.destroyed || !b.active) continue;
 			if (b.type == BuildingType.LANTERN_TOWER && (b.faction.lowPower() || territory.isDarkened(b.centerX(), b.centerZ()))) continue;
 			if (b.attackCooldown > 0) {
