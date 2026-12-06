@@ -17,6 +17,8 @@ public class AiCommander {
 	private int wave;
 	private int nextWaveCheck = 20 * 150;
 	private final List<Unit> attackers = new ArrayList<>();
+	/** Building types that recently couldn't be placed, and when we may try them again. */
+	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
@@ -68,9 +70,10 @@ public class AiCommander {
 			if (spot != null) {
 				match.place(f, f.readyToPlace, spot[0], spot[1]);
 				f.readyToPlace = null;
-			} else if (random.nextInt(20) == 0) {
-				// give up on an unplaceable structure and get the money back
+			} else {
+				// no room: get the money back and skip this type for a while
 				f.shards += f.readyToPlace.cost;
+				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 60);
 				f.readyToPlace = null;
 			}
 			return;
@@ -93,6 +96,7 @@ public class AiCommander {
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
 			if (f.count(t) < seen[t.ordinal()]) {
+				if (blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
@@ -132,7 +136,7 @@ public class AiCommander {
 	/** Searches around a goal point for a legal spot. */
 	private int[] findSpot(BuildingType type) {
 		Vec3 goal = f.basePos;
-		double maxR = 30;
+		double maxR = 42;
 		if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
 				|| (type == BuildingType.PYLON)) {
 			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null

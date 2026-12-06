@@ -21,7 +21,7 @@ public class StarshardField {
 	public static final int RIPE = 3;
 	public static final int VALUE = 25;
 	/** Seconds a Tap needs to drink one ripe cluster sitting on creep. */
-	public static final int DRAIN_SECONDS = 15;
+	public static final int DRAIN_SECONDS = 10;
 
 	private static final Block[] STAGES = {Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD, Blocks.AMETHYST_CLUSTER};
 
@@ -135,7 +135,7 @@ public class StarshardField {
 				stage[i] = 0;
 				setBlock(match.level, i);
 				Fx.burst(match.level, ParticleTypes.SCULK_SOUL, Vec3.atCenterOf(c), 6, 0.3, 0.03);
-				gained += (int) (VALUE * 0.8f);
+				gained += VALUE;
 			}
 		}
 		return gained;
