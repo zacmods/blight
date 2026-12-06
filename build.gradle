@@ -15,6 +15,15 @@ repositories {
 loom {
 	splitEnvironmentSourceSets()
 
+	runs {
+		selftest {
+			server()
+			name = "Selftest"
+			vmArg "-Dlvb.selftest=true"
+			runDir "run-selftest"
+		}
+	}
+
 	mods {
 		"lightvsblight" {
 			sourceSet sourceSets.main

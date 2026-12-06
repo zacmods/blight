@@ -43,20 +43,40 @@ public final class MatchManager {
 
 	private static Match current;
 
+	/** Headless self-test (CI): -Dlvb.selftest=true plays an AI-vs-AI match on a dedicated server, then stops it. */
+	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
+	private static final int SELFTEST_PLAY_TICKS = 20 * 150;
+	private static int selftestTicks;
+
 	public static Match current() {
 		return current;
 	}
 
 	public static void registerEvents() {
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			if (!SELFTEST) return;
+			ServerLevel arena = server.getLevel(ARENA);
+			if (arena == null) {
+				selftestResult(server, false, "arena dimension missing");
+				return;
+			}
+			int[] origin = findArenaOrigin(arena, RandomSource.create(42));
+			LightVsBlight.LOGGER.info("LVB SELFTEST: starting AI vs AI match at {} {}", origin[0], origin[1]);
+			current = new Match(server, arena, origin[0], origin[1]);
+			current.beginPreparing();
+		});
+
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (current == null) return;
 			try {
 				current.tick();
 			} catch (Throwable t) {
 				LightVsBlight.LOGGER.error("Light vs. Blight match crashed; ending it", t);
+				if (SELFTEST) selftestResult(server, false, "exception: " + t);
 				finish(server);
 				return;
 			}
+			if (SELFTEST && current != null) selftestTick(server);
 			if (current != null && current.phase == Match.Phase.DONE) finish(server);
 		});
 
@@ -86,6 +106,50 @@ public final class MatchManager {
 		ServerLivingEntityEvents.MOB_CONVERSION.register((previous, converted, params) -> {
 			if (current != null) current.onConversion(previous, converted);
 		});
+	}
+
+	// ------------------------------------------------------------ self-test
+
+	private static void selftestTick(MinecraftServer server) {
+		Match m = current;
+		selftestTicks++;
+		if (m.phase == Match.Phase.PREPARING && selftestTicks > 20 * 240) {
+			selftestResult(server, false, "battlefield never finished preparing");
+			return;
+		}
+		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
+		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
+			StringBuilder problems = new StringBuilder();
+			for (Faction f : m.factions()) {
+				if (f.buildings.size() < 3) problems.append(f.side).append(" has only ").append(f.buildings.size()).append(" buildings; ");
+				if (f.units.size() < 2) problems.append(f.side).append(" has only ").append(f.units.size()).append(" units; ");
+				boolean moved = false;
+				for (Unit u : f.units) if (u.pos().distanceTo(u.anchor) > 0.5 || u.order != Unit.Order.IDLE) moved = true;
+				if (!moved) problems.append(f.side).append(" units never moved; ");
+			}
+			if (m.territory.creepCount() < 20) problems.append("creep did not spread; ");
+			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
+			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
+		}
+	}
+
+	private static String summary(Match m) {
+		StringBuilder sb = new StringBuilder("t=" + m.playTicks / 20 + "s night=" + m.night + " creep=" + m.territory.creepCount());
+		for (Faction f : m.factions()) {
+			sb.append(" | ").append(f.side).append(": shards=").append(f.shards).append(" power=").append(f.powerUsed).append('/').append(f.powerMade)
+					.append(" buildings=[");
+			for (Building b : f.buildings) sb.append(b.type.name()).append(b.complete ? "" : "*").append(b.active ? "" : "(off)").append(' ');
+			sb.append("] units=").append(f.units.size());
+		}
+		int ripe = 0;
+		for (StarshardField field : m.fields) ripe += field.ripeCount();
+		return sb.append(" | ripe crystals=").append(ripe).toString();
+	}
+
+	private static void selftestResult(MinecraftServer server, boolean pass, String detail) {
+		LightVsBlight.LOGGER.info("LVB SELFTEST {}: {}", pass ? "PASS" : "FAIL", detail);
+		current = null;
+		server.halt(false);
 	}
 
 	// ------------------------------------------------------------ starting and ending
