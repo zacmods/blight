@@ -95,14 +95,14 @@ public final class Structures {
 			}
 			case GENERATOR -> {
 				t.floor(Blocks.STONE_BRICKS);
-				t.fill(1, 1, 1, 3, 1, 3, Blocks.COPPER_BLOCK);
+				t.fill(1, 1, 1, 3, 1, 3, Blocks.COPPER_BLOCK.weathering().unaffected());
 				t.fill(2, 2, 2, 2, 7, 2, Blocks.SPRUCE_LOG);
 				// windmill blades in the x/y plane at z = 1
 				for (int i = 1; i <= 2; i++) {
-					t.set(2, 6 + i, 1, Blocks.WHITE_WOOL);
-					t.set(2, 6 - i, 1, Blocks.WHITE_WOOL);
-					t.set(2 + i, 6, 1, Blocks.WHITE_WOOL);
-					t.set(2 - i, 6, 1, Blocks.WHITE_WOOL);
+					t.set(2, 6 + i, 1, Blocks.WOOL.white());
+					t.set(2, 6 - i, 1, Blocks.WOOL.white());
+					t.set(2 + i, 6, 1, Blocks.WOOL.white());
+					t.set(2 - i, 6, 1, Blocks.WOOL.white());
 				}
 				t.set(2, 6, 1, Blocks.OAK_PLANKS);
 				t.set(0, 1, 0, Blocks.OAK_FENCE).set(4, 1, 0, Blocks.OAK_FENCE).set(0, 1, 4, Blocks.OAK_FENCE).set(4, 1, 4, Blocks.OAK_FENCE);
@@ -110,8 +110,8 @@ public final class Structures {
 			case PYLON -> {
 				t.set(0, 0, 0, Blocks.STONE_BRICKS);
 				t.fill(0, 1, 0, 0, 3, 0, Blocks.OAK_FENCE);
-				t.set(0, 4, 0, Blocks.CUT_COPPER);
-				t.set(0, 5, 0, Blocks.LIGHTNING_ROD);
+				t.set(0, 4, 0, Blocks.CUT_COPPER.weathering().unaffected());
+				t.set(0, 5, 0, Blocks.LIGHTNING_ROD.weathering().unaffected());
 			}
 			case DEPOT -> {
 				t.floor(Blocks.COBBLESTONE);
@@ -157,7 +157,7 @@ public final class Structures {
 				t.floor(Blocks.POLISHED_ANDESITE);
 				t.fill(1, 1, 1, 3, 1, 3, Blocks.IRON_BLOCK);
 				t.set(2, 2, 2, Blocks.BEACON);
-				t.corners(1, 3, Blocks.CUT_COPPER);
+				t.corners(1, 3, Blocks.CUT_COPPER.weathering().unaffected());
 				t.set(0, 4, 0, Blocks.END_ROD).set(4, 4, 0, Blocks.END_ROD).set(0, 4, 4, Blocks.END_ROD).set(4, 4, 4, Blocks.END_ROD);
 			}
 			case HEART -> {
@@ -214,10 +214,10 @@ public final class Structures {
 				t.walls(0, 1, 0, 6, 3, 6, Blocks.DARK_OAK_PLANKS);
 				t.corners(1, 4, Blocks.STRIPPED_DARK_OAK_LOG);
 				t.set(3, 1, 6, Blocks.AIR).set(3, 2, 6, Blocks.AIR);
-				t.set(0, 2, 3, Blocks.PURPLE_STAINED_GLASS).set(6, 2, 3, Blocks.PURPLE_STAINED_GLASS).set(3, 2, 0, Blocks.PURPLE_STAINED_GLASS);
+				t.set(0, 2, 3, Blocks.STAINED_GLASS.purple()).set(6, 2, 3, Blocks.STAINED_GLASS.purple()).set(3, 2, 0, Blocks.STAINED_GLASS.purple());
 				t.set(3, 1, 3, Blocks.CAULDRON).set(1, 1, 1, Blocks.BREWING_STAND);
 				t.fill(0, 4, 0, 6, 4, 6, Blocks.DARK_OAK_SLAB);
-				t.fill(2, 5, 2, 4, 5, 4, Blocks.PURPLE_STAINED_GLASS);
+				t.fill(2, 5, 2, 4, 5, 4, Blocks.STAINED_GLASS.purple());
 			}
 			case DEEP_SHRIEKER -> {
 				t.floor(Blocks.DEEPSLATE_TILES);
@@ -232,7 +232,7 @@ public final class Structures {
 				t.fill(1, 1, 1, 3, 1, 3, Blocks.BLACKSTONE);
 				t.set(2, 2, 2, Blocks.RESPAWN_ANCHOR);
 				t.set(2, 3, 2, Blocks.SOUL_CAMPFIRE);
-				t.set(0, 5, 0, Blocks.BLACK_STAINED_GLASS).set(4, 5, 0, Blocks.BLACK_STAINED_GLASS).set(0, 5, 4, Blocks.BLACK_STAINED_GLASS).set(4, 5, 4, Blocks.BLACK_STAINED_GLASS);
+				t.set(0, 5, 0, Blocks.STAINED_GLASS.black()).set(4, 5, 0, Blocks.STAINED_GLASS.black()).set(0, 5, 4, Blocks.STAINED_GLASS.black()).set(4, 5, 4, Blocks.STAINED_GLASS.black());
 			}
 		}
 		// Height marker so every building has at least something above the floor.

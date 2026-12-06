@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.lightvsblight.LightVsBlight;
+import com.lightvsblight.mixin.EntityAccessor;
 import com.lightvsblight.mixin.MobAccessor;
 import com.lightvsblight.net.MatchView;
 import com.lightvsblight.net.Net;
@@ -588,7 +589,7 @@ public class Match {
 
 	public void damageUnit(Unit target, float amount, Unit attacker) {
 		if (!target.alive()) return;
-		target.mob.invulnerableTime = 0;
+		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
 		if (!target.alive()) onKill(attacker.faction, target);
 	}
@@ -978,7 +979,7 @@ public class Match {
 			for (Unit u : new ArrayList<>(f.units)) {
 				double d = u.pos().distanceTo(at);
 				if (d <= radius && u.alive()) {
-					u.mob.invulnerableTime = 0;
+					((EntityAccessor) u.mob).lvb$setInvulnerableTime(0);
 					u.mob.hurtServer(level, level.damageSources().magic(), 260f * (float) (1 - 0.6 * d / radius));
 				}
 			}
@@ -1023,7 +1024,7 @@ public class Match {
 			Vec3 to = target.pos().add(0, target.mob.getBbHeight() * 0.6, 0);
 			Fx.line(level, b.faction.side == Side.HEARTH ? ParticleTypes.END_ROD : ParticleTypes.SCULK_SOUL, from, to, 0.7);
 			Fx.sound(level, from, b.faction.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.SKELETON_SHOOT, 1.5f, 1.4f);
-			target.mob.invulnerableTime = 0;
+			((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
 			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage);
 		}
 	}

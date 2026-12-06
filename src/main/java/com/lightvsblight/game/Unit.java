@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -280,7 +279,7 @@ public class Unit {
 				default -> Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 			}
 		} else {
-			mob.swing(InteractionHand.MAIN_HAND);
+			Fx.swing(mob);
 			if (type == UnitType.IRON_GOLEM || type == UnitType.WARDEN) {
 				level.broadcastEntityEvent(mob, (byte) 4);
 				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : 1.0f);
@@ -355,7 +354,7 @@ public class Unit {
 			Fx.burst(level, ParticleTypes.HEART, patient.pos().add(0, patient.mob.getBbHeight() + 0.3, 0), 2, 0.3, 0.01);
 			if (type == UnitType.CLERIC) {
 				Fx.sound(level, pos(), SoundEvents.VILLAGER_YES, 1.0f, 1.2f);
-				mob.swing(InteractionHand.MAIN_HAND);
+				Fx.swing(mob);
 			}
 		}
 	}
@@ -385,7 +384,7 @@ public class Unit {
 		if (match.tick % 10 == 0) {
 			Vec3 c = b.center().add(0, 1, 0);
 			mob.getLookControl().setLookAt(c.x, c.y, c.z);
-			mob.swing(InteractionHand.MAIN_HAND);
+			Fx.swing(mob);
 			Fx.burst(level(), ParticleTypes.WAX_OFF, b.approachPoint(pos()).add(0, 1, 0), 3, 0.4, 0.05);
 		}
 		if (match.tick % 30 == 0) Fx.sound(level(), pos(), SoundEvents.ANVIL_USE, 0.6f, 1.6f);

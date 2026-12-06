@@ -123,8 +123,8 @@ public class Building {
 			Structures.Placement p = template.get(i);
 			BlockPos pos = origin.offset(p.dx(), p.dy(), p.dz());
 			if (p.dy() == 0) {
-				level.setBlock(pos, (level.random.nextBoolean() ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState(), 3);
-			} else if (p.dy() == 1 && level.random.nextInt(4) == 0) {
+				level.setBlock(pos, (level.getRandom().nextBoolean() ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState(), 3);
+			} else if (p.dy() == 1 && level.getRandom().nextInt(4) == 0) {
 				level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
 			} else {
 				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
