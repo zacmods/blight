@@ -555,7 +555,11 @@ public class Match {
 			double fieldBias = f == u.harvestTarget ? -20 : 0;
 			for (int i = 0; i < f.crystals.size(); i++) {
 				if (!f.isRipe(i) || f.reservedBy[i] != null) continue;
-				double d = Vec3.atCenterOf(f.crystals.get(i)).distanceTo(u.pos()) + fieldBias;
+				Vec3 c = Vec3.atCenterOf(f.crystals.get(i));
+				Building depot = nearestDepot(u.faction, c);
+				// favour crystals close to a Depot so golems don't wander into enemy territory
+				double haul = depot == null ? 0 : depot.distanceTo(c) * 0.8;
+				double d = c.distanceTo(u.pos()) + haul + fieldBias;
 				if (d < bestD) {
 					bestD = d;
 					bestField = f;

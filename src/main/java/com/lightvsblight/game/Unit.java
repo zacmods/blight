@@ -451,7 +451,7 @@ public class Unit {
 			if (match.tick % 200 == 0) match.announce(faction, "Build a Depot so Copper Golems can unload Starshard", "");
 			return;
 		}
-		if (depot.distanceTo(pos()) > 2.5) {
+		if (depot.distanceTo(pos()) > 3.5) {
 			navigate(depot.approachPoint(pos()));
 			return;
 		}

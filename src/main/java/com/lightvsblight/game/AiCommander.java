@@ -19,6 +19,8 @@ public class AiCommander {
 	private final List<Unit> attackers = new ArrayList<>();
 	/** Building types that recently couldn't be placed, and when we may try them again. */
 	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
+	/** Hearth: the base ran out of room, so extend the grid with a Pylon. */
+	private boolean needPylon;
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
@@ -68,12 +70,14 @@ public class AiCommander {
 		if (f.readyToPlace != null) {
 			int[] spot = findSpot(f.readyToPlace);
 			if (spot != null) {
+				if (f.readyToPlace == BuildingType.PYLON) needPylon = false;
 				match.place(f, f.readyToPlace, spot[0], spot[1]);
 				f.readyToPlace = null;
 			} else {
 				// no room: get the money back and skip this type for a while
 				f.shards += f.readyToPlace.cost;
-				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 60);
+				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 45);
+				if (f.side == Side.HEARTH && f.readyToPlace != BuildingType.PYLON) needPylon = true;
 				f.readyToPlace = null;
 			}
 			return;
@@ -91,6 +95,7 @@ public class AiCommander {
 		if (f.side == Side.HEARTH && f.has(BuildingType.TOWN_HALL) && f.powerMade - f.powerUsed < 20 && f.canBuild(BuildingType.GENERATOR)) {
 			return BuildingType.GENERATOR;
 		}
+		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
 		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : BLIGHT_ORDER;
 		int[] seen = new int[BuildingType.values().length];
 		for (BuildingType t : order) {
@@ -153,6 +158,7 @@ public class AiCommander {
 				double toGoal = Math.hypot(cx - goal.x, cz - goal.z);
 				double toHome = Math.hypot(cx - home.x, cz - home.z);
 				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
+				if (type == BuildingType.PYLON) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
 				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
 				candidates.add(new double[]{score, cx, cz});
 			}
