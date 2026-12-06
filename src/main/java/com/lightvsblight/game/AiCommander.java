@@ -149,14 +149,30 @@ public class AiCommander {
 		}
 		candidates.sort((a, b) -> Double.compare(a[0], b[0]));
 		int[] best = null;
-		for (int i = 0; i < Math.min(500, candidates.size()); i++) {
+		int tested = 0;
+		for (int i = 0; i < candidates.size() && tested < 400; i++) {
 			double[] c = candidates.get(i);
-			if (match.canPlace(f, type, (int) c[1], (int) c[2]) == null) {
+			int cx = (int) c[1], cz = (int) c[2];
+			if (!plausible(type, cx, cz)) continue;
+			tested++;
+			if (match.canPlace(f, type, cx, cz) == null) {
 				best = new int[]{(int) c[1], (int) c[2]};
 				break;
 			}
 		}
 		return best;
+	}
+
+	/** Quick rejection before the full placement check. */
+	private boolean plausible(BuildingType type, int cx, int cz) {
+		if (f.side == Side.HEARTH) return type == BuildingType.TOWN_HALL || match.nearGrid(f, cx + 0.5, cz + 0.5);
+		if (match.territory.isLit(cx + 0.5, cz + 0.5)) return false;
+		return switch (type) {
+			case HEART -> true;
+			case HEART_NODE -> match.creepNear(cx, cz, 3);
+			case TAP -> match.fieldNear(cx, cz, 10) != null && match.creepNear(cx, cz, 5);
+			default -> match.territory.isCreep(cx, cz);
+		};
 	}
 
 	private StarshardField nearestUnclaimedField() {

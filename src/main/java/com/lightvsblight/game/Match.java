@@ -143,7 +143,13 @@ public class Match {
 	// =================================================================== lifecycle
 
 	/** Kicks off chunk loading for the whole battlefield. */
+	private String restoreDifficulty;
+
 	public void beginPreparing() {
+		if (level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+			restoreDifficulty = "peaceful";
+			command("difficulty easy");
+		}
 		String dim = level.dimension().identifier().toString();
 		int half = SIZE / 2;
 		for (int qx = 0; qx < 2; qx++) {
@@ -219,6 +225,9 @@ public class Match {
 			}
 		}
 		phase = Phase.PLAYING;
+		if (restoreDifficulty != null) {
+			for (Side s : commanders.values()) announce(faction(s), "Difficulty set to Easy for the match (the Blight can't exist in Peaceful)", "");
+		}
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
 			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 			Faction f = faction(e.getValue());
@@ -236,21 +245,23 @@ public class Match {
 	}
 
 	private void spawnStartingForces(Faction f) {
+		// Escorts wait south of the deploy spot so the construction yard doesn't rise on top of them.
 		Vec3 b = f.basePos;
+		Vec3 e = withSurface(b.add(0, 0, 11));
 		if (f.side == Side.HEARTH) {
 			spawnUnit(f, UnitType.CARAVAN, b);
-			spawnUnit(f, UnitType.MILITIA, b.add(3, 0, 3));
-			spawnUnit(f, UnitType.MILITIA, b.add(-3, 0, 3));
-			spawnUnit(f, UnitType.CROSSBOWMAN, b.add(0, 0, 5));
-			spawnUnit(f, UnitType.WOLF, b.add(4, 0, -3));
-			spawnUnit(f, UnitType.COPPER_GOLEM, b.add(-4, 0, -3));
+			spawnUnit(f, UnitType.MILITIA, e.add(2, 0, 0));
+			spawnUnit(f, UnitType.MILITIA, e.add(-2, 0, 0));
+			spawnUnit(f, UnitType.CROSSBOWMAN, e.add(0, 0, 2));
+			spawnUnit(f, UnitType.WOLF, e.add(4, 0, 2));
+			spawnUnit(f, UnitType.COPPER_GOLEM, e.add(-4, 0, 2));
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
-			spawnUnit(f, UnitType.ZOMBIE, b.add(3, 0, 3));
-			spawnUnit(f, UnitType.ZOMBIE, b.add(-3, 0, 3));
-			spawnUnit(f, UnitType.ZOMBIE, b.add(0, 0, 5));
-			spawnUnit(f, UnitType.SKELETON, b.add(3, 0, -3));
-			spawnUnit(f, UnitType.SPIDER, b.add(-3, 0, -3));
+			spawnUnit(f, UnitType.ZOMBIE, e.add(2, 0, 0));
+			spawnUnit(f, UnitType.ZOMBIE, e.add(-2, 0, 0));
+			spawnUnit(f, UnitType.ZOMBIE, e.add(0, 0, 2));
+			spawnUnit(f, UnitType.SKELETON, e.add(4, 0, 2));
+			spawnUnit(f, UnitType.SPIDER, e.add(-4, 0, 2));
 		}
 	}
 
@@ -269,6 +280,7 @@ public class Match {
 
 	/** Removes every unit and releases the chunks. Terrain is left as the battle left it. */
 	public void cleanup() {
+		if (restoreDifficulty != null) command("difficulty " + restoreDifficulty);
 		for (Faction f : factions.values()) {
 			for (Unit u : f.units) {
 				if (u.mob != null && !u.mob.isRemoved()) u.mob.discard();
@@ -685,7 +697,7 @@ public class Match {
 		return null;
 	}
 
-	private boolean creepNear(int cx, int cz, int r) {
+	public boolean creepNear(int cx, int cz, int r) {
 		for (int dx = -r; dx <= r; dx++)
 			for (int dz = -r; dz <= r; dz++)
 				if (territory.isCreep(cx + dx, cz + dz)) return true;
@@ -743,6 +755,7 @@ public class Match {
 			}
 		}
 		territory.forgetArea(minX, minZ, minX + type.sizeX - 1, minZ + type.sizeZ - 1);
+		evacuate(b);
 		buildings.add(b);
 		f.buildings.add(b);
 		b.rally = b.door().add(0, 0, 4);
@@ -752,6 +765,21 @@ public class Match {
 		}
 		Fx.sound(level, b.center(), f.side == Side.HEARTH ? SoundEvents.ANVIL_USE : SoundEvents.SCULK_BLOCK_SPREAD, 2.0f, 0.8f);
 		return b;
+	}
+
+	/** Moves any unit standing where the building will rise out to its front door. */
+	private void evacuate(Building b) {
+		for (Faction f : factions.values()) {
+			for (Unit u : f.units) {
+				if (!u.alive()) continue;
+				Vec3 p = u.pos();
+				if (!b.containsColumn((int) Math.floor(p.x), (int) Math.floor(p.z), 1)) continue;
+				Vec3 out = b.door().add((random.nextDouble() - 0.5) * b.type.sizeX, 0, 1.5 + random.nextDouble() * 2);
+				int y = surfaceY((int) Math.floor(out.x), (int) Math.floor(out.z));
+				u.mob.teleportTo(out.x, y, out.z);
+				u.anchor = new Vec3(out.x, y, out.z);
+			}
+		}
 	}
 
 	private void onBuildingComplete(Building b) {
