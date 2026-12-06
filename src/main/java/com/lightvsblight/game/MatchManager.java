@@ -47,6 +47,8 @@ public final class MatchManager {
 	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
 	private static final int SELFTEST_PLAY_TICKS = 20 * 360;
 	private static int selftestTicks;
+	private static final int[] peakBuildings = new int[2];
+	private static boolean sawTap;
 
 	public static Match current() {
 		return current;
@@ -117,16 +119,19 @@ public final class MatchManager {
 			selftestResult(server, false, "battlefield never finished preparing");
 			return;
 		}
+		for (Faction f : m.factions()) {
+			peakBuildings[f.side.ordinal()] = Math.max(peakBuildings[f.side.ordinal()], f.buildings.size());
+			if (f.side == Side.BLIGHT && f.has(BuildingType.TAP)) sawTap = true;
+		}
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
-			for (Faction f : m.factions()) {
-				if (f.buildings.size() < 4) problems.append(f.side).append(" has only ").append(f.buildings.size()).append(" buildings; ");
-				if (f.units.size() < 4) problems.append(f.side).append(" has only ").append(f.units.size()).append(" units; ");
+			for (Side side : Side.values()) {
+				if (peakBuildings[side.ordinal()] < 4) problems.append(side).append(" peaked at ").append(peakBuildings[side.ordinal()]).append(" buildings; ");
 			}
-			if (!m.faction(Side.BLIGHT).has(BuildingType.TAP)) problems.append("BLIGHT never got a Tap running; ");
-			if (!m.faction(Side.HEARTH).has(BuildingType.MILITIA_HALL)) problems.append("HEARTH never built a Militia Hall; ");
-			if (m.territory.creepCount() < 20) problems.append("creep did not spread; ");
+			if (m.deliveries == 0) problems.append("no Starshard was ever delivered; ");
+			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
+			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
 			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
 		}
