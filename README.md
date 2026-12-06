@@ -63,13 +63,12 @@ Units: left-click to queue (Shift for 5), right-click to cancel.
 - **Day/night:** undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
-## Known gaps and things to check first
+## Continuous build and self-test
 
-This build was written without a local Minecraft compile (the build machine couldn't download the game), so expect a few compile errors on the first `gradlew build`. Paste them back and they'll be fixed. The parts most likely to need a tweak:
+Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays a 6-minute AI-vs-AI match on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
-- Mob AI stripping via the `MobAccessor` mixin (`goalSelector` / `targetSelector` field names).
-- `options.fov()` / `options.fovEffectScale()` in `CommanderCamera`.
-- Some `SoundEvents` / `InputConstants` constant names.
-- World clock reading in `Match.computeNight()`.
+## Known gaps
 
-Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
+- The client side (camera, picking, sidebar) can't be exercised by the headless test. If clicks land off-target, use `[` and `]` in the commander view to correct the FOV.
+- Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
+- In AI-vs-AI testing the Hearth currently tends to beat the Blight. Balance is a first pass.
