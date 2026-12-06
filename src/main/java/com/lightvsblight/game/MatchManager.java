@@ -142,6 +142,16 @@ public final class MatchManager {
 		}
 		int ripe = 0;
 		for (StarshardField field : m.fields) ripe += field.ripeCount();
+		for (Unit u : m.faction(Side.HEARTH).units) {
+			if (u.type != UnitType.COPPER_GOLEM) continue;
+			sb.append(" | golem ").append(u.order).append(" carry=").append(u.carry)
+					.append(" field=").append(u.harvestTarget == null ? "-" : u.harvestTarget.index)
+					.append(" idx=").append(u.harvestIndex)
+					.append(" pos=").append((int) u.pos().x - m.x0).append(',').append((int) u.pos().y).append(',').append((int) u.pos().z - m.z0)
+					.append(" nav=").append(u.mob.getNavigation().isDone() ? "done" : "moving")
+					.append(" hp=").append((int) u.mob.getHealth());
+		}
+		sb.append(" | deliveries=").append(m.deliveries);
 		return sb.append(" | ripe crystals=").append(ripe).append(" kills=").append(m.kills).append(" buildingHits=").append(m.buildingHits).toString();
 	}
 

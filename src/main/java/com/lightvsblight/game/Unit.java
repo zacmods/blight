@@ -457,6 +457,7 @@ public class Unit {
 		}
 		int gained = carry * StarshardField.VALUE;
 		faction.shards += gained;
+		match.deliveries++;
 		carry = 0;
 		Fx.burst(level(), ParticleTypes.END_ROD, depot.center().add(0, 2, 0), 8, 0.5, 0.05);
 		Fx.sound(level(), depot.center(), SoundEvents.AMETHYST_BLOCK_CHIME, 2.0f, 1.0f);

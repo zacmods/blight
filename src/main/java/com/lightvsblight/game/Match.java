@@ -599,6 +599,7 @@ public class Match {
 	}
 
 	public int kills;
+	public int deliveries;
 	public int buildingHits;
 
 	public void damageUnit(Unit target, float amount, Unit attacker) {
