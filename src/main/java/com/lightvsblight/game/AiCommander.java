@@ -1,0 +1,320 @@
+package com.lightvsblight.game;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A simple skirmish opponent: follows a build order, keeps its economy and production running,
+ * defends its base and sends attack waves that grow over time. The Blight prefers to attack at night.
+ */
+public class AiCommander {
+	private final Match match;
+	private final Faction f;
+	private final RandomSource random = RandomSource.create();
+	private int wave;
+	private int nextWaveCheck = 20 * 150;
+	private final List<Unit> attackers = new ArrayList<>();
+
+	private static final BuildingType[] HEARTH_ORDER = {
+			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
+			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.GENERATOR,
+			BuildingType.LANTERN_TOWER, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
+			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
+
+	private static final BuildingType[] BLIGHT_ORDER = {
+			BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.GRAVEYARD, BuildingType.HEART_NODE,
+			BuildingType.BROOD_NEST, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.TAP,
+			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
+			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
+
+	public AiCommander(Match match, Faction f) {
+		this.match = match;
+		this.f = f;
+	}
+
+	public void deployAtStart() {
+		for (Unit u : new ArrayList<>(f.units)) {
+			if (u.type.role == UnitType.Role.DEPLOYER) {
+				Building b;
+				if (match.deploy(u) && (b = f.constructionYard()) != null) {
+					// The AI gets its yard up instantly so it doesn't lag behind a human who deploys fast.
+					while (!b.complete) b.tickRise(match.level);
+				}
+			}
+		}
+	}
+
+	/** Called once per second. */
+	public void tick() {
+		if (f.constructionYard() == null) {
+			for (Unit u : new ArrayList<>(f.units)) if (u.type.role == UnitType.Role.DEPLOYER) match.deploy(u);
+		}
+		manageConstruction();
+		manageResearch();
+		manageProduction();
+		manageDefense();
+		manageAttacks();
+		manageSuperweapon();
+	}
+
+	// ------------------------------------------------------------ building
+
+	private void manageConstruction() {
+		if (f.readyToPlace != null) {
+			int[] spot = findSpot(f.readyToPlace);
+			if (spot != null) {
+				match.place(f, f.readyToPlace, spot[0], spot[1]);
+				f.readyToPlace = null;
+			} else if (random.nextInt(20) == 0) {
+				// give up on an unplaceable structure and get the money back
+				f.shards += f.readyToPlace.cost;
+				f.readyToPlace = null;
+			}
+			return;
+		}
+		if (f.building != null) return;
+		BuildingType next = nextBuilding();
+		if (next != null && f.shards >= next.cost) {
+			f.shards -= next.cost;
+			f.building = next;
+			f.buildingProgress = 0;
+		}
+	}
+
+	private BuildingType nextBuilding() {
+		if (f.side == Side.HEARTH && f.has(BuildingType.TOWN_HALL) && f.powerMade - f.powerUsed < 20 && f.canBuild(BuildingType.GENERATOR)) {
+			return BuildingType.GENERATOR;
+		}
+		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : BLIGHT_ORDER;
+		int[] seen = new int[BuildingType.values().length];
+		for (BuildingType t : order) {
+			seen[t.ordinal()]++;
+			if (f.count(t) < seen[t.ordinal()]) {
+				if (!f.canBuild(t)) return null; // wait for prerequisites
+				if (t == BuildingType.TAP && freeFieldForTap() == null) continue;
+				return t;
+			}
+		}
+		// order exhausted: keep adding defenses and production slowly
+		if (random.nextInt(4) == 0) {
+			BuildingType extra = f.side == Side.HEARTH ? BuildingType.LANTERN_TOWER : BuildingType.BONE_SPIRE;
+			if (f.canBuild(extra) && f.shards > 1500) return extra;
+		}
+		return null;
+	}
+
+	private StarshardField freeFieldForTap() {
+		StarshardField best = null;
+		double bestD = Double.MAX_VALUE;
+		for (StarshardField field : match.fields) {
+			boolean taken = false;
+			for (Building b : match.buildings) {
+				if (b.type == BuildingType.TAP && !b.destroyed && match.fieldNear((int) b.centerX(), (int) b.centerZ(), 10) == field) taken = true;
+			}
+			if (taken) continue;
+			double d = field.distanceTo(f.basePos);
+			if (d < bestD) {
+				bestD = d;
+				best = field;
+			}
+		}
+		return best;
+	}
+
+	/** Searches around a goal point for a legal spot. */
+	private int[] findSpot(BuildingType type) {
+		Vec3 goal = f.basePos;
+		double maxR = 30;
+		if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
+				|| (type == BuildingType.PYLON)) {
+			StarshardField target = type == BuildingType.TAP ? freeFieldForTap() : nearestUnclaimedField();
+			if (target != null) goal = Vec3.atCenterOf(target.core);
+			maxR = 60;
+		}
+		Building yard = f.constructionYard();
+		Vec3 home = yard != null ? yard.center() : f.basePos;
+		List<double[]> candidates = new ArrayList<>();
+		for (int dx = -(int) maxR; dx <= maxR; dx += 2) {
+			for (int dz = -(int) maxR; dz <= maxR; dz += 2) {
+				int cx = (int) Math.floor(home.x) + dx, cz = (int) Math.floor(home.z) + dz;
+				double toGoal = Math.hypot(cx - goal.x, cz - goal.z);
+				double toHome = Math.hypot(cx - home.x, cz - home.z);
+				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
+				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
+				candidates.add(new double[]{score, cx, cz});
+			}
+		}
+		candidates.sort((a, b) -> Double.compare(a[0], b[0]));
+		int[] best = null;
+		for (int i = 0; i < Math.min(500, candidates.size()); i++) {
+			double[] c = candidates.get(i);
+			if (match.canPlace(f, type, (int) c[1], (int) c[2]) == null) {
+				best = new int[]{(int) c[1], (int) c[2]};
+				break;
+			}
+		}
+		return best;
+	}
+
+	private StarshardField nearestUnclaimedField() {
+		StarshardField best = null;
+		double bestD = Double.MAX_VALUE;
+		for (StarshardField field : match.fields) {
+			double d = field.distanceTo(f.basePos);
+			if (d < bestD && d > 20) {
+				bestD = d;
+				best = field;
+			}
+		}
+		return best;
+	}
+
+	// ------------------------------------------------------------ research and units
+
+	private void manageResearch() {
+		for (Building b : f.buildings) {
+			Research r = b.type.research();
+			if (r != null && b.complete && b.researching == null && !f.research.contains(r) && f.shards > r.cost + 600) {
+				f.shards -= r.cost;
+				b.researching = r;
+			}
+		}
+	}
+
+	private void manageProduction() {
+		// harvesters first
+		if (f.side == Side.HEARTH) {
+			int depots = f.count(BuildingType.DEPOT);
+			int golems = f.countUnits(UnitType.COPPER_GOLEM);
+			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
+		}
+		int reserve = f.building == null ? 300 : 0;
+		if (f.shards < reserve + 100) return;
+		List<UnitType> options = new ArrayList<>();
+		for (UnitType t : UnitType.values()) {
+			if (!f.canTrain(t) || t.role == UnitType.Role.HARVESTER) continue;
+			int weight = switch (t) {
+				case MILITIA, ZOMBIE -> 5;
+				case CROSSBOWMAN, SKELETON, SPIDER -> 4;
+				case WOLF, SNOW_GOLEM -> 2;
+				case IRON_GOLEM, ENDERMAN, CREEPER -> 3;
+				case CLERIC, WITCH, ENGINEER -> 1;
+				case WARDEN -> 2;
+				default -> 1;
+			};
+			if (t == UnitType.CLERIC && f.countUnits(UnitType.CLERIC) >= 3) continue;
+			if (t == UnitType.ENGINEER && f.countUnits(UnitType.ENGINEER) >= 2) continue;
+			if (t == UnitType.WITCH && f.countUnits(UnitType.WITCH) >= 3) continue;
+			if (t.limit() > 0 && f.countUnits(t) >= t.limit()) continue;
+			for (int i = 0; i < weight; i++) options.add(t);
+		}
+		if (options.isEmpty()) return;
+		for (int tries = 0; tries < 2; tries++) {
+			queue(options.get(random.nextInt(options.size())));
+		}
+	}
+
+	private void queue(UnitType t) {
+		if (f.pop() + t.pop > Faction.POP_CAP || f.shards < t.cost) return;
+		Building best = null;
+		for (Building b : f.buildings) {
+			if (b.type == t.producer && b.complete && !b.destroyed && (best == null || b.queue.size() < best.queue.size())) best = b;
+		}
+		if (best == null || best.queue.size() >= 2) return;
+		f.shards -= t.cost;
+		best.queue.add(t);
+	}
+
+	// ------------------------------------------------------------ fighting
+
+	private boolean isArmy(Unit u) {
+		return u.alive() && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER;
+	}
+
+	private void manageDefense() {
+		Building hurt = null;
+		for (Building b : f.buildings) {
+			if (match.tick - b.lastHurtTick < 100) {
+				hurt = b;
+				break;
+			}
+		}
+		Vec3 threat = null;
+		if (hurt != null) threat = hurt.center();
+		else {
+			for (Unit enemy : f.enemy().units) {
+				if (!enemy.alive()) continue;
+				for (Building b : f.buildings) {
+					if (b.distanceTo(enemy.pos()) < 18) {
+						threat = enemy.pos();
+						break;
+					}
+				}
+				if (threat != null) break;
+			}
+		}
+		if (threat == null) return;
+		for (Unit u : f.units) {
+			if (!isArmy(u) || attackers.contains(u)) continue;
+			if (u.order == Unit.Order.IDLE) u.orderMove(threat, true);
+		}
+	}
+
+	private void manageAttacks() {
+		attackers.removeIf(u -> !u.alive());
+		if (match.playTicks < nextWaveCheck) return;
+		List<Unit> home = new ArrayList<>();
+		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u)) home.add(u);
+		int waveSize = Math.min(24, 7 + wave * 3);
+		boolean goodTime = f.side == Side.HEARTH ? !match.night : match.night;
+		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
+		if (!go) return;
+		Vec3 target = pickTarget();
+		if (target == null) return;
+		// keep a few defenders home
+		int keep = Math.min(3, home.size() / 5);
+		for (int i = keep; i < home.size(); i++) {
+			Unit u = home.get(i);
+			u.orderMove(target.add((random.nextDouble() - 0.5) * 6, 0, (random.nextDouble() - 0.5) * 6), true);
+			attackers.add(u);
+		}
+		wave++;
+		nextWaveCheck = match.playTicks + 20 * 60;
+		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : "The Blight is coming", "");
+	}
+
+	private Vec3 pickTarget() {
+		Building best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed) continue;
+			double d = b.distanceTo(f.basePos);
+			// harvest infrastructure is a juicy early target
+			if (b.type == BuildingType.DEPOT || b.type == BuildingType.TAP) d -= 25;
+			if (d < bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		if (best != null) return best.center();
+		for (Unit u : f.enemy().units) if (u.alive()) return u.pos();
+		return null;
+	}
+
+	private void manageSuperweapon() {
+		boolean ready = false;
+		for (Building b : f.buildings) {
+			if (b.type.isSuperweapon() && b.complete && b.charge >= Building.SUPER_CHARGE_TICKS) ready = true;
+		}
+		if (!ready) return;
+		Building best = null;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed) continue;
+			if (best == null || b.type.cost > best.type.cost) best = b;
+		}
+		if (best != null) match.fireSuperweapon(f, best.center());
+	}
+}

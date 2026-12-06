@@ -1,0 +1,129 @@
+package com.lightvsblight.game;
+
+import java.util.function.Supplier;
+
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+
+/**
+ * Every unit either faction can field. Stats are deliberately NOT vanilla: each mob gets RTS-tuned health and damage.
+ * Speeds are movement-speed attribute values (0.23 = zombie walk, 0.35 = brisk).
+ */
+public enum UnitType {
+	// ---------------- Hearth ----------------
+	CARAVAN(Side.HEARTH, "Llama Caravan", () -> EntityTypes.LLAMA, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
+			"Unpacks into a Town Hall. Select it and press Deploy (G)."),
+	COPPER_GOLEM(Side.HEARTH, "Copper Golem", () -> EntityTypes.COPPER_GOLEM, null, 150, 12, 70, 0, 0, 0, 0.30, 8, BuildingType.TOWN_HALL, Role.HARVESTER, 1,
+			"Harvester. Picks ripe Starshard and carries it to a Depot."),
+	MILITIA(Side.HEARTH, "Militia", () -> EntityTypes.VILLAGER, VillagerProfession.WEAPONSMITH, 100, 8, 45, 5, 2.4, 20, 0.30, 12, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
+			"Spear infantry. Cheap and sturdy."),
+	CROSSBOWMAN(Side.HEARTH, "Crossbowman", () -> EntityTypes.VILLAGER, VillagerProfession.FLETCHER, 125, 9, 32, 4, 12, 30, 0.29, 14, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
+			"Ranged infantry."),
+	CLERIC(Side.HEARTH, "Cleric", () -> EntityTypes.VILLAGER, VillagerProfession.CLERIC, 150, 10, 30, 0, 6, 40, 0.29, 12, BuildingType.MILITIA_HALL, Role.HEALER, 1,
+			"Medic. Throws healing potions on nearby living allies. Can't heal golems."),
+	ENGINEER(Side.HEARTH, "Engineer", () -> EntityTypes.VILLAGER, VillagerProfession.MASON, 200, 10, 30, 0, 4, 20, 0.29, 12, BuildingType.MILITIA_HALL, Role.REPAIRER, 1,
+			"Repairs buildings and golems. Right-click a damaged building to send it there."),
+	WOLF(Side.HEARTH, "Wolf", () -> EntityTypes.WOLF, null, 75, 6, 26, 4, 2.0, 16, 0.40, 16, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
+			"Fast, cheap scout."),
+	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 100, 8, 24, 1.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
+			"Cheap support. Snowballs slow whatever they hit."),
+	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
+			"The Hearth's tank."),
+
+	// ---------------- Blight ----------------
+	RIFT_SEED(Side.BLIGHT, "Rift Seed", () -> EntityTypes.ENDERMITE, null, 0, 0, 120, 0, 0, 0, 0.28, 8, null, Role.DEPLOYER, 0,
+			"Tears open into The Heart. Select it and press Deploy (G)."),
+	ZOMBIE(Side.BLIGHT, "Zombie", () -> EntityTypes.ZOMBIE, null, 60, 5, 32, 4, 2.2, 20, 0.26, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
+			"Cheap swarm infantry. Weak in daylight off the creep."),
+	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 100, 7, 24, 4, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
+			"Archer. Weak in daylight off the creep."),
+	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 90, 6, 26, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
+			"All-terrain raider. Climbs walls."),
+	CREEPER(Side.BLIGHT, "Creeper", () -> EntityTypes.CREEPER, null, 125, 8, 20, 30, 2.6, 0, 0.27, 12, BuildingType.BROOD_NEST, Role.SAPPER, 1,
+			"Sapper. Walks up to its target and explodes. Devastating against buildings."),
+	WITCH(Side.BLIGHT, "Witch", () -> EntityTypes.WITCH, null, 175, 10, 34, 3, 8, 40, 0.27, 12, BuildingType.COVEN, Role.HEALER, 1,
+			"Support. Heals nearby Blight units and hexes enemies."),
+	ENDERMAN(Side.BLIGHT, "Enderman", () -> EntityTypes.ENDERMAN, null, 250, 12, 55, 9, 2.6, 22, 0.32, 16, BuildingType.COVEN, Role.FIGHTER, 2,
+			"Infiltrator. Teleports onto its target."),
+	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 420, 26, 3.0, 40, 0.30, 16, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
+			"Super-unit from the Deep Dark. Only one at a time.");
+
+	public enum Role { FIGHTER, HARVESTER, HEALER, REPAIRER, SAPPER, DEPLOYER }
+
+	public final Side side;
+	public final String displayName;
+	private final Supplier<EntityType<? extends Mob>> entityType;
+	public final ResourceKey<VillagerProfession> profession;
+	public final int cost;
+	public final int buildTicks;
+	public final float maxHp;
+	public final float damage;
+	public final double range;
+	public final int cooldown;
+	public final double speed;
+	public final double sight;
+	public final BuildingType producer;
+	public final Role role;
+	public final int pop;
+	public final String description;
+
+	UnitType(Side side, String displayName, Supplier<EntityType<? extends Mob>> entityType, ResourceKey<VillagerProfession> profession,
+			int cost, int buildSeconds, float maxHp, float damage, double range, int cooldown, double speed, double sight,
+			BuildingType producer, Role role, int pop, String description) {
+		this.side = side;
+		this.displayName = displayName;
+		this.entityType = entityType;
+		this.profession = profession;
+		this.cost = cost;
+		this.buildTicks = buildSeconds * 20;
+		this.maxHp = maxHp;
+		this.damage = damage;
+		this.range = range;
+		this.cooldown = cooldown;
+		this.speed = speed;
+		this.sight = sight;
+		this.producer = producer;
+		this.role = role;
+		this.pop = pop;
+		this.description = description;
+	}
+
+	public EntityType<? extends Mob> entityType() {
+		return entityType.get();
+	}
+
+	public boolean isRanged() {
+		return range > 3.5 && role == Role.FIGHTER;
+	}
+
+	public boolean isGolem() {
+		return this == COPPER_GOLEM || this == SNOW_GOLEM || this == IRON_GOLEM;
+	}
+
+	public boolean isVillager() {
+		return profession != null;
+	}
+
+	public boolean isUndead() {
+		return this == ZOMBIE || this == SKELETON;
+	}
+
+	public boolean trainable() {
+		return producer != null;
+	}
+
+	/** Max number alive at once (0 = unlimited). */
+	public int limit() {
+		return this == WARDEN ? 1 : 0;
+	}
+
+	public static UnitType byName(String name) {
+		for (UnitType t : values()) {
+			if (t.name().equalsIgnoreCase(name)) return t;
+		}
+		return null;
+	}
+}

@@ -1,0 +1,128 @@
+package com.lightvsblight.game;
+
+/**
+ * Every structure either faction can own. Stats here are the first tuning pass; tweak freely.
+ */
+public enum BuildingType {
+	// ---------------- Hearth ----------------
+	TOWN_HALL(Side.HEARTH, "Town Hall", 0, 0, 9, 9, 1500, 20, 15, 0, 0, 0, 0, false,
+			"Construction yard. Lights the land around it and trains Copper Golems."),
+	GENERATOR(Side.HEARTH, "Windmill", 300, 10, 5, 5, 500, 100, 0, 0, 0, 0, 0, true,
+			"Generates 100 power for the copper grid."),
+	PYLON(Side.HEARTH, "Copper Pylon", 50, 3, 1, 1, 150, 0, 0, 0, 0, 0, 0, true,
+			"Extends the copper grid and your build area by 18 blocks. Cut it and everything past it goes dark."),
+	DEPOT(Side.HEARTH, "Depot", 600, 14, 7, 7, 800, -30, 0, 0, 0, 0, 0, true,
+			"Copper Golems bring Starshard here. Comes with one free Copper Golem."),
+	MILITIA_HALL(Side.HEARTH, "Militia Hall", 400, 12, 7, 7, 800, -20, 0, 0, 0, 0, 0, true,
+			"Trains Militia, Crossbowmen, Clerics, Engineers and Wolves. Researches Night Watch."),
+	LANTERN_TOWER(Side.HEARTH, "Lantern Tower", 350, 10, 3, 3, 500, -25, 12, 0, 6, 14, 40, true,
+			"Projects light that blocks and burns back the creep. Shoots Blight units when powered."),
+	GOLEM_FORGE(Side.HEARTH, "Golem Forge", 900, 18, 7, 7, 1100, -50, 0, 0, 0, 0, 0, true,
+			"Builds Snow Golems and Iron Golems."),
+	BEACON_LANCE(Side.HEARTH, "Beacon Lance", 2500, 30, 5, 5, 1200, -150, 0, 0, 0, 0, 0, true,
+			"Superweapon. Calls an orbital beacon beam down on a target."),
+
+	// ---------------- Blight ----------------
+	HEART(Side.BLIGHT, "The Heart", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
+			"Construction yard. Spreads creep around it."),
+	HEART_NODE(Side.BLIGHT, "Heart Node", 150, 6, 3, 3, 300, 0, 0, 11, 0, 0, 0, true,
+			"Spreads creep further. Must be placed on or next to creep."),
+	TAP(Side.BLIGHT, "Tap", 500, 12, 3, 3, 600, 0, 0, 8, 0, 0, 0, true,
+			"Roots into a Starshard field (place it within 10 blocks of a Meteor Core) and drinks ripe crystals sitting on creep."),
+	GRAVEYARD(Side.BLIGHT, "Graveyard", 350, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,
+			"Raises Zombies and Skeletons. Researches Iron Helms."),
+	BROOD_NEST(Side.BLIGHT, "Brood Nest", 450, 12, 5, 5, 700, 0, 0, 0, 0, 0, 0, true,
+			"Hatches Spiders and Creepers."),
+	BONE_SPIRE(Side.BLIGHT, "Bone Spire", 300, 10, 3, 3, 500, 0, 0, 0, 6, 14, 40, true,
+			"Defensive tower. Shoots Hearth units."),
+	COVEN(Side.BLIGHT, "Coven", 800, 18, 7, 7, 900, 0, 0, 0, 0, 0, 0, true,
+			"Summons Witches and Endermen."),
+	DEEP_SHRIEKER(Side.BLIGHT, "Deep Shrieker", 1200, 20, 5, 5, 900, 0, 0, 0, 0, 0, 0, true,
+			"Calls up a Warden from the Deep Dark (one at a time)."),
+	ECLIPSE_ALTAR(Side.BLIGHT, "Eclipse Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
+			"Superweapon. Forces night and snuffs out every Hearth light in the target area.");
+
+	public final Side side;
+	public final String displayName;
+	public final int cost;
+	public final int buildTicks;
+	public final int sizeX;
+	public final int sizeZ;
+	public final int maxHp;
+	/** Positive = produces power, negative = consumes power (Hearth only). */
+	public final int power;
+	public final int lightRadius;
+	public final int creepRadius;
+	public final float attackDamage;
+	public final float attackRange;
+	public final int attackCooldown;
+	/** Whether it appears in the sidebar (Town Hall and Heart come from deploying). */
+	public final boolean buildable;
+	public final String description;
+
+	BuildingType(Side side, String displayName, int cost, int buildSeconds, int sizeX, int sizeZ, int maxHp, int power,
+			int lightRadius, int creepRadius, float attackDamage, float attackRange, int attackCooldown, boolean buildable, String description) {
+		this.side = side;
+		this.displayName = displayName;
+		this.cost = cost;
+		this.buildTicks = buildSeconds * 20;
+		this.sizeX = sizeX;
+		this.sizeZ = sizeZ;
+		this.maxHp = maxHp;
+		this.power = power;
+		this.lightRadius = lightRadius;
+		this.creepRadius = creepRadius;
+		this.attackDamage = attackDamage;
+		this.attackRange = attackRange;
+		this.attackCooldown = attackCooldown;
+		this.buildable = buildable;
+		this.description = description;
+	}
+
+	/** Buildings that must exist (completed) before this one can be started. */
+	public BuildingType[] prereqs() {
+		return switch (this) {
+			case GENERATOR, PYLON -> new BuildingType[]{TOWN_HALL};
+			case DEPOT, MILITIA_HALL -> new BuildingType[]{TOWN_HALL, GENERATOR};
+			case LANTERN_TOWER -> new BuildingType[]{MILITIA_HALL};
+			case GOLEM_FORGE -> new BuildingType[]{DEPOT, MILITIA_HALL};
+			case BEACON_LANCE -> new BuildingType[]{GOLEM_FORGE};
+			case HEART_NODE, TAP, GRAVEYARD -> new BuildingType[]{HEART};
+			case BROOD_NEST, BONE_SPIRE -> new BuildingType[]{GRAVEYARD};
+			case COVEN -> new BuildingType[]{BROOD_NEST, TAP};
+			case DEEP_SHRIEKER, ECLIPSE_ALTAR -> new BuildingType[]{COVEN};
+			default -> new BuildingType[0];
+		};
+	}
+
+	public boolean isConstructionYard() {
+		return this == TOWN_HALL || this == HEART;
+	}
+
+	public boolean isProducer() {
+		for (UnitType u : UnitType.values()) {
+			if (u.producer == this) return true;
+		}
+		return false;
+	}
+
+	public boolean isSuperweapon() {
+		return this == BEACON_LANCE || this == ECLIPSE_ALTAR;
+	}
+
+	/** Research this building offers, or null. */
+	public Research research() {
+		return switch (this) {
+			case MILITIA_HALL -> Research.NIGHT_WATCH;
+			case GRAVEYARD -> Research.IRON_HELMS;
+			default -> null;
+		};
+	}
+
+	public static BuildingType byName(String name) {
+		for (BuildingType t : values()) {
+			if (t.name().equalsIgnoreCase(name)) return t;
+		}
+		return null;
+	}
+}

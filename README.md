@@ -1,0 +1,75 @@
+# Light vs. Blight (v0.1)
+
+A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
+Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
+
+## Build
+
+Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
+
+```
+./gradlew build          # Windows: gradlew.bat build
+```
+
+The mod jar ends up in `build/libs/light-vs-blight-0.1.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+
+To test straight from the dev environment: `./gradlew runClient`.
+
+Versions live in `gradle.properties`. They match Fabric's official example mod for 26.3.
+
+## Play
+
+1. Open any world (creative or survival, cheats don't matter).
+2. Run `/lvb skirmish hearth` (or `/lvb skirmish blight`).
+3. You're moved to a fresh battlefield in a separate arena dimension; your world isn't touched.
+   The first match takes 10-60 seconds while the battlefield generates.
+4. When it's ready, select your Llama Caravan (Hearth) or Rift Seed (Blight) and press **G** to deploy.
+5. Build up, harvest Starshard (the purple crystals), and destroy the enemy's base.
+6. When the match ends (or with `/lvb leave`) you're sent back where you were, in your old game mode.
+
+### Controls (commander view)
+
+| Input | Action |
+| --- | --- |
+| WASD / arrows / screen edges | Pan |
+| Scroll | Zoom |
+| Q / E | Rotate 90 degrees |
+| Left-click / drag | Select (double-click selects all of a type on screen, Shift adds) |
+| Right-click | Move, attack, harvest (Copper Golems on a field), repair (Engineers on your building), set rally point (building selected) |
+| F | Attack-move |
+| X | Stop |
+| G | Deploy Caravan / Rift Seed |
+| H | Copper Golems: back to harvesting |
+| Ctrl+1-9 / 1-9 | Set / recall control group (press twice to centre) |
+| Space | Jump to your base |
+| Backspace | Jump to the last attack alert |
+| Tab | Switch sidebar between Structures and Units |
+| [ / ] | Nudge the click-picking FOV correction if clicks land off-target |
+| Esc | Cancel / deselect / close the commander view (K reopens it) |
+
+Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
+Units: left-click to queue (Shift for 5), right-click to cancel.
+
+### Testing helpers
+
+- `/lvb shards 5000` gives you Starshard.
+- `/lvb time day` / `/lvb time night` flips the clock. The arena shares the overworld's clock, so this changes your world's time too.
+
+## How the rules work (v0.1)
+
+- **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
+- **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap slowly drinks every ripe cluster sitting on creep in its field.
+- **Day/night:** undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
+- **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
+
+## Known gaps and things to check first
+
+This build was written without a local Minecraft compile (the build machine couldn't download the game), so expect a few compile errors on the first `gradlew build`. Paste them back and they'll be fixed. The parts most likely to need a tweak:
+
+- Mob AI stripping via the `MobAccessor` mixin (`goalSelector` / `targetSelector` field names).
+- `options.fov()` / `options.fovEffectScale()` in `CommanderCamera`.
+- Some `SoundEvents` / `InputConstants` constant names.
+- World clock reading in `Match.computeNight()`.
+
+Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.

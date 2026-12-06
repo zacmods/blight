@@ -1,0 +1,1268 @@
+package com.lightvsblight.game;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.lightvsblight.LightVsBlight;
+import com.lightvsblight.mixin.MobAccessor;
+import com.lightvsblight.net.MatchView;
+import com.lightvsblight.net.Net;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * One skirmish: a square of real Minecraft terrain in the arena dimension, two factions, and everything they own.
+ */
+public class Match {
+	public static final int SIZE = 256;
+	public static final int MARGIN = 6;
+	public static final int GRID_RADIUS = 18;
+
+	public enum Phase { PREPARING, PLAYING, ENDING, DONE }
+
+	public final MinecraftServer server;
+	public final ServerLevel level;
+	public final int x0;
+	public final int z0;
+	public int baseY = 64;
+	public Phase phase = Phase.PREPARING;
+	public int tick;
+	public int playTicks;
+	public boolean night;
+	public Side winner;
+	private int endTimer;
+	private int prepTimer;
+
+	public final Territory territory;
+	public final List<Building> buildings = new ArrayList<>();
+	public final List<StarshardField> fields = new ArrayList<>();
+	private final Map<Integer, Unit> unitsByEntity = new HashMap<>();
+	private final Map<Building, StarshardField> tapFields = new HashMap<>();
+	private final EnumMap<Side, Faction> factions = new EnumMap<>(Side.class);
+	public final Map<UUID, Side> commanders = new HashMap<>();
+	private final List<Strike> strikes = new ArrayList<>();
+	private final RandomSource random = RandomSource.create();
+	private int nextBuildingId = 1;
+
+	private record Strike(BuildingType weapon, Faction owner, Vec3 at, int fireTick) {}
+
+	public Match(MinecraftServer server, ServerLevel level, int x0, int z0) {
+		this.server = server;
+		this.level = level;
+		this.x0 = x0;
+		this.z0 = z0;
+		this.territory = new Territory(this);
+		for (Side s : Side.values()) factions.put(s, new Faction(this, s));
+	}
+
+	public Faction faction(Side side) {
+		return factions.get(side);
+	}
+
+	public Iterable<Faction> factions() {
+		return factions.values();
+	}
+
+	public Vec3 center() {
+		return new Vec3(x0 + SIZE / 2.0, baseY, z0 + SIZE / 2.0);
+	}
+
+	// =================================================================== terrain helpers
+
+	public boolean inArena(int x, int z) {
+		return x >= x0 && x < x0 + SIZE && z >= z0 && z < z0 + SIZE;
+	}
+
+	public boolean inArena(double x, double z, int margin) {
+		return x >= x0 + margin && x < x0 + SIZE - margin && z >= z0 + margin && z < z0 + SIZE - margin;
+	}
+
+	/** First free block above the ground: where a mob stands. */
+	public int surfaceY(int x, int z) {
+		return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z)).getY();
+	}
+
+	/** The topmost ground block, skipping crystals, plants and snow. */
+	public int groundBlockY(int x, int z) {
+		int y = surfaceY(x, z) - 1;
+		int floor = level.getMinY();
+		while (y > floor) {
+			BlockState s = level.getBlockState(new BlockPos(x, y, z));
+			if (s.isAir() || isCrystal(s) || (s.canBeReplaced() && s.getFluidState().isEmpty())) {
+				y--;
+				continue;
+			}
+			break;
+		}
+		return y;
+	}
+
+	private static boolean isCrystal(BlockState s) {
+		return s.is(Blocks.SMALL_AMETHYST_BUD) || s.is(Blocks.MEDIUM_AMETHYST_BUD) || s.is(Blocks.LARGE_AMETHYST_BUD) || s.is(Blocks.AMETHYST_CLUSTER);
+	}
+
+	public boolean isProtectedColumn(int x, int z) {
+		for (Building b : buildings) {
+			if (!b.destroyed && b.containsColumn(x, z, 0)) return true;
+		}
+		for (StarshardField f : fields) {
+			if (Math.abs(x - f.core.getX()) <= 1 && Math.abs(z - f.core.getZ()) <= 1) return true;
+		}
+		return false;
+	}
+
+	// =================================================================== lifecycle
+
+	/** Kicks off chunk loading for the whole battlefield. */
+	public void beginPreparing() {
+		String dim = level.dimension().identifier().toString();
+		int half = SIZE / 2;
+		for (int qx = 0; qx < 2; qx++) {
+			for (int qz = 0; qz < 2; qz++) {
+				int ax = x0 + qx * half, az = z0 + qz * half;
+				command("execute in " + dim + " run forceload add " + ax + " " + az + " " + (ax + half - 1) + " " + (az + half - 1));
+			}
+		}
+		prepTimer = 0;
+	}
+
+	public void command(String cmd) {
+		try {
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
+		} catch (Throwable t) {
+			LightVsBlight.LOGGER.warn("Command failed: {}", cmd, t);
+		}
+	}
+
+	public void tick() {
+		tick++;
+		switch (phase) {
+			case PREPARING -> tickPreparing();
+			case PLAYING -> tickPlaying();
+			case ENDING -> {
+				tickPlaying();
+				if (--endTimer <= 0) phase = Phase.DONE;
+			}
+			case DONE -> {}
+		}
+	}
+
+	private void tickPreparing() {
+		prepTimer++;
+		if (prepTimer % 20 != 0) return;
+		int loaded = 0, total = 0;
+		for (int cx = x0 >> 4; cx < (x0 + SIZE) >> 4; cx++) {
+			for (int cz = z0 >> 4; cz < (z0 + SIZE) >> 4; cz++) {
+				total++;
+				if (level.hasChunk(cx, cz)) loaded++;
+			}
+		}
+		int pct = total == 0 ? 100 : loaded * 100 / total;
+		for (Side s : commanders.values()) announce(faction(s), "Preparing the battlefield... " + pct + "%", "");
+		if (loaded >= total || prepTimer > 20 * 90) setupBattlefield();
+	}
+
+	private void setupBattlefield() {
+		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
+		baseY = surfaceY(cx, cz);
+		Vec3 hearthBase = new Vec3(cx - 92, 0, cz);
+		Vec3 blightBase = new Vec3(cx + 92, 0, cz);
+		faction(Side.HEARTH).basePos = withSurface(hearthBase);
+		faction(Side.BLIGHT).basePos = withSurface(blightBase);
+
+		int[][] fieldOffsets = {{-70, 44}, {70, -44}, {-18, -62}, {18, 62}};
+		for (int i = 0; i < fieldOffsets.length; i++) {
+			int fx = cx + fieldOffsets[i][0], fz = cz + fieldOffsets[i][1];
+			int gy = groundBlockY(fx, fz);
+			StarshardField field = new StarshardField(i, new BlockPos(fx, gy, fz));
+			field.generate(this, random);
+			fields.add(field);
+		}
+
+		spawnStartingForces(faction(Side.HEARTH));
+		spawnStartingForces(faction(Side.BLIGHT));
+		command("time set 1000");
+
+		for (Faction f : factions.values()) {
+			if (f.commander == null) {
+				f.ai = new AiCommander(this, f);
+				f.ai.deployAtStart();
+			}
+		}
+		phase = Phase.PLAYING;
+		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			Faction f = faction(e.getValue());
+			if (p != null) {
+				Net.send(p, new Net.EventPayload("focus", "", "", f.basePos.x, f.basePos.z));
+			}
+			announce(f, f.side == Side.HEARTH
+					? "Battlefield ready. Select your Llama Caravan and press G to deploy the Town Hall."
+					: "Battlefield ready. Select your Rift Seed and press G to open The Heart.", "block.beacon.activate");
+		}
+	}
+
+	private Vec3 withSurface(Vec3 p) {
+		return new Vec3(p.x, surfaceY((int) Math.floor(p.x), (int) Math.floor(p.z)), p.z);
+	}
+
+	private void spawnStartingForces(Faction f) {
+		Vec3 b = f.basePos;
+		if (f.side == Side.HEARTH) {
+			spawnUnit(f, UnitType.CARAVAN, b);
+			spawnUnit(f, UnitType.MILITIA, b.add(3, 0, 3));
+			spawnUnit(f, UnitType.MILITIA, b.add(-3, 0, 3));
+			spawnUnit(f, UnitType.CROSSBOWMAN, b.add(0, 0, 5));
+			spawnUnit(f, UnitType.WOLF, b.add(4, 0, -3));
+			spawnUnit(f, UnitType.COPPER_GOLEM, b.add(-4, 0, -3));
+		} else {
+			spawnUnit(f, UnitType.RIFT_SEED, b);
+			spawnUnit(f, UnitType.ZOMBIE, b.add(3, 0, 3));
+			spawnUnit(f, UnitType.ZOMBIE, b.add(-3, 0, 3));
+			spawnUnit(f, UnitType.ZOMBIE, b.add(0, 0, 5));
+			spawnUnit(f, UnitType.SKELETON, b.add(3, 0, -3));
+			spawnUnit(f, UnitType.SPIDER, b.add(-3, 0, -3));
+		}
+	}
+
+	public void beginEnding(Side winningSide) {
+		if (phase == Phase.ENDING || phase == Phase.DONE) return;
+		winner = winningSide;
+		phase = Phase.ENDING;
+		endTimer = 200;
+		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			if (p == null) continue;
+			boolean won = e.getValue() == winningSide;
+			Net.send(p, new Net.EventPayload("end", won ? "VICTORY" : "DEFEAT", won ? "ui.toast.challenge_complete" : "entity.wither.death", 0, 0));
+		}
+	}
+
+	/** Removes every unit and releases the chunks. Terrain is left as the battle left it. */
+	public void cleanup() {
+		for (Faction f : factions.values()) {
+			for (Unit u : f.units) {
+				if (u.mob != null && !u.mob.isRemoved()) u.mob.discard();
+			}
+			f.units.clear();
+		}
+		unitsByEntity.clear();
+		String dim = level.dimension().identifier().toString();
+		command("execute in " + dim + " run forceload remove all");
+	}
+
+	// =================================================================== main loop
+
+	private void tickPlaying() {
+		playTicks++;
+		if (tick % 20 == 0) night = computeNight();
+
+		// units
+		for (Faction f : factions.values()) {
+			Iterator<Unit> it = f.units.iterator();
+			while (it.hasNext()) {
+				Unit u = it.next();
+				if (!u.alive()) {
+					it.remove();
+					unitsByEntity.values().remove(u);
+					continue;
+				}
+				if (!inArena(u.pos().x, u.pos().z, 0)) {
+					u.orderMove(center(), false);
+				}
+				u.tick();
+				if (tick % 20 == 0) u.tickEffects(night);
+				if (tick % 100 == 0) stripAi(u.mob);
+			}
+		}
+
+		// buildings rising
+		for (Building b : buildings) {
+			if (!b.complete && !b.destroyed && b.tickRise(level)) {
+				onBuildingComplete(b);
+			}
+		}
+
+		if (tick % 20 == 0) {
+			for (Faction f : factions.values()) updateGrid(f);
+		}
+		if (tick % 10 == 0) territory.tick(tick);
+
+		for (Faction f : factions.values()) {
+			tickSidebar(f);
+			tickProduction(f);
+			tickSuperweapons(f);
+			if (f.ai != null && tick % 20 == 0 && phase == Phase.PLAYING) f.ai.tick();
+		}
+		tickDefenses();
+		tickStrikes();
+
+		if (tick % 20 == 0) {
+			for (StarshardField field : fields) field.tickGrowth(this, random);
+			for (Map.Entry<Building, StarshardField> e : tapFields.entrySet()) {
+				Building tap = e.getKey();
+				if (tap.destroyed || !tap.complete || !tap.active) continue;
+				tap.faction.shards += e.getValue().tickDrain(this, tap);
+			}
+		}
+		if (tick % 40 == 0) purgeStrays();
+		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
+		if (tick % 10 == 0) sendViews();
+	}
+
+	private boolean computeNight() {
+		try {
+			var clock = level.dimensionType().defaultClock();
+			if (clock.isPresent()) {
+				long t = level.clockManager().getInstance(clock.get()).totalTicks() % 24000L;
+				return t >= 13000 && t < 23000;
+			}
+		} catch (Throwable ignored) {
+		}
+		return false;
+	}
+
+	/** Natural mobs, dropped items and XP have no place on the battlefield. */
+	private void purgeStrays() {
+		List<Entity> remove = new ArrayList<>();
+		for (Entity e : level.getAllEntities()) {
+			if (e instanceof ServerPlayer) continue;
+			if (!inArena(e.getX(), e.getZ(), 0)) continue;
+			if (e instanceof Mob) {
+				if (!unitsByEntity.containsKey(e.getId())) remove.add(e);
+			} else if (e.getType() == EntityTypes.ITEM || e.getType() == EntityTypes.EXPERIENCE_ORB) {
+				remove.add(e);
+			}
+		}
+		for (Entity e : remove) e.discard();
+	}
+
+	private void checkVictory() {
+		for (Faction f : factions.values()) {
+			boolean alive = false;
+			for (Building b : f.buildings) {
+				if (!b.destroyed && (b.type.isConstructionYard() || b.type.isProducer())) alive = true;
+			}
+			for (Unit u : f.units) {
+				if (u.type.role == UnitType.Role.DEPLOYER) alive = true;
+			}
+			if (!alive) {
+				f.defeated = true;
+				beginEnding(f.side.opposite());
+				return;
+			}
+		}
+	}
+
+	// =================================================================== units
+
+	public static void stripAi(Mob mob) {
+		try {
+			((MobAccessor) mob).lvb$getGoalSelector().removeAllGoals(g -> true);
+			((MobAccessor) mob).lvb$getTargetSelector().removeAllGoals(g -> true);
+		} catch (Throwable t) {
+			LightVsBlight.LOGGER.warn("Could not strip goals from {}", mob, t);
+		}
+		mob.getBrain().removeAllBehaviors();
+	}
+
+	private static void setAttr(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr, double value) {
+		AttributeInstance inst = mob.getAttribute(attr);
+		if (inst != null) inst.setBaseValue(value);
+	}
+
+	public Unit spawnUnit(Faction f, UnitType type, Vec3 at) {
+		Mob mob = type.entityType().create(level, EntitySpawnReason.COMMAND);
+		if (mob == null) return null;
+		int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
+		mob.snapTo(new Vec3(at.x, surfaceY(bx, bz), at.z));
+		mob.setPersistenceRequired();
+		if (mob.isBaby()) mob.setBaby(false);
+		if (type.profession != null && mob instanceof Villager villager) {
+			villager.setVillagerData(villager.getVillagerData().withProfession(BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(type.profession)));
+		}
+		if (type.isUndead()) {
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(f.research.contains(Research.IRON_HELMS) ? Items.IRON_HELMET : Items.LEATHER_HELMET));
+		}
+		if (type == UnitType.SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
+		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
+		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
+		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN ? 1.0 : 0.5);
+		mob.setHealth(type.maxHp);
+		stripAi(mob);
+		level.addFreshEntity(mob);
+		Unit u = new Unit(mob, type, f, this);
+		f.units.add(u);
+		unitsByEntity.put(mob.getId(), u);
+		if (type.role == UnitType.Role.HARVESTER) u.orderHarvest();
+		return u;
+	}
+
+	public Unit unitOf(Entity e) {
+		return e == null ? null : unitsByEntity.get(e.getId());
+	}
+
+	public Unit unitById(int entityId) {
+		Unit u = unitsByEntity.get(entityId);
+		return u != null && u.alive() ? u : null;
+	}
+
+	/** A villager killed by a zombie rises as a zombie on the Blight's side; drowned zombies stay theirs. */
+	public void onConversion(Mob previous, Mob converted) {
+		Unit old = unitsByEntity.remove(previous.getId());
+		if (old == null) return;
+		old.faction.units.remove(old);
+		if (old.faction.side == Side.HEARTH) {
+			converted.discard();
+			Faction blight = faction(Side.BLIGHT);
+			Unit z = spawnUnit(blight, UnitType.ZOMBIE, converted.position());
+			if (z != null) announce(blight, "A villager has joined the dead", "entity.zombie_villager.converted");
+		} else {
+			converted.setPersistenceRequired();
+			stripAi(converted);
+			Unit u = new Unit(converted, old.type, old.faction, this);
+			old.faction.units.add(u);
+			unitsByEntity.put(converted.getId(), u);
+		}
+	}
+
+	public Unit nearestEnemyUnit(Unit from, double radius) {
+		Unit best = null;
+		double bestD = radius * radius;
+		for (Unit u : from.faction.enemy().units) {
+			if (!u.alive()) continue;
+			double d = u.pos().distanceToSqr(from.pos());
+			if (d <= bestD) {
+				bestD = d;
+				best = u;
+			}
+		}
+		return best;
+	}
+
+	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius) {
+		Building best = null;
+		double bestD = radius;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed) continue;
+			double d = b.distanceTo(p);
+			if (d <= bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+
+	public Building nearestDamagedBuilding(Faction f, Vec3 p, double radius) {
+		Building best = null;
+		double bestD = radius;
+		for (Building b : f.buildings) {
+			if (b.destroyed || !b.complete || b.hp >= b.maxHp()) continue;
+			double d = b.distanceTo(p);
+			if (d <= bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+
+	public Building nearestDepot(Faction f, Vec3 p) {
+		Building best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Building b : f.buildings) {
+			if (b.type != BuildingType.DEPOT || b.destroyed || !b.complete) continue;
+			double d = b.distanceTo(p);
+			if (d < bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+
+	public Unit mostHurtAlly(Unit healer, double range, boolean livingOnly) {
+		Unit best = null;
+		float worst = 0.999f;
+		for (Unit u : healer.faction.units) {
+			if (!u.alive() || (livingOnly && u.type.isGolem())) continue;
+			if (u.pos().distanceTo(healer.pos()) > range) continue;
+			float ratio = u.mob.getHealth() / u.mob.getMaxHealth();
+			if (ratio < worst) {
+				worst = ratio;
+				best = u;
+			}
+		}
+		return best;
+	}
+
+	public Unit mostHurtGolem(Unit engineer, double range) {
+		for (Unit u : engineer.faction.units) {
+			if (u.alive() && u.type.isGolem() && u.mob.getHealth() < u.mob.getMaxHealth() && u.pos().distanceTo(engineer.pos()) <= range) return u;
+		}
+		return null;
+	}
+
+	/** Picks a ripe, unclaimed crystal for a harvester. */
+	public boolean reserveCrystal(Unit u) {
+		StarshardField bestField = null;
+		int bestIdx = -1;
+		double bestD = Double.MAX_VALUE;
+		for (StarshardField f : fields) {
+			// stick to the current field when it has something ripe, otherwise the closest one
+			double fieldBias = f == u.harvestTarget ? -20 : 0;
+			for (int i = 0; i < f.crystals.size(); i++) {
+				if (!f.isRipe(i) || f.reservedBy[i] != null) continue;
+				double d = Vec3.atCenterOf(f.crystals.get(i)).distanceTo(u.pos()) + fieldBias;
+				if (d < bestD) {
+					bestD = d;
+					bestField = f;
+					bestIdx = i;
+				}
+			}
+		}
+		if (bestField == null) {
+			if (u.harvestTarget == null) {
+				double fd = Double.MAX_VALUE;
+				for (StarshardField f : fields) {
+					double d = f.distanceTo(u.pos());
+					if (d < fd) {
+						fd = d;
+						u.harvestTarget = f;
+					}
+				}
+			}
+			return false;
+		}
+		u.harvestTarget = bestField;
+		u.harvestIndex = bestIdx;
+		bestField.reservedBy[bestIdx] = u;
+		return true;
+	}
+
+	public float damageMultiplier(Unit u) {
+		float m = 1.0f;
+		Vec3 p = u.pos();
+		if (u.faction.side == Side.BLIGHT) {
+			if (territory.isLit(p.x, p.z)) m *= 0.7f;
+			if (territory.isDarkened(p.x, p.z)) m *= 1.3f;
+			boolean onCreep = level.getBlockState(u.mob.blockPosition().below()).is(Blocks.SCULK);
+			if (!night && !onCreep) {
+				if (u.type.isUndead() && !u.faction.research.contains(Research.IRON_HELMS)) m *= 0.75f;
+				if (u.type == UnitType.SPIDER) m *= 0.8f;
+			}
+		}
+		if (u.mob.hasEffect(MobEffects.WEAKNESS)) m *= 0.7f;
+		return m;
+	}
+
+	public void damageUnit(Unit target, float amount, Unit attacker) {
+		if (!target.alive()) return;
+		target.mob.invulnerableTime = 0;
+		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
+		if (!target.alive()) onKill(attacker.faction, target);
+	}
+
+	private void onKill(Faction killer, Unit victim) {
+		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
+			killer.shards += Math.round(victim.type.cost * 0.15f);
+		}
+	}
+
+	public void damageBuilding(Building b, float amount, Faction attacker) {
+		if (b.destroyed || attacker == b.faction) return;
+		b.hp -= amount;
+		b.lastHurtTick = tick;
+		b.faction.announceUnderAttack(b.center());
+		if (b.hp <= 0) destroyBuilding(b);
+	}
+
+	public void destroyBuilding(Building b) {
+		if (b.destroyed) return;
+		b.destroyed = true;
+		b.demolish(level);
+		b.faction.buildings.remove(b);
+		buildings.remove(b);
+		tapFields.remove(b);
+		announce(b.faction, b.type.displayName + " lost", "entity.generic.explode");
+		announce(b.faction.enemy(), "Enemy " + b.type.displayName + " destroyed", "");
+	}
+
+	public void explode(Unit source, Vec3 at, float radius, float unitDamage, float buildingDamage) {
+		Fx.burst(level, ParticleTypes.EXPLOSION_EMITTER, at.add(0, 1, 0), 1, 0, 0);
+		Fx.sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 4.0f, 1.0f);
+		for (Unit u : new ArrayList<>(source.faction.enemy().units)) {
+			double d = u.pos().distanceTo(at);
+			if (d <= radius) damageUnit(u, unitDamage * (float) (1.0 - 0.5 * d / radius), source);
+		}
+		for (Building b : new ArrayList<>(source.faction.enemy().buildings)) {
+			if (b.distanceTo(at) <= radius - 0.5) damageBuilding(b, buildingDamage, source.faction);
+		}
+	}
+
+	// =================================================================== buildings
+
+	/** Returns null when the spot is fine, otherwise the reason it isn't. */
+	public String canPlace(Faction f, BuildingType type, int cx, int cz) {
+		int minX = cx - type.sizeX / 2, minZ = cz - type.sizeZ / 2;
+		int maxX = minX + type.sizeX - 1, maxZ = minZ + type.sizeZ - 1;
+		if (!inArena(minX - MARGIN, minZ - MARGIN) || !inArena(maxX + MARGIN, maxZ + MARGIN)) return "Too close to the edge of the battlefield";
+		for (Building b : buildings) {
+			if (b.destroyed) continue;
+			if (maxX + 1 >= b.minX() && minX - 1 <= b.maxX() && maxZ + 1 >= b.minZ() && minZ - 1 <= b.maxZ()) return "Overlaps another building";
+		}
+		for (StarshardField field : fields) {
+			for (BlockPos c : field.crystals) {
+				if (c.getX() >= minX - 1 && c.getX() <= maxX + 1 && c.getZ() >= minZ - 1 && c.getZ() <= maxZ + 1) return "Can't build on a Starshard field";
+			}
+			if (field.core.getX() >= minX - 2 && field.core.getX() <= maxX + 2 && field.core.getZ() >= minZ - 2 && field.core.getZ() <= maxZ + 2) return "Can't build on a Meteor Core";
+		}
+		int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, water = 0, creep = 0, cols = 0;
+		for (int x = minX; x <= maxX; x++) {
+			for (int z = minZ; z <= maxZ; z++) {
+				int y = groundBlockY(x, z);
+				lo = Math.min(lo, y);
+				hi = Math.max(hi, y);
+				if (!level.getBlockState(new BlockPos(x, y, z)).getFluidState().isEmpty()) water++;
+				if (territory.isCreep(x, z)) creep++;
+				cols++;
+			}
+		}
+		if (hi - lo > 7) return "Ground is too steep";
+		if (water * 4 > cols) return "Can't build on water";
+
+		if (f.side == Side.HEARTH) {
+			if (type != BuildingType.TOWN_HALL && !nearGrid(f, cx + 0.5, cz + 0.5)) return "Must be within " + GRID_RADIUS + " blocks of the Town Hall or a powered Copper Pylon";
+		} else {
+			if (territory.isLit(cx + 0.5, cz + 0.5)) return "The light here burns the creep away";
+			switch (type) {
+				case HEART -> {}
+				case HEART_NODE -> {
+					if (!creepNear(cx, cz, 4)) return "Heart Nodes must touch the creep";
+				}
+				case TAP -> {
+					StarshardField field = fieldNear(cx, cz, 10);
+					if (field == null) return "A Tap must be within 10 blocks of a Meteor Core";
+					if (tapFields.containsValue(field)) return "That field already has a Tap";
+					if (!creepNear(cx, cz, 6)) return "Spread creep to the field first (Heart Nodes)";
+				}
+				default -> {
+					if (creep * 2 < cols) return "Blight structures must be built on creep";
+				}
+			}
+		}
+		return null;
+	}
+
+	private boolean creepNear(int cx, int cz, int r) {
+		for (int dx = -r; dx <= r; dx++)
+			for (int dz = -r; dz <= r; dz++)
+				if (territory.isCreep(cx + dx, cz + dz)) return true;
+		return false;
+	}
+
+	public StarshardField fieldNear(int cx, int cz, double r) {
+		for (StarshardField field : fields) {
+			double dx = field.core.getX() - cx, dz = field.core.getZ() - cz;
+			if (Math.sqrt(dx * dx + dz * dz) <= r) return field;
+		}
+		return null;
+	}
+
+	private final Map<Side, List<Building>> gridNodes = new EnumMap<>(Side.class);
+
+	public boolean nearGrid(Faction f, double x, double z) {
+		List<Building> nodes = gridNodes.get(f.side);
+		if (nodes == null) return false;
+		for (Building n : nodes) {
+			double dx = n.centerX() - x, dz = n.centerZ() - z;
+			if (dx * dx + dz * dz <= GRID_RADIUS * GRID_RADIUS) return true;
+		}
+		return false;
+	}
+
+	public List<Building> gridNodes(Side side) {
+		return gridNodes.getOrDefault(side, List.of());
+	}
+
+	/** Flattens the footprint and starts the rising animation. */
+	public Building place(Faction f, BuildingType type, int cx, int cz) {
+		int minX = cx - type.sizeX / 2, minZ = cz - type.sizeZ / 2;
+		long sum = 0;
+		int n = 0;
+		for (int x = minX; x < minX + type.sizeX; x++) {
+			for (int z = minZ; z < minZ + type.sizeZ; z++) {
+				sum += groundBlockY(x, z);
+				n++;
+			}
+		}
+		int floorY = (int) Math.round(sum / (double) n);
+		BlockPos origin = new BlockPos(minX, floorY, minZ);
+		Building b = new Building(nextBuildingId++, type, f, origin);
+		BlockState foundation = (f.side == Side.HEARTH ? Blocks.DIRT : Blocks.DEEPSLATE).defaultBlockState();
+		for (int x = minX; x < minX + type.sizeX; x++) {
+			for (int z = minZ; z < minZ + type.sizeZ; z++) {
+				int g = groundBlockY(x, z);
+				for (int y = g + 1; y < floorY; y++) level.setBlock(new BlockPos(x, y, z), foundation, 3);
+				int top = Math.max(g, floorY) + b.height + 4;
+				for (int y = floorY + 1; y <= top; y++) {
+					BlockPos p = new BlockPos(x, y, z);
+					if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+				}
+			}
+		}
+		territory.forgetArea(minX, minZ, minX + type.sizeX - 1, minZ + type.sizeZ - 1);
+		buildings.add(b);
+		f.buildings.add(b);
+		b.rally = b.door().add(0, 0, 4);
+		if (type == BuildingType.TAP) {
+			StarshardField field = fieldNear(cx, cz, 10);
+			if (field != null) tapFields.put(b, field);
+		}
+		Fx.sound(level, b.center(), f.side == Side.HEARTH ? SoundEvents.ANVIL_USE : SoundEvents.SCULK_BLOCK_SPREAD, 2.0f, 0.8f);
+		return b;
+	}
+
+	private void onBuildingComplete(Building b) {
+		Faction f = b.faction;
+		if (b.type == BuildingType.DEPOT) {
+			Unit g = spawnUnit(f, UnitType.COPPER_GOLEM, b.door());
+			if (g != null) g.orderHarvest();
+		}
+		if (f.commander != null && b.type != BuildingType.PYLON && b.type != BuildingType.HEART_NODE) {
+			announce(f, b.type.displayName + " online", "");
+		}
+	}
+
+	public boolean deploy(Unit u) {
+		if (u.type.role != UnitType.Role.DEPLOYER) return false;
+		BuildingType yard = u.faction.side == Side.HEARTH ? BuildingType.TOWN_HALL : BuildingType.HEART;
+		int cx = (int) Math.floor(u.pos().x), cz = (int) Math.floor(u.pos().z);
+		String err = canPlace(u.faction, yard, cx, cz);
+		if (err != null) {
+			// try a few nearby spots before giving up
+			outer:
+			for (int r = 2; r <= 10; r += 2) {
+				for (int a = 0; a < 8; a++) {
+					int tx = cx + (int) Math.round(Math.cos(a * Math.PI / 4) * r);
+					int tz = cz + (int) Math.round(Math.sin(a * Math.PI / 4) * r);
+					if (canPlace(u.faction, yard, tx, tz) == null) {
+						cx = tx;
+						cz = tz;
+						err = null;
+						break outer;
+					}
+				}
+			}
+		}
+		if (err != null) {
+			announce(u.faction, "Can't deploy here: " + err, "entity.villager.no");
+			return false;
+		}
+		u.mob.discard();
+		unitsByEntity.remove(u.mob.getId());
+		u.faction.units.remove(u);
+		Building b = place(u.faction, yard, cx, cz);
+		u.faction.basePos = b.center();
+		announce(u.faction, u.faction.side == Side.HEARTH ? "Town Hall deploying" : "The Heart awakens", u.faction.side == Side.HEARTH ? "block.bell.use" : "entity.warden.heartbeat");
+		return true;
+	}
+
+	// =================================================================== economy & production
+
+	private void updateGrid(Faction f) {
+		if (f.side == Side.HEARTH) {
+			List<Building> nodes = new ArrayList<>();
+			List<Building> candidates = new ArrayList<>();
+			for (Building b : f.buildings) {
+				if (b.destroyed || !b.complete) continue;
+				if (b.type == BuildingType.TOWN_HALL) nodes.add(b);
+				else if (b.type == BuildingType.PYLON) candidates.add(b);
+			}
+			boolean grew = true;
+			while (grew) {
+				grew = false;
+				Iterator<Building> it = candidates.iterator();
+				while (it.hasNext()) {
+					Building c = it.next();
+					for (Building n : nodes) {
+						double dx = n.centerX() - c.centerX(), dz = n.centerZ() - c.centerZ();
+						if (dx * dx + dz * dz <= GRID_RADIUS * GRID_RADIUS) {
+							nodes.add(c);
+							it.remove();
+							grew = true;
+							break;
+						}
+					}
+				}
+			}
+			gridNodes.put(f.side, nodes);
+			int made = 0, used = 0;
+			for (Building b : f.buildings) {
+				if (b.destroyed) continue;
+				boolean connected = b.type == BuildingType.TOWN_HALL || nodes.contains(b) || connectedToGrid(nodes, b);
+				b.active = connected;
+				if (!b.complete || !connected) continue;
+				if (b.type == BuildingType.TOWN_HALL) made += b.type.power;
+				else if (b.type.power > 0) made += b.type.power;
+				else used -= b.type.power;
+			}
+			f.powerMade = made;
+			f.powerUsed = used;
+			if (f.lowPower() && tick % 400 == 0 && f.commander != null) announce(f, "Low power. Build another Windmill.", "block.beacon.deactivate");
+		} else {
+			for (Building b : f.buildings) {
+				if (b.destroyed) continue;
+				if (b.type == BuildingType.HEART) {
+					b.active = true;
+				} else if (b.type.creepRadius > 0) {
+					b.active = territory.isFedByCreep(b.centerX(), b.centerZ()) || territory.sourceRadius(b) > 1;
+				} else {
+					b.active = territory.isFedByCreep(b.centerX(), b.centerZ());
+					if (!b.active && b.complete && tick % 20 == 0) b.hp -= 2; // starving
+					if (b.hp <= 0) destroyBuilding(b);
+				}
+			}
+		}
+	}
+
+	private boolean connectedToGrid(List<Building> nodes, Building b) {
+		for (Building n : nodes) {
+			if (b.distanceTo(new Vec3(n.centerX(), 0, n.centerZ())) <= GRID_RADIUS) return true;
+		}
+		return false;
+	}
+
+	private void tickSidebar(Faction f) {
+		if (f.building == null) return;
+		if (!f.prereqsMet(f.building)) return; // paused until prerequisites return
+		f.buildingProgress += f.lowPower() ? 1 : 2;
+		if (f.buildingProgress >= f.building.buildTicks * 2) {
+			f.readyToPlace = f.building;
+			f.building = null;
+			f.buildingProgress = 0;
+			announce(f, "Construction complete: place your " + f.readyToPlace.displayName, "entity.player.levelup");
+		}
+	}
+
+	private void tickProduction(Faction f) {
+		int alivePop = 0;
+		for (Unit u : f.units) alivePop += u.type.pop;
+		for (Building b : f.buildings) {
+			if (!b.complete || b.destroyed || !b.active) continue;
+			// research
+			if (b.researching != null) {
+				b.researchProgress += f.lowPower() ? 0.5f : 1f;
+				if (b.researchProgress >= b.researching.ticks) {
+					f.research.add(b.researching);
+					announce(f, b.researching.displayName + " researched", "entity.player.levelup");
+					if (b.researching == Research.IRON_HELMS) {
+						for (Unit u : f.units) if (u.type.isUndead()) u.mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+					}
+					b.researching = null;
+					b.researchProgress = 0;
+				}
+			}
+			UnitType front = b.queue.peek();
+			if (front == null) continue;
+			if (front.limit() > 0) {
+				int alive = 0;
+				for (Unit u : f.units) if (u.type == front) alive++;
+				if (alive >= front.limit()) continue;
+			}
+			if (alivePop + front.pop > Faction.POP_CAP) continue;
+			float speed = 1f;
+			if (f.lowPower()) speed *= 0.5f;
+			if (f.side == Side.HEARTH && night && front.isVillager() && !f.research.contains(Research.NIGHT_WATCH)) speed *= 0.65f;
+			b.queueProgress += speed;
+			if (b.queueProgress >= front.buildTicks) {
+				b.queue.poll();
+				b.queueProgress = 0;
+				Unit u = spawnUnit(f, front, b.door());
+				if (u != null) {
+					alivePop += front.pop;
+					if (u.type.role != UnitType.Role.HARVESTER && b.rally != null) {
+						double spread = 2.5;
+						u.orderMove(b.rally.add((random.nextDouble() - 0.5) * spread, 0, (random.nextDouble() - 0.5) * spread), false);
+					}
+					if (f.commander != null) announce(f, front.displayName + " ready", "");
+				}
+			}
+		}
+	}
+
+	private void tickSuperweapons(Faction f) {
+		for (Building b : f.buildings) {
+			if (!b.type.isSuperweapon() || !b.complete || b.destroyed || !b.active) continue;
+			if (f.lowPower()) continue;
+			if (b.charge < Building.SUPER_CHARGE_TICKS) {
+				b.charge++;
+				if (b.charge == Building.SUPER_CHARGE_TICKS) {
+					announce(f, b.type.displayName + " ready. Select it and click Fire.", "block.beacon.power_select");
+					announce(f.enemy(), "Warning: enemy " + b.type.displayName + " is ready", "block.bell.use");
+				}
+			}
+		}
+	}
+
+	public boolean fireSuperweapon(Faction f, Vec3 at) {
+		for (Building b : f.buildings) {
+			if (b.type.isSuperweapon() && b.complete && !b.destroyed && b.charge >= Building.SUPER_CHARGE_TICKS) {
+				b.charge = 0;
+				Vec3 target = new Vec3(at.x, surfaceY((int) Math.floor(at.x), (int) Math.floor(at.z)), at.z);
+				if (b.type == BuildingType.BEACON_LANCE) {
+					strikes.add(new Strike(b.type, f, target, tick + 50));
+					announce(f.enemy(), "Warning: Beacon Lance incoming!", "block.beacon.activate");
+				} else {
+					strikes.add(new Strike(b.type, f, target, tick));
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void tickStrikes() {
+		Iterator<Strike> it = strikes.iterator();
+		while (it.hasNext()) {
+			Strike s = it.next();
+			if (s.weapon() == BuildingType.BEACON_LANCE && tick < s.fireTick() && tick % 4 == 0) {
+				Fx.column(level, ParticleTypes.END_ROD, s.at().x, s.at().y, s.at().z, 30, 1);
+			}
+			if (tick < s.fireTick()) continue;
+			it.remove();
+			if (s.weapon() == BuildingType.BEACON_LANCE) beaconStrike(s);
+			else eclipse(s);
+		}
+	}
+
+	private void beaconStrike(Strike s) {
+		Vec3 at = s.at();
+		Fx.column(level, ParticleTypes.END_ROD, at.x, at.y, at.z, 60, 6);
+		for (int i = 0; i < 3; i++) Fx.burst(level, ParticleTypes.EXPLOSION_EMITTER, at.add((i - 1) * 3, 1, 0), 1, 0, 0);
+		Fx.burst(level, ParticleTypes.FIREWORK, at.add(0, 2, 0), 120, 4, 0.3);
+		Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 10f, 0.8f);
+		Fx.sound(level, at, SoundEvents.BEACON_ACTIVATE, 6f, 0.6f);
+		double radius = 8;
+		for (Faction f : factions.values()) {
+			for (Unit u : new ArrayList<>(f.units)) {
+				double d = u.pos().distanceTo(at);
+				if (d <= radius && u.alive()) {
+					u.mob.invulnerableTime = 0;
+					u.mob.hurtServer(level, level.damageSources().magic(), 260f * (float) (1 - 0.6 * d / radius));
+				}
+			}
+			for (Building b : new ArrayList<>(f.buildings)) {
+				if (b.distanceTo(at) <= 6 && f != s.owner()) damageBuilding(b, 900, s.owner());
+			}
+		}
+	}
+
+	private void eclipse(Strike s) {
+		Vec3 at = s.at();
+		command("time set 14000");
+		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * 90));
+		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
+		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
+		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
+		announce(s.owner(), "The Eclipse falls. Hearth lights are out in the target area for 90 seconds.", "");
+		announce(s.owner().enemy(), "Eclipse! Our lights have gone out!", "entity.elder_guardian.curse");
+	}
+
+	private void tickDefenses() {
+		for (Building b : buildings) {
+			if (b.type.attackDamage <= 0 || !b.complete || b.destroyed || !b.active) continue;
+			if (b.type == BuildingType.LANTERN_TOWER && (b.faction.lowPower() || territory.isDarkened(b.centerX(), b.centerZ()))) continue;
+			if (b.attackCooldown > 0) {
+				b.attackCooldown--;
+				continue;
+			}
+			Unit target = null;
+			double best = b.type.attackRange;
+			for (Unit u : b.faction.enemy().units) {
+				if (!u.alive()) continue;
+				double d = b.distanceTo(u.pos());
+				if (d <= best) {
+					best = d;
+					target = u;
+				}
+			}
+			if (target == null) continue;
+			b.attackCooldown = b.type.attackCooldown;
+			Vec3 from = b.top();
+			Vec3 to = target.pos().add(0, target.mob.getBbHeight() * 0.6, 0);
+			Fx.line(level, b.faction.side == Side.HEARTH ? ParticleTypes.END_ROD : ParticleTypes.SCULK_SOUL, from, to, 0.7);
+			Fx.sound(level, from, b.faction.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.SKELETON_SHOOT, 1.5f, 1.4f);
+			target.mob.invulnerableTime = 0;
+			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage);
+		}
+	}
+
+	// =================================================================== messaging
+
+	public void announce(Faction f, String text, String sound) {
+		if (f == null || f.commander == null) return;
+		ServerPlayer p = server.getPlayerList().getPlayer(f.commander);
+		if (p != null) Net.send(p, new Net.EventPayload("announce", text, sound == null ? "" : sound, 0, 0));
+	}
+
+	public void focusHint(Faction f, Vec3 where) {
+		// Reserved for a "jump to alert" key; the client remembers the last alert position.
+		if (f == null || f.commander == null) return;
+		ServerPlayer p = server.getPlayerList().getPlayer(f.commander);
+		if (p != null) Net.send(p, new Net.EventPayload("alert", "", "", where.x, where.z));
+	}
+
+	private void sendViews() {
+		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			if (p == null) continue;
+			Net.send(p, new Net.StatePayload(buildView(faction(e.getValue()))));
+		}
+	}
+
+	public MatchView buildView(Faction f) {
+		MatchView v = new MatchView();
+		v.arenaMinX = x0;
+		v.arenaMinZ = z0;
+		v.arenaSize = SIZE;
+		v.baseY = baseY;
+		v.side = f.side.ordinal();
+		v.phase = phase.name();
+		v.shards = f.shards;
+		v.powerMade = f.powerMade;
+		v.powerUsed = f.powerUsed;
+		v.night = night;
+		v.timeSeconds = playTicks / 20;
+		int pop = 0;
+		for (Unit u : f.units) pop += u.type.pop;
+		v.popUsed = pop;
+		v.popCap = Faction.POP_CAP;
+		int charge = -1;
+		for (Building b : f.buildings) {
+			if (b.type.isSuperweapon() && b.complete) charge = Math.max(charge, b.charge * 100 / Building.SUPER_CHARGE_TICKS);
+		}
+		v.superCharge = charge;
+		v.readyBuilding = f.readyToPlace == null ? "" : f.readyToPlace.name();
+		v.buildingInProgress = f.building == null ? "" : f.building.name();
+		v.buildingProgress = f.building == null ? 0 : f.buildingProgress / (float) (f.building.buildTicks * 2);
+		for (Research r : f.research) v.research.add(r.name());
+		for (Building b : f.buildings) if (b.researching != null) v.researching.add(b.researching.name());
+		for (BuildingType t : BuildingType.values()) if (f.canBuild(t)) v.availableBuildings.add(t.name());
+		for (UnitType t : UnitType.values()) if (f.canTrain(t)) v.availableUnits.add(t.name());
+		for (UnitType t : UnitType.values()) {
+			if (t.side != f.side || !t.trainable()) continue;
+			int count = 0;
+			float progress = 0;
+			for (Building b : f.buildings) {
+				for (UnitType q : b.queue) if (q == t) count++;
+				if (b.queue.peek() == t) progress = Math.max(progress, b.queueProgress / t.buildTicks);
+			}
+			if (count > 0) v.unitQueues.add(new MatchView.QueueEntry(t.name(), count, progress));
+		}
+		for (Faction any : factions.values()) {
+			for (Unit u : any.units) {
+				if (u.alive()) v.units.add(new MatchView.UnitEntry(u.mob.getId(), u.type.ordinal(), any.side.ordinal()));
+			}
+			for (Building b : any.buildings) {
+				if (b.destroyed) continue;
+				int status = !b.complete ? MatchView.BuildingEntry.STATUS_BUILDING : (b.active && !(b.faction.lowPower() && b.type.power < 0)) ? MatchView.BuildingEntry.STATUS_OK : MatchView.BuildingEntry.STATUS_OFFLINE;
+				float qp = b.queue.isEmpty() ? (b.researching != null ? b.researchProgress / b.researching.ticks : 0) : b.queueProgress / b.queue.peek().buildTicks;
+				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
+				v.buildings.add(new MatchView.BuildingEntry(b.id, b.type.ordinal(), any.side.ordinal(), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
+						Math.max(0, Math.round(b.hp)), Math.round(b.maxHp()), b.complete ? 1f : b.placed / (float) Math.max(1, b.template.size()), status,
+						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge));
+			}
+		}
+		for (StarshardField field : fields) {
+			v.fields.add(new MatchView.FieldEntry(field.core.getX(), field.core.getY(), field.core.getZ(), field.ripeCount(), field.crystals.size()));
+		}
+		return v;
+	}
+
+	// =================================================================== commander orders
+
+	public Building buildingById(int id) {
+		for (Building b : buildings) if (b.id == id && !b.destroyed) return b;
+		return null;
+	}
+
+	public void handleAction(ServerPlayer player, Faction f, Net.ActionPayload a) {
+		if (phase != Phase.PLAYING) return;
+		List<Unit> selected = new ArrayList<>();
+		for (int id : a.ids()) {
+			Unit u = unitById(id);
+			if (u != null && u.faction == f) selected.add(u);
+		}
+		double px = Math.max(x0 + 2, Math.min(x0 + SIZE - 3, a.x()));
+		double pz = Math.max(z0 + 2, Math.min(z0 + SIZE - 3, a.z()));
+		Vec3 point = new Vec3(px, surfaceY((int) Math.floor(px), (int) Math.floor(pz)), pz);
+		switch (a.action()) {
+			case "move", "amove" -> {
+				boolean attack = a.action().equals("amove");
+				List<Unit> movers = new ArrayList<>();
+				for (Unit u : selected) {
+					if (u.type.role == UnitType.Role.HARVESTER && !attack) {
+						u.orderMove(point, false);
+					} else {
+						movers.add(u);
+					}
+				}
+				int cols = (int) Math.ceil(Math.sqrt(movers.size()));
+				double spacing = 1.8;
+				for (int i = 0; i < movers.size(); i++) {
+					int r = i / Math.max(1, cols), c = i % Math.max(1, cols);
+					double ox = (c - (cols - 1) / 2.0) * spacing;
+					double oz = (r - (cols - 1) / 2.0) * spacing;
+					movers.get(i).orderMove(point.add(ox, 0, oz), attack);
+				}
+			}
+			case "attack" -> {
+				Unit target = a.target() >= 0 ? unitById(a.target()) : null;
+				Building tb = a.building() >= 0 ? buildingById(a.building()) : null;
+				for (Unit u : selected) {
+					if (tb != null && tb.faction == f) {
+						if (u.type.role == UnitType.Role.REPAIRER) u.orderRepair(tb);
+						else u.orderMove(tb.approachPoint(u.pos()), false);
+					} else if (target != null && target.faction != f) {
+						u.orderAttack(target);
+					} else if (tb != null) {
+						u.orderAttack(tb);
+					}
+				}
+			}
+			case "stop" -> selected.forEach(Unit::orderStop);
+			case "harvest" -> {
+				for (Unit u : selected) if (u.type.role == UnitType.Role.HARVESTER) u.orderHarvest();
+			}
+			case "deploy" -> {
+				for (Unit u : selected) if (u.type.role == UnitType.Role.DEPLOYER) deploy(u);
+			}
+			case "queue_building" -> {
+				BuildingType t = BuildingType.byName(a.arg());
+				if (t == null || !f.canBuild(t)) return;
+				if (f.building != null || f.readyToPlace != null) {
+					announce(f, "Already building. Place or cancel the current structure first.", "entity.villager.no");
+					return;
+				}
+				if (f.spend(t.cost)) {
+					f.building = t;
+					f.buildingProgress = 0;
+					announce(f, "Building " + t.displayName, "");
+				}
+			}
+			case "cancel_building" -> {
+				BuildingType t = f.building != null ? f.building : f.readyToPlace;
+				if (t != null) {
+					f.shards += t.cost;
+					f.building = null;
+					f.readyToPlace = null;
+					f.buildingProgress = 0;
+					announce(f, "Construction cancelled", "");
+				}
+			}
+			case "place" -> {
+				BuildingType t = f.readyToPlace;
+				if (t == null) return;
+				int cx = (int) Math.floor(a.x()), cz = (int) Math.floor(a.z());
+				String err = canPlace(f, t, cx, cz);
+				if (err != null) {
+					announce(f, "Can't build there: " + err, "entity.villager.no");
+					return;
+				}
+				f.readyToPlace = null;
+				place(f, t, cx, cz);
+			}
+			case "queue_unit" -> {
+				UnitType t = UnitType.byName(a.arg());
+				if (t == null || !f.canTrain(t)) return;
+				int times = Math.max(1, Math.min(5, a.target()));
+				for (int i = 0; i < times; i++) {
+					if (f.pop() + t.pop > Faction.POP_CAP) {
+						announce(f, "Population limit reached", "entity.villager.no");
+						return;
+					}
+					Building best = null;
+					for (Building b : f.buildings) {
+						if (b.type == t.producer && b.complete && !b.destroyed && (best == null || b.queue.size() < best.queue.size())) best = b;
+					}
+					if (best == null || best.queue.size() >= 10) return;
+					if (!f.spend(t.cost)) return;
+					best.queue.add(t);
+				}
+			}
+			case "cancel_unit" -> {
+				UnitType t = UnitType.byName(a.arg());
+				if (t == null) return;
+				for (Building b : f.buildings) {
+					// remove the last queued one of this type
+					Iterator<UnitType> it = b.queue.descendingIterator();
+					while (it.hasNext()) {
+						if (it.next() == t) {
+							it.remove();
+							f.shards += t.cost;
+							if (b.queue.peek() != t) b.queueProgress = 0;
+							return;
+						}
+					}
+				}
+			}
+			case "rally" -> {
+				Building b = buildingById(a.building());
+				if (b != null && b.faction == f) b.rally = point;
+			}
+			case "research" -> {
+				Building b = buildingById(a.building());
+				Research r = b == null ? null : b.type.research();
+				if (b == null || b.faction != f || r == null || !b.complete || b.researching != null || f.research.contains(r)) return;
+				if (f.spend(r.cost)) {
+					b.researching = r;
+					b.researchProgress = 0;
+					announce(f, "Researching " + r.displayName, "");
+				}
+			}
+			case "superweapon" -> {
+				if (!fireSuperweapon(f, point)) announce(f, "Superweapon not ready", "entity.villager.no");
+			}
+			case "sell" -> {
+				Building b = buildingById(a.building());
+				if (b != null && b.faction == f && !b.type.isConstructionYard()) {
+					f.shards += b.type.cost / 2;
+					destroyBuilding(b);
+				}
+			}
+			case "surrender" -> beginEnding(f.side.opposite());
+			default -> {}
+		}
+	}
+}

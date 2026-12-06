@@ -1,0 +1,179 @@
+package com.lightvsblight.net;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+
+/**
+ * Everything the commander UI needs to draw, in one snapshot. Built on the server, mirrored on the client.
+ * Unit positions are NOT included: the client reads them from the real entities.
+ */
+public class MatchView {
+	public int arenaMinX;
+	public int arenaMinZ;
+	public int arenaSize;
+	public int baseY;
+	/** Ordinal of the viewer's side. */
+	public int side;
+	public String phase = "";
+	public int shards;
+	public int powerMade;
+	public int powerUsed;
+	public boolean night;
+	public int timeSeconds;
+	public int popUsed;
+	public int popCap;
+	/** 0..100 superweapon charge; -1 when you have no superweapon. */
+	public int superCharge = -1;
+	public String readyBuilding = "";
+	public String buildingInProgress = "";
+	public float buildingProgress;
+	public final List<String> research = new ArrayList<>();
+	public final List<String> researching = new ArrayList<>();
+	public final List<String> availableBuildings = new ArrayList<>();
+	public final List<String> availableUnits = new ArrayList<>();
+	public final List<QueueEntry> unitQueues = new ArrayList<>();
+	public final List<UnitEntry> units = new ArrayList<>();
+	public final List<BuildingEntry> buildings = new ArrayList<>();
+	public final List<FieldEntry> fields = new ArrayList<>();
+
+	/** One line per unit type being trained: how many are queued and the progress of the front one. */
+	public record QueueEntry(String unitType, int count, float progress) {}
+
+	public record UnitEntry(int entityId, int type, int side) {}
+
+	public record BuildingEntry(int id, int type, int side, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+			int hp, int maxHp, float progress, int status, int queueSize, float queueProgress, int charge) {
+		public static final int STATUS_OK = 0;
+		public static final int STATUS_OFFLINE = 1;
+		public static final int STATUS_BUILDING = 2;
+
+		public double centerX() {
+			return (minX + maxX + 1) / 2.0;
+		}
+
+		public double centerZ() {
+			return (minZ + maxZ + 1) / 2.0;
+		}
+	}
+
+	public record FieldEntry(int x, int y, int z, int ripe, int total) {}
+
+	public void write(RegistryFriendlyByteBuf buf) {
+		buf.writeInt(arenaMinX);
+		buf.writeInt(arenaMinZ);
+		buf.writeVarInt(arenaSize);
+		buf.writeInt(baseY);
+		buf.writeVarInt(side);
+		buf.writeUtf(phase);
+		buf.writeVarInt(shards);
+		buf.writeVarInt(powerMade);
+		buf.writeVarInt(powerUsed);
+		buf.writeBoolean(night);
+		buf.writeVarInt(timeSeconds);
+		buf.writeVarInt(popUsed);
+		buf.writeVarInt(popCap);
+		buf.writeInt(superCharge);
+		buf.writeUtf(readyBuilding);
+		buf.writeUtf(buildingInProgress);
+		buf.writeFloat(buildingProgress);
+		writeStrings(buf, research);
+		writeStrings(buf, researching);
+		writeStrings(buf, availableBuildings);
+		writeStrings(buf, availableUnits);
+		buf.writeVarInt(unitQueues.size());
+		for (QueueEntry q : unitQueues) {
+			buf.writeUtf(q.unitType());
+			buf.writeVarInt(q.count());
+			buf.writeFloat(q.progress());
+		}
+		buf.writeVarInt(units.size());
+		for (UnitEntry u : units) {
+			buf.writeVarInt(u.entityId());
+			buf.writeVarInt(u.type());
+			buf.writeVarInt(u.side());
+		}
+		buf.writeVarInt(buildings.size());
+		for (BuildingEntry b : buildings) {
+			buf.writeVarInt(b.id());
+			buf.writeVarInt(b.type());
+			buf.writeVarInt(b.side());
+			buf.writeInt(b.minX());
+			buf.writeInt(b.minY());
+			buf.writeInt(b.minZ());
+			buf.writeInt(b.maxX());
+			buf.writeInt(b.maxY());
+			buf.writeInt(b.maxZ());
+			buf.writeVarInt(b.hp());
+			buf.writeVarInt(b.maxHp());
+			buf.writeFloat(b.progress());
+			buf.writeVarInt(b.status());
+			buf.writeVarInt(b.queueSize());
+			buf.writeFloat(b.queueProgress());
+			buf.writeInt(b.charge());
+		}
+		buf.writeVarInt(fields.size());
+		for (FieldEntry f : fields) {
+			buf.writeInt(f.x());
+			buf.writeInt(f.y());
+			buf.writeInt(f.z());
+			buf.writeVarInt(f.ripe());
+			buf.writeVarInt(f.total());
+		}
+	}
+
+	public static MatchView read(RegistryFriendlyByteBuf buf) {
+		MatchView v = new MatchView();
+		v.arenaMinX = buf.readInt();
+		v.arenaMinZ = buf.readInt();
+		v.arenaSize = buf.readVarInt();
+		v.baseY = buf.readInt();
+		v.side = buf.readVarInt();
+		v.phase = buf.readUtf();
+		v.shards = buf.readVarInt();
+		v.powerMade = buf.readVarInt();
+		v.powerUsed = buf.readVarInt();
+		v.night = buf.readBoolean();
+		v.timeSeconds = buf.readVarInt();
+		v.popUsed = buf.readVarInt();
+		v.popCap = buf.readVarInt();
+		v.superCharge = buf.readInt();
+		v.readyBuilding = buf.readUtf();
+		v.buildingInProgress = buf.readUtf();
+		v.buildingProgress = buf.readFloat();
+		readStrings(buf, v.research);
+		readStrings(buf, v.researching);
+		readStrings(buf, v.availableBuildings);
+		readStrings(buf, v.availableUnits);
+		int nq = buf.readVarInt();
+		for (int i = 0; i < nq; i++) {
+			v.unitQueues.add(new QueueEntry(buf.readUtf(), buf.readVarInt(), buf.readFloat()));
+		}
+		int nu = buf.readVarInt();
+		for (int i = 0; i < nu; i++) {
+			v.units.add(new UnitEntry(buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+		}
+		int nb = buf.readVarInt();
+		for (int i = 0; i < nb; i++) {
+			v.buildings.add(new BuildingEntry(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+					buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(),
+					buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readInt()));
+		}
+		int nf = buf.readVarInt();
+		for (int i = 0; i < nf; i++) {
+			v.fields.add(new FieldEntry(buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt()));
+		}
+		return v;
+	}
+
+	private static void writeStrings(RegistryFriendlyByteBuf buf, List<String> list) {
+		buf.writeVarInt(list.size());
+		for (String s : list) buf.writeUtf(s);
+	}
+
+	private static void readStrings(RegistryFriendlyByteBuf buf, List<String> out) {
+		int n = buf.readVarInt();
+		for (int i = 0; i < n; i++) out.add(buf.readUtf());
+	}
+}

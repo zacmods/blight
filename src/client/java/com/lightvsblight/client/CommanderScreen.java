@@ -1,0 +1,1102 @@
+package com.lightvsblight.client;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.lightvsblight.game.BuildingType;
+import com.lightvsblight.game.Research;
+import com.lightvsblight.game.Side;
+import com.lightvsblight.game.UnitType;
+import com.lightvsblight.net.MatchView;
+import com.lightvsblight.net.Net;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The commander view: the world stays visible behind it, and everything RTS (selection, orders, sidebar,
+ * minimap) lives here. The screen never pauses the game.
+ */
+public class CommanderScreen extends Screen {
+	private static final int SIDEBAR_W = 130;
+	private static final int PANEL_H = 58;
+
+	private static final int C_PANEL = 0xC8101418;
+	private static final int C_PANEL_LIGHT = 0xE0202830;
+	private static final int C_TEXT = 0xFFE8E8E8;
+	private static final int C_DIM = 0xFF8A9098;
+	private static final int C_GOOD = 0xFF5BD16A;
+	private static final int C_BAD = 0xFFE0524A;
+	private static final int C_WARN = 0xFFE8B84A;
+	private static final int C_SELECT = 0xFF6CF0FF;
+	private static final int C_CRYSTAL = 0xFFB67CFF;
+
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON }
+
+	private record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
+		boolean contains(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + h;
+		}
+	}
+
+	private final List<Btn> buttons = new ArrayList<>();
+	private Mode mode = Mode.NONE;
+	private boolean unitsTab;
+	private final boolean[] held = new boolean[4]; // up, down, left, right
+	private boolean shift;
+	private boolean ctrl;
+	private double dragStartX = -1;
+	private double dragStartY = -1;
+	private double mouseX;
+	private double mouseY;
+	private long lastClickTime;
+	private int lastClickedUnit = -1;
+	private long leaveArmedAt;
+	private String hoverTip = "";
+	private CommanderCamera.Basis basis;
+
+	public CommanderScreen() {
+		super(Component.literal("Commander"));
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		// no blur, no dimming: the battlefield is the background
+	}
+
+	@Override
+	public void onClose() {
+		Minecraft.getInstance().gui.setScreen(null);
+	}
+
+	// =================================================================== per-tick (called from the client tick)
+
+	public void tickCamera() {
+		double speed = 0.6 + CommanderCamera.height * 0.035;
+		double right = 0, up = 0;
+		if (held[0]) up += speed;
+		if (held[1]) up -= speed;
+		if (held[2]) right -= speed;
+		if (held[3]) right += speed;
+		// edge scrolling
+		int edge = 3;
+		if (mouseX <= edge) right -= speed;
+		if (mouseX >= this.width - edge - 1) right += speed;
+		if (mouseY <= edge) up += speed;
+		if (mouseY >= this.height - edge - 1) up -= speed;
+		if (right != 0 || up != 0) CommanderCamera.pan(right, up);
+	}
+
+	// =================================================================== drawing
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
+		CommanderCamera.lastPartialTick = partialTick;
+		this.mouseX = mx;
+		this.mouseY = my;
+		buttons.clear();
+		hoverTip = "";
+		Minecraft mc = Minecraft.getInstance();
+		MatchView view = ClientMatch.view;
+		if (mc.player == null) return;
+		basis = CommanderCamera.basis(mc, this.width, this.height);
+
+		if (view != null) {
+			drawWorldOverlays(g, mc, view);
+		}
+		drawDragBox(g);
+		drawPlacementGhost(g, mc, view);
+		drawAnnouncements(g);
+		if (view != null) {
+			drawSidebar(g, view);
+			drawInfoPanel(g, mc, view);
+		} else {
+			g.centeredText(font, "Waiting for the battlefield...", this.width / 2, 20, C_TEXT);
+		}
+		drawCursorHint(g);
+		drawEnd(g);
+		for (Btn b : buttons) {
+			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
+		}
+		if (!hoverTip.isEmpty()) drawTooltip(g, hoverTip, mx, my);
+	}
+
+	private double[] project(Vec3 p) {
+		return CommanderCamera.project(basis, p, this.width, this.height);
+	}
+
+	private void drawWorldOverlays(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
+		// fields
+		for (MatchView.FieldEntry f : view.fields) {
+			double[] s = project(new Vec3(f.x() + 0.5, f.y() + 3.5, f.z() + 0.5));
+			if (s == null) continue;
+			String label = f.ripe() + "/" + f.total();
+			g.centeredText(font, label, (int) s[0], (int) s[1], C_CRYSTAL);
+		}
+		// light zones: faint rings so you can see where the creep can't go
+		for (MatchView.BuildingEntry b : view.buildings) {
+			BuildingType bt = BuildingType.values()[b.type()];
+			if (bt.lightRadius > 0 && b.status() == MatchView.BuildingEntry.STATUS_OK) {
+				circle(g, b.centerX(), b.minY() + 1, b.centerZ(), bt.lightRadius, 0x55FFE08A);
+			}
+		}
+		// buildings
+		for (MatchView.BuildingEntry b : view.buildings) {
+			double[] r = screenRect(b);
+			if (r == null) continue;
+			boolean mine = ClientMatch.mine(b.side());
+			int color = mine ? Side.values()[b.side()].color : C_BAD;
+			boolean selected = b.id() == ClientMatch.selectedBuilding;
+			if (selected) brackets(g, r, C_SELECT);
+			int cx = (int) ((r[0] + r[2]) / 2);
+			int top = (int) r[1] - 6;
+			if (selected || b.hp() < b.maxHp() || b.status() != MatchView.BuildingEntry.STATUS_OK) {
+				healthBar(g, cx - 16, top, 32, b.hp() / (float) Math.max(1, b.maxHp()), color);
+			}
+			if (b.status() == MatchView.BuildingEntry.STATUS_BUILDING) {
+				g.centeredText(font, (int) (b.progress() * 100) + "%", cx, top - 10, C_WARN);
+			} else if (b.status() == MatchView.BuildingEntry.STATUS_OFFLINE && mine) {
+				g.centeredText(font, ClientMatch.side == Side.HEARTH ? "NO POWER" : "STARVING", cx, top - 10, C_BAD);
+			} else if (mine && b.queueSize() > 0) {
+				g.fill(cx - 16, top - 4, cx - 16 + (int) (32 * b.queueProgress()), top - 2, C_GOOD);
+			}
+		}
+		// units
+		for (MatchView.UnitEntry u : view.units) {
+			Entity e = mc.level == null ? null : mc.level.getEntity(u.entityId());
+			if (e == null) continue;
+			double[] head = project(e.getPosition(CommanderCamera.lastPartialTick).add(0, e.getBbHeight() + 0.4, 0));
+			double[] feet = project(e.getPosition(CommanderCamera.lastPartialTick));
+			if (head == null || feet == null) continue;
+			boolean mine = ClientMatch.mine(u.side());
+			boolean selected = ClientMatch.selectedUnits.contains(u.entityId());
+			int color = mine ? Side.values()[u.side()].color : C_BAD;
+			double h = Math.max(6, feet[1] - head[1]);
+			double w = Math.max(5, h * e.getBbWidth() / Math.max(0.5, e.getBbHeight() + 0.4));
+			double[] rect = {head[0] - w / 2, head[1], head[0] + w / 2, feet[1]};
+			if (selected) brackets(g, rect, C_SELECT);
+			float hp = 1f;
+			if (e instanceof net.minecraft.world.entity.LivingEntity le) hp = le.getHealth() / Math.max(1f, le.getMaxHealth());
+			if (selected || hp < 0.999f) {
+				healthBar(g, (int) head[0] - 7, (int) head[1] - 3, 14, hp, color);
+			} else {
+				g.fill((int) head[0] - 1, (int) head[1] - 2, (int) head[0] + 2, (int) head[1] + 1, color);
+			}
+		}
+	}
+
+	private double[] screenRect(MatchView.BuildingEntry b) {
+		double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+		int visible = 0;
+		for (int i = 0; i < 8; i++) {
+			double x = (i & 1) == 0 ? b.minX() : b.maxX() + 1;
+			double y = (i & 2) == 0 ? b.minY() + 1 : b.maxY() + 1;
+			double z = (i & 4) == 0 ? b.minZ() : b.maxZ() + 1;
+			double[] s = project(new Vec3(x, y, z));
+			if (s == null) continue;
+			visible++;
+			minX = Math.min(minX, s[0]);
+			minY = Math.min(minY, s[1]);
+			maxX = Math.max(maxX, s[0]);
+			maxY = Math.max(maxY, s[1]);
+		}
+		if (visible < 8) return null;
+		if (maxX < 0 || minX > this.width || maxY < 0 || minY > this.height) return null;
+		return new double[]{minX, minY, maxX, maxY};
+	}
+
+	private void brackets(GuiGraphicsExtractor g, double[] r, int color) {
+		int x1 = (int) r[0] - 1, y1 = (int) r[1] - 1, x2 = (int) r[2] + 1, y2 = (int) r[3] + 1;
+		int l = Math.max(2, Math.min(6, (x2 - x1) / 3));
+		g.fill(x1, y1, x1 + l, y1 + 1, color);
+		g.fill(x1, y1, x1 + 1, y1 + l, color);
+		g.fill(x2 - l, y1, x2, y1 + 1, color);
+		g.fill(x2 - 1, y1, x2, y1 + l, color);
+		g.fill(x1, y2 - 1, x1 + l, y2, color);
+		g.fill(x1, y2 - l, x1 + 1, y2, color);
+		g.fill(x2 - l, y2 - 1, x2, y2, color);
+		g.fill(x2 - 1, y2 - l, x2, y2, color);
+	}
+
+	private void healthBar(GuiGraphicsExtractor g, int x, int y, int w, float frac, int color) {
+		frac = Math.max(0, Math.min(1, frac));
+		g.fill(x - 1, y - 1, x + w + 1, y + 2, 0xC0000000);
+		int c = frac > 0.5f ? C_GOOD : frac > 0.25f ? C_WARN : C_BAD;
+		g.fill(x, y, x + (int) (w * frac), y + 1, c);
+	}
+
+	private void drawDragBox(GuiGraphicsExtractor g) {
+		if (dragStartX < 0 || mode != Mode.NONE) return;
+		if (Math.abs(mouseX - dragStartX) < 3 && Math.abs(mouseY - dragStartY) < 3) return;
+		int x1 = (int) Math.min(dragStartX, mouseX), y1 = (int) Math.min(dragStartY, mouseY);
+		int x2 = (int) Math.max(dragStartX, mouseX), y2 = (int) Math.max(dragStartY, mouseY);
+		g.fill(x1, y1, x2, y2, 0x2266F0FF);
+		g.fill(x1, y1, x2, y1 + 1, C_SELECT);
+		g.fill(x1, y2 - 1, x2, y2, C_SELECT);
+		g.fill(x1, y1, x1 + 1, y2, C_SELECT);
+		g.fill(x2 - 1, y1, x2, y2, C_SELECT);
+	}
+
+	private void drawPlacementGhost(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
+		if (mode != Mode.PLACE || view == null || overUi(mouseX, mouseY)) return;
+		BuildingType type = BuildingType.byName(view.readyBuilding);
+		if (type == null) {
+			mode = Mode.NONE;
+			return;
+		}
+		Vec3 hit = CommanderCamera.pickGround(mc, basis, mouseX, mouseY, this.width, this.height);
+		if (hit == null) return;
+		int cx = (int) Math.floor(hit.x), cz = (int) Math.floor(hit.z);
+		int minX = cx - type.sizeX / 2, minZ = cz - type.sizeZ / 2;
+		int maxX = minX + type.sizeX, maxZ = minZ + type.sizeZ;
+		boolean ok = clientValid(view, type, minX, minZ, maxX - 1, maxZ - 1);
+		int color = ok ? C_GOOD : C_BAD;
+		double y = hit.y + 0.05;
+		Vec3[] c = {new Vec3(minX, y, minZ), new Vec3(maxX, y, minZ), new Vec3(maxX, y, maxZ), new Vec3(minX, y, maxZ)};
+		for (int i = 0; i < 4; i++) {
+			double[] a = project(c[i]);
+			double[] b = project(c[(i + 1) % 4]);
+			if (a != null && b != null) line(g, a[0], a[1], b[0], b[1], color);
+		}
+		// and the roof outline so the size reads clearly
+		for (int i = 0; i < 4; i++) {
+			double[] a = project(c[i]);
+			double[] b = project(c[i].add(0, 3, 0));
+			if (a != null && b != null) line(g, a[0], a[1], b[0], b[1], color & 0x80FFFFFF);
+		}
+		if (ClientMatch.side == Side.HEARTH && type != BuildingType.TOWN_HALL) {
+			// show the build radius around grid nodes
+			for (MatchView.BuildingEntry b : view.buildings) {
+				BuildingType bt = BuildingType.values()[b.type()];
+				if (!ClientMatch.mine(b.side()) || (bt != BuildingType.TOWN_HALL && bt != BuildingType.PYLON)) continue;
+				circle(g, b.centerX(), b.minY() + 1, b.centerZ(), 18, 0x60F2C14E);
+			}
+		}
+	}
+
+	private boolean clientValid(MatchView view, BuildingType type, int minX, int minZ, int maxX, int maxZ) {
+		if (minX < view.arenaMinX + 6 || minZ < view.arenaMinZ + 6 || maxX > view.arenaMinX + view.arenaSize - 6 || maxZ > view.arenaMinZ + view.arenaSize - 6) return false;
+		for (MatchView.BuildingEntry b : view.buildings) {
+			if (maxX + 1 >= b.minX() && minX - 1 <= b.maxX() && maxZ + 1 >= b.minZ() && minZ - 1 <= b.maxZ()) return false;
+		}
+		for (MatchView.FieldEntry f : view.fields) {
+			if (f.x() >= minX - 7 && f.x() <= maxX + 7 && f.z() >= minZ - 7 && f.z() <= maxZ + 7 && type != BuildingType.TAP) return false;
+		}
+		if (ClientMatch.side == Side.HEARTH && type != BuildingType.TOWN_HALL) {
+			double cx = (minX + maxX + 1) / 2.0, cz = (minZ + maxZ + 1) / 2.0;
+			boolean near = false;
+			for (MatchView.BuildingEntry b : view.buildings) {
+				BuildingType bt = BuildingType.values()[b.type()];
+				if (!ClientMatch.mine(b.side()) || (bt != BuildingType.TOWN_HALL && bt != BuildingType.PYLON)) continue;
+				double dx = b.centerX() - cx, dz = b.centerZ() - cz;
+				if (dx * dx + dz * dz <= 18 * 18) near = true;
+			}
+			return near;
+		}
+		return true;
+	}
+
+	private void circle(GuiGraphicsExtractor g, double x, double y, double z, double r, int color) {
+		double[] prev = null;
+		for (int i = 0; i <= 32; i++) {
+			double a = i / 32.0 * Math.PI * 2;
+			double[] s = project(new Vec3(x + Math.cos(a) * r, y, z + Math.sin(a) * r));
+			if (s != null && prev != null) line(g, prev[0], prev[1], s[0], s[1], color);
+			prev = s;
+		}
+	}
+
+	private void line(GuiGraphicsExtractor g, double x1, double y1, double x2, double y2, int color) {
+		double dx = x2 - x1, dy = y2 - y1;
+		int steps = (int) Math.max(1, Math.min(600, Math.max(Math.abs(dx), Math.abs(dy))));
+		for (int i = 0; i <= steps; i++) {
+			int x = (int) (x1 + dx * i / steps), y = (int) (y1 + dy * i / steps);
+			g.fill(x, y, x + 1, y + 1, color);
+		}
+	}
+
+	private void drawAnnouncements(GuiGraphicsExtractor g) {
+		long now = System.currentTimeMillis();
+		int y = 6;
+		for (ClientMatch.Announcement a : new ArrayList<>(ClientMatch.announcements)) {
+			long age = now - a.time();
+			if (age > 7000) continue;
+			int alpha = age > 5500 ? (int) (255 * (7000 - age) / 1500.0) : 255;
+			int color = (Math.max(16, alpha) << 24) | 0xF4F0D8;
+			int w = font.width(a.text());
+			g.fill(4, y - 2, 10 + w, y + 10, (Math.max(8, alpha / 2) << 24));
+			g.text(font, a.text(), 7, y, color);
+			y += 13;
+		}
+	}
+
+	private void drawCursorHint(GuiGraphicsExtractor g) {
+		String hint = switch (mode) {
+			case PLACE -> "Left-click to place, right-click or Esc to cancel";
+			case ATTACK_MOVE -> "Attack-move: left-click a destination";
+			case SUPERWEAPON -> "Choose a target for the superweapon";
+			default -> "";
+		};
+		if (!hint.isEmpty()) {
+			g.text(font, hint, (int) mouseX + 10, (int) mouseY + 10, C_WARN);
+		}
+		String help = "WASD pan  Scroll zoom  Q/E rotate  LMB select/drag  RMB order  F attack-move  X stop  G deploy  Space home  Esc close";
+		int w = font.width(help);
+		int x = Math.max(4, (this.width - SIDEBAR_W - w) / 2);
+		if (x + w < this.width - SIDEBAR_W) g.text(font, help, x, this.height - PANEL_H - 12, 0xB0FFFFFF);
+	}
+
+	private void drawEnd(GuiGraphicsExtractor g) {
+		if (ClientMatch.endText.isEmpty()) return;
+		int cx = (this.width - SIDEBAR_W) / 2;
+		int cy = this.height / 2 - 20;
+		g.fill(cx - 90, cy - 12, cx + 90, cy + 26, 0xD0000000);
+		boolean won = ClientMatch.endText.equals("VICTORY");
+		g.pose().pushMatrix();
+		g.pose().translate(cx, cy);
+		g.pose().scale(2.0f);
+		g.centeredText(font, ClientMatch.endText, 0, -4, won ? C_GOOD : C_BAD);
+		g.pose().popMatrix();
+		g.centeredText(font, "Returning home shortly...", cx, cy + 14, C_DIM);
+	}
+
+	private void drawTooltip(GuiGraphicsExtractor g, String text, int mx, int my) {
+		List<String> lines = wrap(text, 180);
+		int w = 0;
+		for (String l : lines) w = Math.max(w, font.width(l));
+		int x = Math.max(2, mx - w - 12), y = Math.max(2, my - 4);
+		g.fill(x - 3, y - 3, x + w + 3, y + lines.size() * 10 + 1, 0xF0101010);
+		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), x, y + i * 10, C_TEXT);
+	}
+
+	private List<String> wrap(String text, int width) {
+		List<String> out = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			if (line.length() > 0 && font.width(line + " " + word) > width) {
+				out.add(line.toString());
+				line = new StringBuilder();
+			}
+			if (line.length() > 0) line.append(' ');
+			line.append(word);
+		}
+		if (line.length() > 0) out.add(line.toString());
+		return out;
+	}
+
+	// ------------------------------------------------------------------- sidebar
+
+	private int sidebarX() {
+		return this.width - SIDEBAR_W;
+	}
+
+	private void drawSidebar(GuiGraphicsExtractor g, MatchView view) {
+		int x = sidebarX();
+		g.fill(x, 0, this.width, this.height, C_PANEL);
+		int y = 4;
+		Side side = ClientMatch.side;
+		g.text(font, side.displayName, x + 4, y, side.color);
+		String clock = (view.night ? "Night " : "Day ") + view.timeSeconds / 60 + ":" + String.format("%02d", view.timeSeconds % 60);
+		g.text(font, clock, this.width - 4 - font.width(clock), y, view.night ? 0xFF8FA8FF : 0xFFFFE08A);
+		y += 11;
+		g.text(font, "✦ " + view.shards, x + 4, y, C_CRYSTAL);
+		String pop = "Pop " + view.popUsed + "/" + view.popCap;
+		g.text(font, pop, this.width - 4 - font.width(pop), y, C_DIM);
+		y += 11;
+		if (side == Side.HEARTH) {
+			boolean low = view.powerUsed > view.powerMade;
+			String p = "Power " + view.powerUsed + "/" + view.powerMade;
+			g.text(font, p, x + 4, y, low ? C_BAD : C_GOOD);
+			int bw = SIDEBAR_W - 12 - font.width(p);
+			int bx = x + 8 + font.width(p);
+			g.fill(bx, y + 2, bx + bw, y + 6, 0xFF303030);
+			float frac = view.powerMade == 0 ? 1 : Math.min(1f, view.powerUsed / (float) view.powerMade);
+			g.fill(bx, y + 2, bx + (int) (bw * frac), y + 6, low ? C_BAD : C_GOOD);
+		} else {
+			g.text(font, "Creep feeds your structures", x + 4, y, C_DIM);
+		}
+		y += 11;
+		if (view.superCharge >= 0) {
+			String sw = view.superCharge >= 100 ? "Superweapon READY" : "Superweapon " + view.superCharge + "%";
+			g.text(font, sw, x + 4, y, view.superCharge >= 100 ? C_WARN : C_DIM);
+			y += 11;
+		}
+
+		// minimap
+		int mapSize = SIDEBAR_W - 8;
+		int mx = x + 4, my = y + 2;
+		drawMinimap(g, view, mx, my, mapSize);
+		y = my + mapSize + 4;
+
+		// tabs
+		int tw = (SIDEBAR_W - 10) / 2;
+		tab(g, x + 4, y, tw, "Structures", !unitsTab, () -> unitsTab = false);
+		tab(g, x + 6 + tw, y, tw, "Units", unitsTab, () -> unitsTab = true);
+		y += 15;
+
+		int bw = (SIDEBAR_W - 10) / 2, bh = 22;
+		int col = 0;
+		if (!unitsTab) {
+			for (BuildingType t : BuildingType.values()) {
+				if (t.side != side || !t.buildable) continue;
+				int bx = x + 4 + col * (bw + 2);
+				buildingButton(g, view, t, bx, y, bw, bh);
+				col++;
+				if (col == 2) {
+					col = 0;
+					y += bh + 2;
+				}
+			}
+		} else {
+			for (UnitType t : UnitType.values()) {
+				if (t.side != side || !t.trainable()) continue;
+				int bx = x + 4 + col * (bw + 2);
+				unitButton(g, view, t, bx, y, bw, bh);
+				col++;
+				if (col == 2) {
+					col = 0;
+					y += bh + 2;
+				}
+			}
+		}
+		if (col != 0) y += bh + 2;
+
+		// leave
+		int ly = this.height - 14;
+		boolean armed = System.currentTimeMillis() - leaveArmedAt < 3000;
+		g.fill(x + 4, ly, this.width - 4, ly + 11, armed ? 0xFF802020 : C_PANEL_LIGHT);
+		g.centeredText(font, armed ? "Click again to surrender" : "Leave match", x + SIDEBAR_W / 2, ly + 2, armed ? C_TEXT : C_DIM);
+		buttons.add(new Btn(x + 4, ly, SIDEBAR_W - 8, 11, () -> {
+			if (System.currentTimeMillis() - leaveArmedAt < 3000) {
+				send(Net.ActionPayload.simple("leave", ""));
+			} else {
+				leaveArmedAt = System.currentTimeMillis();
+			}
+		}, null, "Ends the match and sends you home."));
+	}
+
+	private void tab(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean on, Runnable click) {
+		g.fill(x, y, x + w, y + 12, on ? 0xFF3A4450 : C_PANEL_LIGHT);
+		g.centeredText(font, label, x + w / 2, y + 2, on ? C_TEXT : C_DIM);
+		buttons.add(new Btn(x, y, w, 12, click, null, ""));
+	}
+
+	private String fit(String s, int w) {
+		if (font.width(s) <= w) return s;
+		while (s.length() > 1 && font.width(s + ".") > w) s = s.substring(0, s.length() - 1);
+		return s + ".";
+	}
+
+	private void buildingButton(GuiGraphicsExtractor g, MatchView view, BuildingType t, int x, int y, int w, int h) {
+		boolean available = view.availableBuildings.contains(t.name());
+		boolean inProgress = t.name().equals(view.buildingInProgress);
+		boolean ready = t.name().equals(view.readyBuilding);
+		int bg = ready ? 0xFF3C5A2A : available ? C_PANEL_LIGHT : 0xFF181A1C;
+		g.fill(x, y, x + w, y + h, bg);
+		if (inProgress) g.fill(x, y + h - 3, x + (int) (w * view.buildingProgress), y + h, C_GOOD);
+		g.text(font, fit(t.displayName, w - 4), x + 2, y + 2, available ? C_TEXT : C_DIM);
+		String sub = ready ? "READY" : inProgress ? (int) (view.buildingProgress * 100) + "%" : "✦" + t.cost;
+		g.text(font, sub, x + 2, y + 12, ready ? C_WARN : available ? C_CRYSTAL : C_DIM);
+		StringBuilder tip = new StringBuilder(t.displayName + " (✦" + t.cost + "). " + t.description);
+		if (t.power != 0) tip.append(t.power > 0 ? " Power +" + t.power + "." : " Uses " + (-t.power) + " power.");
+		if (!available) {
+			tip.append(" Requires: ");
+			BuildingType[] pre = t.prereqs();
+			for (int i = 0; i < pre.length; i++) tip.append(i > 0 ? ", " : "").append(pre[i].displayName);
+			tip.append('.');
+		}
+		tip.append(" Right-click cancels.");
+		buttons.add(new Btn(x, y, w, h, () -> {
+			if (ready) {
+				mode = Mode.PLACE;
+			} else if (available && view.buildingInProgress.isEmpty() && view.readyBuilding.isEmpty()) {
+				send(Net.ActionPayload.simple("queue_building", t.name()));
+			}
+		}, () -> {
+			if (ready || inProgress) {
+				send(Net.ActionPayload.simple("cancel_building", t.name()));
+				if (mode == Mode.PLACE) mode = Mode.NONE;
+			}
+		}, tip.toString()));
+	}
+
+	private void unitButton(GuiGraphicsExtractor g, MatchView view, UnitType t, int x, int y, int w, int h) {
+		boolean available = view.availableUnits.contains(t.name());
+		MatchView.QueueEntry q = null;
+		for (MatchView.QueueEntry e : view.unitQueues) if (e.unitType().equals(t.name())) q = e;
+		g.fill(x, y, x + w, y + h, available ? C_PANEL_LIGHT : 0xFF181A1C);
+		if (q != null) g.fill(x, y + h - 3, x + (int) (w * q.progress()), y + h, C_GOOD);
+		g.text(font, fit(t.displayName, w - 14), x + 2, y + 2, available ? C_TEXT : C_DIM);
+		if (q != null) {
+			String n = "x" + q.count();
+			g.text(font, n, x + w - 2 - font.width(n), y + 2, C_WARN);
+		}
+		g.text(font, "✦" + t.cost, x + 2, y + 12, available ? C_CRYSTAL : C_DIM);
+		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
+				+ (available ? "" : " Requires: " + t.producer.displayName + ".") + " Shift-click queues 5. Right-click cancels one.";
+		buttons.add(new Btn(x, y, w, h, () -> {
+			if (available) send(new Net.ActionPayload("queue_unit", t.name(), new int[0], 0, 0, 0, shift ? 5 : 1, -1));
+		}, () -> send(Net.ActionPayload.simple("cancel_unit", t.name())), tip));
+	}
+
+	private void drawMinimap(GuiGraphicsExtractor g, MatchView view, int x, int y, int size) {
+		g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF505860);
+		g.fill(x, y, x + size, y + size, 0xFF1C2A1C);
+		double scale = size / (double) view.arenaSize;
+		for (MatchView.FieldEntry f : view.fields) {
+			int fx = x + (int) ((f.x() - view.arenaMinX) * scale), fz = y + (int) ((f.z() - view.arenaMinZ) * scale);
+			g.fill(fx - 2, fz - 2, fx + 3, fz + 3, C_CRYSTAL);
+		}
+		for (MatchView.BuildingEntry b : view.buildings) {
+			int bx1 = x + (int) ((b.minX() - view.arenaMinX) * scale), bz1 = y + (int) ((b.minZ() - view.arenaMinZ) * scale);
+			int bx2 = x + (int) ((b.maxX() + 1 - view.arenaMinX) * scale), bz2 = y + (int) ((b.maxZ() + 1 - view.arenaMinZ) * scale);
+			int c = ClientMatch.mine(b.side()) ? Side.values()[b.side()].color : C_BAD;
+			g.fill(bx1, bz1, Math.max(bx2, bx1 + 2), Math.max(bz2, bz1 + 2), c);
+		}
+		Minecraft mc = Minecraft.getInstance();
+		for (MatchView.UnitEntry u : view.units) {
+			Entity e = mc.level == null ? null : mc.level.getEntity(u.entityId());
+			if (e == null) continue;
+			int ux = x + (int) ((e.getX() - view.arenaMinX) * scale), uz = y + (int) ((e.getZ() - view.arenaMinZ) * scale);
+			int c = ClientMatch.selectedUnits.contains(u.entityId()) ? C_SELECT : ClientMatch.mine(u.side()) ? Side.values()[u.side()].color : C_BAD;
+			g.fill(ux, uz, ux + 1, uz + 1, c);
+		}
+		int cx = x + (int) ((CommanderCamera.focusX - view.arenaMinX) * scale);
+		int cz = y + (int) ((CommanderCamera.focusZ - view.arenaMinZ) * scale);
+		g.fill(cx - 4, cz, cx + 5, cz + 1, 0xFFFFFFFF);
+		g.fill(cx, cz - 4, cx + 1, cz + 5, 0xFFFFFFFF);
+		if (CommanderCamera.yawIndex != 0) {
+			String n = switch (CommanderCamera.yawIndex) {
+				case 1 -> "E";
+				case 2 -> "S";
+				default -> "W";
+			};
+			g.text(font, "↑" + n, x + 2, y + 2, C_DIM);
+		}
+		buttons.add(new Btn(x, y, size, size, () -> {
+			CommanderCamera.focus(view.arenaMinX + (mouseX - x) / scale, view.arenaMinZ + (mouseY - y) / scale);
+		}, () -> {
+			double wx = view.arenaMinX + (mouseX - x) / scale, wz = view.arenaMinZ + (mouseY - y) / scale;
+			orderMove(new Vec3(wx, view.baseY, wz), false);
+		}, "Minimap: left-click to look, right-click to send the selection."));
+	}
+
+	// ------------------------------------------------------------------- info panel
+
+	private void drawInfoPanel(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
+		int x = 0, w = Math.min(300, sidebarX() - 4), y = this.height - PANEL_H;
+		g.fill(x, y, x + w, this.height, C_PANEL);
+		int ty = y + 4;
+		List<Runnable> actions = new ArrayList<>();
+		List<String> labels = new ArrayList<>();
+		List<String> tips = new ArrayList<>();
+
+		MatchView.BuildingEntry sel = ClientMatch.selectedBuilding >= 0 ? ClientMatch.building(ClientMatch.selectedBuilding) : null;
+		if (sel == null) ClientMatch.selectedBuilding = -1;
+		ClientMatch.selectedUnits.removeIf(id -> ClientMatch.unit(id) == null);
+
+		if (sel != null) {
+			BuildingType t = BuildingType.values()[sel.type()];
+			boolean mine = ClientMatch.mine(sel.side());
+			g.text(font, t.displayName + (mine ? "" : " (enemy)"), x + 6, ty, mine ? ClientMatch.side.color : C_BAD);
+			g.text(font, "HP " + sel.hp() + "/" + sel.maxHp(), x + w - 6 - font.width("HP " + sel.hp() + "/" + sel.maxHp()), ty, C_DIM);
+			ty += 11;
+			for (String line : wrap(t.description, w - 12)) {
+				if (ty > this.height - 26) break;
+				g.text(font, line, x + 6, ty, C_DIM);
+				ty += 10;
+			}
+			if (mine) {
+				Research r = t.research();
+				if (r != null && !view.research.contains(r.name())) {
+					boolean busy = view.researching.contains(r.name());
+					labels.add(busy ? "Researching..." : "Research " + r.displayName + " ✦" + r.cost);
+					tips.add(r.description);
+					actions.add(() -> {
+						if (!busy) send(new Net.ActionPayload("research", r.name(), new int[0], 0, 0, 0, -1, sel.id()));
+					});
+				}
+				if (t.isSuperweapon()) {
+					boolean ready = sel.charge() >= 100;
+					labels.add(ready ? "FIRE" : "Charging " + Math.max(0, sel.charge()) + "%");
+					tips.add("Pick a target on the map.");
+					actions.add(() -> {
+						if (ready) mode = Mode.SUPERWEAPON;
+					});
+				}
+				if (t.isProducer()) {
+					labels.add("Rally: right-click map");
+					tips.add("With this building selected, right-click the ground to set where new units gather.");
+					actions.add(() -> {});
+				}
+				if (!t.isConstructionYard()) {
+					labels.add("Sell ✦" + t.cost / 2);
+					tips.add("Demolish this building and get half its cost back.");
+					actions.add(() -> {
+						send(new Net.ActionPayload("sell", "", new int[0], 0, 0, 0, -1, sel.id()));
+						ClientMatch.selectedBuilding = -1;
+					});
+				}
+			}
+		} else if (!ClientMatch.selectedUnits.isEmpty()) {
+			Map<UnitType, Integer> counts = new LinkedHashMap<>();
+			boolean mine = false;
+			for (int id : ClientMatch.selectedUnits) {
+				MatchView.UnitEntry u = ClientMatch.unit(id);
+				if (u == null) continue;
+				mine |= ClientMatch.mine(u.side());
+				counts.merge(UnitType.values()[u.type()], 1, Integer::sum);
+			}
+			if (counts.size() == 1 && ClientMatch.selectedUnits.size() == 1) {
+				UnitType t = counts.keySet().iterator().next();
+				int id = ClientMatch.selectedUnits.iterator().next();
+				Entity e = mc.level == null ? null : mc.level.getEntity(id);
+				g.text(font, t.displayName + (mine ? "" : " (enemy)"), x + 6, ty, mine ? ClientMatch.side.color : C_BAD);
+				if (e instanceof net.minecraft.world.entity.LivingEntity le) {
+					String hp = "HP " + (int) Math.ceil(le.getHealth()) + "/" + (int) le.getMaxHealth();
+					g.text(font, hp, x + w - 6 - font.width(hp), ty, C_DIM);
+				}
+				ty += 11;
+				for (String line : wrap(t.description, w - 12)) {
+					if (ty > this.height - 26) break;
+					g.text(font, line, x + 6, ty, C_DIM);
+					ty += 10;
+				}
+			} else {
+				StringBuilder sb = new StringBuilder();
+				for (Map.Entry<UnitType, Integer> e : counts.entrySet()) {
+					if (sb.length() > 0) sb.append(", ");
+					sb.append(e.getValue()).append(' ').append(e.getKey().displayName);
+				}
+				g.text(font, ClientMatch.selectedUnits.size() + " selected", x + 6, ty, mine ? ClientMatch.side.color : C_BAD);
+				ty += 11;
+				for (String line : wrap(sb.toString(), w - 12)) {
+					if (ty > this.height - 26) break;
+					g.text(font, line, x + 6, ty, C_DIM);
+					ty += 10;
+				}
+			}
+			if (mine) {
+				labels.add("Stop (X)");
+				tips.add("Halt and hold position.");
+				actions.add(() -> sendSelected("stop", 0, 0, 0, -1, -1));
+				labels.add("Attack-move (F)");
+				tips.add("Move and fight anything met on the way.");
+				actions.add(() -> mode = Mode.ATTACK_MOVE);
+				if (counts.containsKey(UnitType.CARAVAN) || counts.containsKey(UnitType.RIFT_SEED)) {
+					labels.add("Deploy (G)");
+					tips.add("Unpack into your construction yard right here.");
+					actions.add(() -> sendSelected("deploy", 0, 0, 0, -1, -1));
+				}
+				if (counts.containsKey(UnitType.COPPER_GOLEM)) {
+					labels.add("Harvest (H)");
+					tips.add("Go back to harvesting Starshard.");
+					actions.add(() -> sendSelected("harvest", 0, 0, 0, -1, -1));
+				}
+			}
+		} else {
+			g.text(font, "Nothing selected", x + 6, ty, C_DIM);
+			ty += 11;
+			g.text(font, "Drag a box around your units, or click a building.", x + 6, ty, C_DIM);
+		}
+
+		// action buttons along the bottom of the panel
+		int bx = x + 4, by = this.height - 14;
+		for (int i = 0; i < labels.size(); i++) {
+			String label = labels.get(i);
+			int bw = font.width(label) + 8;
+			if (bx + bw > x + w - 2) break;
+			g.fill(bx, by, bx + bw, by + 11, 0xFF34404C);
+			g.text(font, label, bx + 4, by + 2, C_TEXT);
+			buttons.add(new Btn(bx, by, bw, 11, actions.get(i), null, tips.get(i)));
+			bx += bw + 3;
+		}
+	}
+
+	private boolean overUi(double mx, double my) {
+		if (mx >= sidebarX()) return true;
+		return my >= this.height - PANEL_H && mx <= Math.min(300, sidebarX() - 4);
+	}
+
+	// =================================================================== picking
+
+	private int unitAt(double sx, double sy) {
+		MatchView view = ClientMatch.view;
+		Minecraft mc = Minecraft.getInstance();
+		if (view == null || mc.level == null) return -1;
+		int best = -1;
+		double bestDepth = Double.MAX_VALUE;
+		for (MatchView.UnitEntry u : view.units) {
+			Entity e = mc.level.getEntity(u.entityId());
+			if (e == null) continue;
+			double[] head = project(e.getPosition(CommanderCamera.lastPartialTick).add(0, e.getBbHeight(), 0));
+			double[] feet = project(e.getPosition(CommanderCamera.lastPartialTick));
+			if (head == null || feet == null) continue;
+			double h = Math.max(8, feet[1] - head[1]);
+			double w = Math.max(8, h * e.getBbWidth() / Math.max(0.5, e.getBbHeight()) + 4);
+			if (sx >= head[0] - w / 2 && sx <= head[0] + w / 2 && sy >= head[1] - 3 && sy <= feet[1] + 3) {
+				if (feet[2] < bestDepth) {
+					bestDepth = feet[2];
+					best = u.entityId();
+				}
+			}
+		}
+		return best;
+	}
+
+	private int buildingAt(double sx, double sy) {
+		MatchView view = ClientMatch.view;
+		if (view == null) return -1;
+		int best = -1;
+		double bestArea = Double.MAX_VALUE;
+		for (MatchView.BuildingEntry b : view.buildings) {
+			double[] r = screenRect(b);
+			if (r == null) continue;
+			if (sx >= r[0] && sx <= r[2] && sy >= r[1] && sy <= r[3]) {
+				double area = (r[2] - r[0]) * (r[3] - r[1]);
+				if (area < bestArea) {
+					bestArea = area;
+					best = b.id();
+				}
+			}
+		}
+		return best;
+	}
+
+	private boolean fieldAt(double sx, double sy) {
+		MatchView view = ClientMatch.view;
+		if (view == null) return false;
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 hit = CommanderCamera.pickGround(mc, basis, sx, sy, this.width, this.height);
+		if (hit == null) return false;
+		for (MatchView.FieldEntry f : view.fields) {
+			double dx = hit.x - f.x(), dz = hit.z - f.z();
+			if (dx * dx + dz * dz < 8 * 8) return true;
+		}
+		return false;
+	}
+
+	// =================================================================== input
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		double mx = event.x(), my = event.y();
+		int button = event.button();
+		if (basis == null) return true;
+		for (Btn b : buttons) {
+			if (b.contains(mx, my)) {
+				if (button == InputConstants.MOUSE_BUTTON_LEFT && b.left() != null) b.left().run();
+				else if (button == InputConstants.MOUSE_BUTTON_RIGHT && b.right() != null) b.right().run();
+				return true;
+			}
+		}
+		if (overUi(mx, my)) return true;
+		Minecraft mc = Minecraft.getInstance();
+		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+			switch (mode) {
+				case PLACE -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("place", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
+				case SUPERWEAPON -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("superweapon", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
+				case ATTACK_MOVE -> {
+					int u = unitAt(mx, my);
+					MatchView.UnitEntry ue = u >= 0 ? ClientMatch.unit(u) : null;
+					if (ue != null && !ClientMatch.mine(ue.side())) {
+						sendSelected("attack", 0, 0, 0, u, -1);
+					} else {
+						Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+						if (hit != null) orderMove(hit, true);
+					}
+					mode = Mode.NONE;
+					return true;
+				}
+				default -> {
+					dragStartX = mx;
+					dragStartY = my;
+					return true;
+				}
+			}
+		}
+		if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+			if (mode != Mode.NONE) {
+				mode = Mode.NONE;
+				return true;
+			}
+			rightClickWorld(mx, my);
+			return true;
+		}
+		return true;
+	}
+
+	private void rightClickWorld(double mx, double my) {
+		Minecraft mc = Minecraft.getInstance();
+		MatchView view = ClientMatch.view;
+		if (view == null) return;
+		// a selected own building: set its rally point
+		if (ClientMatch.selectedUnits.isEmpty() && ClientMatch.selectedBuilding >= 0) {
+			MatchView.BuildingEntry b = ClientMatch.building(ClientMatch.selectedBuilding);
+			if (b != null && ClientMatch.mine(b.side())) {
+				Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+				if (hit != null) {
+					send(new Net.ActionPayload("rally", "", new int[0], hit.x, hit.y, hit.z, -1, b.id()));
+					ClientMatch.announce("Rally point set");
+				}
+			}
+			return;
+		}
+		if (!ownSelection()) return;
+		int u = unitAt(mx, my);
+		MatchView.UnitEntry ue = u >= 0 ? ClientMatch.unit(u) : null;
+		if (ue != null && !ClientMatch.mine(ue.side())) {
+			sendSelected("attack", 0, 0, 0, u, -1);
+			return;
+		}
+		int b = buildingAt(mx, my);
+		if (b >= 0 && ue == null) {
+			sendSelected("attack", 0, 0, 0, -1, b);
+			return;
+		}
+		boolean golems = false;
+		for (int id : ClientMatch.selectedUnits) {
+			MatchView.UnitEntry s = ClientMatch.unit(id);
+			if (s != null && s.type() == UnitType.COPPER_GOLEM.ordinal()) golems = true;
+		}
+		if (golems && fieldAt(mx, my)) {
+			sendSelected("harvest", 0, 0, 0, -1, -1);
+			return;
+		}
+		Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+		if (hit != null) orderMove(hit, false);
+	}
+
+	private boolean ownSelection() {
+		for (int id : ClientMatch.selectedUnits) {
+			MatchView.UnitEntry u = ClientMatch.unit(id);
+			if (u != null && ClientMatch.mine(u.side())) return true;
+		}
+		return false;
+	}
+
+	private void orderMove(Vec3 at, boolean attack) {
+		if (!ownSelection()) return;
+		sendSelected(attack ? "amove" : "move", at.x, at.y, at.z, -1, -1);
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null) {
+			mc.level.addParticle(attack ? net.minecraft.core.particles.ParticleTypes.ANGRY_VILLAGER : net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+					at.x, at.y + 0.3, at.z, 0, 0, 0);
+		}
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || dragStartX < 0) return true;
+		double mx = event.x(), my = event.y();
+		double sx = dragStartX, sy = dragStartY;
+		dragStartX = dragStartY = -1;
+		MatchView view = ClientMatch.view;
+		Minecraft mc = Minecraft.getInstance();
+		if (view == null || mc.level == null) return true;
+
+		if (Math.abs(mx - sx) > 4 || Math.abs(my - sy) > 4) {
+			// box select own units; prefer fighters over harvesters/deployers
+			double x1 = Math.min(sx, mx), x2 = Math.max(sx, mx), y1 = Math.min(sy, my), y2 = Math.max(sy, my);
+			List<Integer> fighters = new ArrayList<>(), others = new ArrayList<>();
+			for (MatchView.UnitEntry u : view.units) {
+				if (!ClientMatch.mine(u.side())) continue;
+				Entity e = mc.level.getEntity(u.entityId());
+				if (e == null) continue;
+				double[] s = project(e.getPosition(CommanderCamera.lastPartialTick).add(0, e.getBbHeight() / 2, 0));
+				if (s == null || s[0] < x1 || s[0] > x2 || s[1] < y1 || s[1] > y2) continue;
+				UnitType t = UnitType.values()[u.type()];
+				(t.role == UnitType.Role.HARVESTER || t.role == UnitType.Role.DEPLOYER ? others : fighters).add(u.entityId());
+			}
+			if (!shift) ClientMatch.selectedUnits.clear();
+			ClientMatch.selectedBuilding = -1;
+			ClientMatch.selectedUnits.addAll(fighters.isEmpty() ? others : fighters);
+			return true;
+		}
+
+		// single click
+		int u = unitAt(mx, my);
+		long now = System.currentTimeMillis();
+		if (u >= 0) {
+			MatchView.UnitEntry ue = ClientMatch.unit(u);
+			boolean dbl = u == lastClickedUnit && now - lastClickTime < 350;
+			lastClickTime = now;
+			lastClickedUnit = u;
+			ClientMatch.selectedBuilding = -1;
+			if (dbl && ue != null && ClientMatch.mine(ue.side())) {
+				// select all of that type on screen
+				ClientMatch.selectedUnits.clear();
+				for (MatchView.UnitEntry o : view.units) {
+					if (o.type() != ue.type() || !ClientMatch.mine(o.side())) continue;
+					Entity e = mc.level.getEntity(o.entityId());
+					if (e == null) continue;
+					double[] s = project(e.position());
+					if (s != null && s[0] >= 0 && s[0] <= sidebarX() && s[1] >= 0 && s[1] <= this.height) ClientMatch.selectedUnits.add(o.entityId());
+				}
+				return true;
+			}
+			if (shift && ue != null && ClientMatch.mine(ue.side())) {
+				if (!ClientMatch.selectedUnits.remove(u)) ClientMatch.selectedUnits.add(u);
+			} else {
+				ClientMatch.selectedUnits.clear();
+				ClientMatch.selectedUnits.add(u);
+			}
+			return true;
+		}
+		int b = buildingAt(mx, my);
+		ClientMatch.selectedUnits.clear();
+		ClientMatch.selectedBuilding = b;
+		return true;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+		CommanderCamera.zoom(-vertical * 3);
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		int key = event.key();
+		setHeld(key, true);
+		if (key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT) shift = true;
+		if (key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL) ctrl = true;
+
+		if (key == InputConstants.KEY_ESCAPE) {
+			if (mode != Mode.NONE) {
+				mode = Mode.NONE;
+			} else if (!ClientMatch.selectedUnits.isEmpty() || ClientMatch.selectedBuilding >= 0) {
+				ClientMatch.selectedUnits.clear();
+				ClientMatch.selectedBuilding = -1;
+			} else {
+				onClose();
+			}
+			return true;
+		}
+		if (key == InputConstants.KEY_Q) CommanderCamera.rotate(-1);
+		else if (key == InputConstants.KEY_E) CommanderCamera.rotate(1);
+		else if (key == InputConstants.KEY_F) {
+			if (ownSelection()) mode = Mode.ATTACK_MOVE;
+		} else if (key == InputConstants.KEY_X) sendSelected("stop", 0, 0, 0, -1, -1);
+		else if (key == InputConstants.KEY_G) sendSelected("deploy", 0, 0, 0, -1, -1);
+		else if (key == InputConstants.KEY_H) sendSelected("harvest", 0, 0, 0, -1, -1);
+		else if (key == InputConstants.KEY_TAB) unitsTab = !unitsTab;
+		else if (key == InputConstants.KEY_LBRACKET) {
+			CommanderCamera.fovFix = Math.max(0.6, CommanderCamera.fovFix - 0.02);
+			ClientMatch.announce("Picking FOV correction: " + String.format("%.2f", CommanderCamera.fovFix));
+		} else if (key == InputConstants.KEY_RBRACKET) {
+			CommanderCamera.fovFix = Math.min(1.4, CommanderCamera.fovFix + 0.02);
+			ClientMatch.announce("Picking FOV correction: " + String.format("%.2f", CommanderCamera.fovFix));
+		} else if (key == InputConstants.KEY_SPACE) {
+			jumpHome();
+		} else if (key == InputConstants.KEY_BACKSPACE && ClientMatch.lastAlert != null) {
+			CommanderCamera.focus(ClientMatch.lastAlert.x, ClientMatch.lastAlert.z);
+		} else {
+			int digit = digit(key);
+			if (digit >= 0) {
+				if (ctrl) {
+					ClientMatch.groups.put(digit, new ArrayList<>(ClientMatch.selectedUnits));
+					ClientMatch.announce("Group " + digit + " set");
+				} else {
+					List<Integer> grp = ClientMatch.groups.get(digit);
+					if (grp != null) {
+						boolean same = ClientMatch.selectedUnits.containsAll(grp) && grp.containsAll(ClientMatch.selectedUnits);
+						ClientMatch.selectedUnits.clear();
+						ClientMatch.selectedBuilding = -1;
+						for (int id : grp) if (ClientMatch.unit(id) != null) ClientMatch.selectedUnits.add(id);
+						if (same) centerOnSelection();
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent event) {
+		int key = event.key();
+		setHeld(key, false);
+		if (key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT) shift = false;
+		if (key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL) ctrl = false;
+		return true;
+	}
+
+	private void setHeld(int key, boolean down) {
+		if (key == InputConstants.KEY_W || key == InputConstants.KEY_UP) held[0] = down;
+		if (key == InputConstants.KEY_S || key == InputConstants.KEY_DOWN) held[1] = down;
+		if (key == InputConstants.KEY_A || key == InputConstants.KEY_LEFT) held[2] = down;
+		if (key == InputConstants.KEY_D || key == InputConstants.KEY_RIGHT) held[3] = down;
+	}
+
+	private static int digit(int key) {
+		int[] keys = {InputConstants.KEY_0, InputConstants.KEY_1, InputConstants.KEY_2, InputConstants.KEY_3, InputConstants.KEY_4,
+				InputConstants.KEY_5, InputConstants.KEY_6, InputConstants.KEY_7, InputConstants.KEY_8, InputConstants.KEY_9};
+		for (int i = 0; i < keys.length; i++) if (keys[i] == key) return i;
+		return -1;
+	}
+
+	private void jumpHome() {
+		MatchView view = ClientMatch.view;
+		if (view == null) return;
+		for (MatchView.BuildingEntry b : view.buildings) {
+			if (ClientMatch.mine(b.side()) && BuildingType.values()[b.type()].isConstructionYard()) {
+				CommanderCamera.focus(b.centerX(), b.centerZ());
+				return;
+			}
+		}
+		centerOnSelection();
+	}
+
+	private void centerOnSelection() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) return;
+		double x = 0, z = 0;
+		int n = 0;
+		for (int id : ClientMatch.selectedUnits) {
+			Entity e = mc.level.getEntity(id);
+			if (e == null) continue;
+			x += e.getX();
+			z += e.getZ();
+			n++;
+		}
+		if (n > 0) CommanderCamera.focus(x / n, z / n);
+	}
+
+	// =================================================================== network
+
+	private void sendSelected(String action, double x, double y, double z, int target, int building) {
+		int[] ids = ClientMatch.selectedUnits.stream().mapToInt(Integer::intValue).toArray();
+		if (ids.length == 0) return;
+		send(new Net.ActionPayload(action, "", ids, x, y, z, target, building));
+	}
+
+	private static void send(Net.ActionPayload payload) {
+		if (ClientPlayNetworking.canSend(Net.ActionPayload.TYPE)) ClientPlayNetworking.send(payload);
+	}
+}

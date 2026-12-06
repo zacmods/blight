@@ -1,0 +1,112 @@
+package com.lightvsblight.game;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.UUID;
+
+import net.minecraft.world.phys.Vec3;
+
+public class Faction {
+	public static final int POP_CAP = 100;
+
+	public final Side side;
+	public final Match match;
+	/** Player in command, or null when the AI runs this side. */
+	public UUID commander;
+	public AiCommander ai;
+	public int shards = 1200;
+	public final List<Unit> units = new ArrayList<>();
+	public final List<Building> buildings = new ArrayList<>();
+	public final EnumSet<Research> research = EnumSet.noneOf(Research.class);
+
+	/** C&C sidebar: one structure builds at a time, then waits to be placed. */
+	public BuildingType building;
+	public int buildingProgress;
+	public BuildingType readyToPlace;
+
+	public int powerMade;
+	public int powerUsed;
+	public Vec3 basePos;
+	public boolean defeated;
+	public boolean superReadyAnnounced;
+
+	private int lastAttackAnnounce = -1000;
+	private int lastFundsAnnounce = -1000;
+
+	public Faction(Match match, Side side) {
+		this.match = match;
+		this.side = side;
+	}
+
+	public boolean lowPower() {
+		return side == Side.HEARTH && powerUsed > powerMade;
+	}
+
+	public int pop() {
+		int p = 0;
+		for (Unit u : units) p += u.type.pop;
+		for (Building b : buildings) for (UnitType t : b.queue) p += t.pop;
+		return p;
+	}
+
+	public boolean has(BuildingType type) {
+		for (Building b : buildings) if (b.type == type && b.complete && !b.destroyed) return true;
+		return false;
+	}
+
+	public int count(BuildingType type) {
+		int n = 0;
+		for (Building b : buildings) if (b.type == type && !b.destroyed) n++;
+		return n;
+	}
+
+	public int countUnits(UnitType type) {
+		int n = 0;
+		for (Unit u : units) if (u.type == type) n++;
+		for (Building b : buildings) for (UnitType t : b.queue) if (t == type) n++;
+		return n;
+	}
+
+	public boolean prereqsMet(BuildingType type) {
+		for (BuildingType p : type.prereqs()) if (!has(p)) return false;
+		return true;
+	}
+
+	public boolean canBuild(BuildingType type) {
+		return type.side == side && type.buildable && prereqsMet(type);
+	}
+
+	public boolean canTrain(UnitType type) {
+		return type.side == side && type.trainable() && has(type.producer);
+	}
+
+	public Building constructionYard() {
+		for (Building b : buildings) if (b.type.isConstructionYard() && !b.destroyed) return b;
+		return null;
+	}
+
+	public boolean spend(int amount) {
+		if (shards < amount) {
+			if (match.tick - lastFundsAnnounce > 100) {
+				lastFundsAnnounce = match.tick;
+				match.announce(this, "Insufficient Starshard", "block.note_block.bass");
+			}
+			return false;
+		}
+		shards -= amount;
+		return true;
+	}
+
+	public void announceUnderAttack(Vec3 where) {
+		if (match.tick - lastAttackAnnounce > 300) {
+			lastAttackAnnounce = match.tick;
+			match.announce(this, side == Side.HEARTH ? "Our base is under attack!" : "The Heart senses intruders!", "block.bell.use");
+			match.focusHint(this, where);
+		}
+	}
+
+	public Faction enemy() {
+		return match.faction(side.opposite());
+	}
+}

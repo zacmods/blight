@@ -1,0 +1,539 @@
+package com.lightvsblight.game;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A vanilla mob with its own AI stripped out, driven entirely by orders from its commander.
+ */
+public class Unit {
+	public enum Order { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, REPAIR }
+
+	public static final int CARRY_MAX = 4;
+
+	public Mob mob;
+	public final UnitType type;
+	public final Faction faction;
+	public final Match match;
+
+	public Order order = Order.IDLE;
+	public Vec3 dest;
+	public Vec3 anchor;
+	public Unit targetUnit;
+	public Building targetBuilding;
+
+	// current engagement (picked automatically or from an order)
+	private Unit fightUnit;
+	private Building fightBuilding;
+
+	private int cooldown;
+	private int repathTimer;
+	private Vec3 pathGoal;
+	private int blinkCooldown;
+	private int supportCooldown;
+	private int fuse = -1;
+	private int scanTimer;
+
+	// harvesting
+	public StarshardField harvestTarget;
+	public int harvestIndex = -1;
+	public int carry;
+	private int pickTimer;
+
+	public Unit(Mob mob, UnitType type, Faction faction, Match match) {
+		this.mob = mob;
+		this.type = type;
+		this.faction = faction;
+		this.match = match;
+		this.anchor = mob.position();
+	}
+
+	public boolean alive() {
+		return mob != null && mob.isAlive() && !mob.isRemoved();
+	}
+
+	public Vec3 pos() {
+		return mob.position();
+	}
+
+	public ServerLevel level() {
+		return match.level;
+	}
+
+	// ------------------------------------------------------------ orders
+
+	public void orderMove(Vec3 to, boolean attackMove) {
+		clearTargets();
+		order = attackMove ? Order.ATTACK_MOVE : Order.MOVE;
+		dest = to;
+		pathGoal = null;
+	}
+
+	public void orderAttack(Unit u) {
+		clearTargets();
+		order = Order.ATTACK;
+		targetUnit = u;
+	}
+
+	public void orderAttack(Building b) {
+		clearTargets();
+		order = Order.ATTACK;
+		targetBuilding = b;
+	}
+
+	public void orderRepair(Building b) {
+		clearTargets();
+		order = Order.REPAIR;
+		targetBuilding = b;
+	}
+
+	public void orderHarvest() {
+		clearTargets();
+		order = Order.HARVEST;
+	}
+
+	public void orderStop() {
+		clearTargets();
+		order = Order.IDLE;
+		anchor = pos();
+		mob.getNavigation().stop();
+	}
+
+	private void clearTargets() {
+		targetUnit = null;
+		targetBuilding = null;
+		fightUnit = null;
+		fightBuilding = null;
+		releaseCrystal();
+	}
+
+	// ------------------------------------------------------------ main loop
+
+	public void tick() {
+		if (cooldown > 0) cooldown--;
+		if (blinkCooldown > 0) blinkCooldown--;
+		if (supportCooldown > 0) supportCooldown--;
+		if (repathTimer > 0) repathTimer--;
+		if (scanTimer > 0) scanTimer--;
+
+		if (fuse >= 0) {
+			tickFuse();
+			return;
+		}
+
+		if (type.role == UnitType.Role.HEALER) tickSupport();
+
+		switch (order) {
+			case IDLE -> tickIdle();
+			case MOVE -> {
+				if (arrive(dest, 1.6)) {
+					order = Order.IDLE;
+					anchor = dest;
+				}
+			}
+			case ATTACK_MOVE -> {
+				if (acquireIfFree(type.sight)) {
+					fight();
+				} else if (arrive(dest, 1.6)) {
+					order = Order.IDLE;
+					anchor = dest;
+				}
+			}
+			case ATTACK -> {
+				if (targetUnit != null && !targetUnit.alive()) targetUnit = null;
+				if (targetBuilding != null && targetBuilding.destroyed) targetBuilding = null;
+				if (targetUnit == null && targetBuilding == null) {
+					order = Order.IDLE;
+					anchor = pos();
+				} else {
+					fightUnit = targetUnit;
+					fightBuilding = targetBuilding;
+					fight();
+				}
+			}
+			case HARVEST -> tickHarvest();
+			case REPAIR -> tickRepair();
+		}
+	}
+
+	private void tickIdle() {
+		if (type.role == UnitType.Role.HARVESTER) return;
+		if (type.role == UnitType.Role.REPAIRER) {
+			if (scanTimer == 0) {
+				scanTimer = 20;
+				Building damaged = match.nearestDamagedBuilding(faction, pos(), 12);
+				if (damaged != null) {
+					targetBuilding = damaged;
+					order = Order.REPAIR;
+				}
+			}
+			return;
+		}
+		if (type.role == UnitType.Role.DEPLOYER) return;
+		if (type.damage <= 0) return;
+
+		// Retaliate against whoever hit us.
+		LivingEntity hurtBy = mob.getLastHurtByMob();
+		if (fightUnit == null && hurtBy != null) {
+			Unit attacker = match.unitOf(hurtBy);
+			if (attacker != null && attacker.faction != faction && attacker.alive()) fightUnit = attacker;
+		}
+		if (acquireIfFree(type.sight)) {
+			// Leash: don't chase forever while idle.
+			Vec3 tp = fightUnit != null ? fightUnit.pos() : fightBuilding.center();
+			if (tp.distanceTo(anchor) > type.sight + 10) {
+				fightUnit = null;
+				fightBuilding = null;
+				arrive(anchor, 1.5);
+			} else {
+				fight();
+			}
+		} else if (pos().distanceTo(anchor) > 3) {
+			arrive(anchor, 1.5);
+		}
+	}
+
+	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
+	private boolean acquireIfFree(double radius) {
+		if (fightUnit != null && (!fightUnit.alive() || fightUnit.pos().distanceTo(pos()) > radius + 8)) fightUnit = null;
+		if (fightBuilding != null && (fightBuilding.destroyed || fightBuilding.distanceTo(pos()) > radius + 8)) fightBuilding = null;
+		if (fightUnit != null || fightBuilding != null) return true;
+		if (scanTimer > 0) return false;
+		scanTimer = 10;
+		fightUnit = match.nearestEnemyUnit(this, radius);
+		if (fightUnit == null) fightBuilding = match.nearestEnemyBuilding(faction, pos(), radius);
+		return fightUnit != null || fightBuilding != null;
+	}
+
+	// ------------------------------------------------------------ combat
+
+	private double distanceToFight() {
+		if (fightUnit != null) {
+			double d = fightUnit.pos().distanceTo(pos());
+			return d - (fightUnit.mob.getBbWidth() + mob.getBbWidth()) / 2.0;
+		}
+		return fightBuilding.distanceTo(pos()) - mob.getBbWidth() / 2.0;
+	}
+
+	private Vec3 fightPoint() {
+		return fightUnit != null ? fightUnit.pos() : fightBuilding.approachPoint(pos());
+	}
+
+	private void fight() {
+		if (fightUnit == null && fightBuilding == null) return;
+		if (type.damage <= 0 && type.role != UnitType.Role.SAPPER) return;
+		double dist = distanceToFight();
+		Vec3 aim = fightUnit != null ? fightUnit.pos().add(0, fightUnit.mob.getBbHeight() * 0.6, 0) : fightBuilding.center().add(0, 1, 0);
+
+		if (type == UnitType.ENDERMAN && dist > 6 && blinkCooldown == 0) {
+			blink(fightPoint());
+			return;
+		}
+		if (dist <= type.range) {
+			mob.getNavigation().stop();
+			pathGoal = null;
+			mob.getLookControl().setLookAt(aim.x, aim.y, aim.z);
+			if (type.role == UnitType.Role.SAPPER) {
+				startFuse();
+			} else if (cooldown == 0) {
+				cooldown = type.cooldown;
+				strike(aim);
+			}
+		} else {
+			navigate(fightPoint());
+		}
+	}
+
+	private void strike(Vec3 aim) {
+		ServerLevel level = level();
+		float dmg = type.damage * match.damageMultiplier(this);
+		Vec3 eye = mob.getEyePosition();
+		if (type.isRanged() || type == UnitType.WITCH) {
+			switch (type) {
+				case SKELETON -> {
+					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
+					Fx.sound(level, eye, SoundEvents.SKELETON_SHOOT, 1.5f, 1.0f);
+				}
+				case CROSSBOWMAN -> {
+					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
+					Fx.sound(level, eye, SoundEvents.CROSSBOW_SHOOT, 1.5f, 1.0f);
+				}
+				case SNOW_GOLEM -> {
+					Fx.line(level, ParticleTypes.ITEM_SNOWBALL, eye, aim, 0.7);
+					Fx.sound(level, eye, SoundEvents.SNOW_GOLEM_SHOOT, 1.5f, 1.0f);
+				}
+				case WITCH -> {
+					Fx.line(level, ParticleTypes.WITCH, eye, aim, 0.7);
+					Fx.sound(level, eye, SoundEvents.WITCH_THROW, 1.5f, 1.0f);
+				}
+				default -> Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
+			}
+		} else {
+			mob.swing(InteractionHand.MAIN_HAND);
+			if (type == UnitType.IRON_GOLEM || type == UnitType.WARDEN) {
+				level.broadcastEntityEvent(mob, (byte) 4);
+				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : 1.0f);
+			}
+			Fx.burst(level, ParticleTypes.SWEEP_ATTACK, aim, 1, 0, 0);
+		}
+		if (fightUnit != null) {
+			match.damageUnit(fightUnit, dmg, this);
+			if (type == UnitType.SNOW_GOLEM && fightUnit.alive()) {
+				fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1, false, true));
+			}
+			if (type == UnitType.WITCH && fightUnit.alive()) {
+				fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0, false, true));
+			}
+		} else if (fightBuilding != null) {
+			match.damageBuilding(fightBuilding, dmg * buildingDamageFactor(), faction);
+		}
+	}
+
+	private float buildingDamageFactor() {
+		return switch (type) {
+			case IRON_GOLEM, WARDEN -> 1.5f;
+			case ZOMBIE -> 1.2f;
+			case SNOW_GOLEM, WITCH -> 0.4f;
+			default -> 1.0f;
+		};
+	}
+
+	private void blink(Vec3 to) {
+		ServerLevel level = level();
+		Vec3 from = pos();
+		Vec3 dir = to.subtract(from);
+		double len = dir.horizontalDistance();
+		Vec3 target = len < 2 ? to : from.add(dir.scale((len - 1.5) / len));
+		double x = target.x, z = target.z;
+		int y = match.surfaceY((int) Math.floor(x), (int) Math.floor(z));
+		Fx.burst(level, ParticleTypes.PORTAL, from.add(0, 1, 0), 30, 0.5, 0.5);
+		mob.teleportTo(x, y, z);
+		Fx.burst(level, ParticleTypes.PORTAL, new Vec3(x, y + 1, z), 30, 0.5, 0.5);
+		Fx.sound(level, new Vec3(x, y, z), SoundEvents.ENDERMAN_TELEPORT, 1.5f, 1.0f);
+		blinkCooldown = 160;
+		pathGoal = null;
+	}
+
+	private void startFuse() {
+		if (fuse < 0) {
+			fuse = 30;
+			mob.getNavigation().stop();
+			Fx.sound(level(), pos(), SoundEvents.CREEPER_PRIMED, 2.0f, 1.0f);
+		}
+	}
+
+	private void tickFuse() {
+		fuse--;
+		Fx.burst(level(), ParticleTypes.SMOKE, pos().add(0, 1.4, 0), 2, 0.2, 0.01);
+		if (fuse <= 0) {
+			match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), 160f);
+			mob.discard();
+		}
+	}
+
+	// ------------------------------------------------------------ support
+
+	private void tickSupport() {
+		if (supportCooldown > 0) return;
+		supportCooldown = type.cooldown;
+		Unit patient = match.mostHurtAlly(this, type.range, type == UnitType.CLERIC);
+		if (patient != null) {
+			patient.mob.heal(type == UnitType.CLERIC ? 6 : 5);
+			ServerLevel level = level();
+			Fx.line(level, type == UnitType.CLERIC ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.WITCH, mob.getEyePosition(), patient.pos().add(0, 1, 0), 0.8);
+			Fx.burst(level, ParticleTypes.HEART, patient.pos().add(0, patient.mob.getBbHeight() + 0.3, 0), 2, 0.3, 0.01);
+			if (type == UnitType.CLERIC) {
+				Fx.sound(level, pos(), SoundEvents.VILLAGER_YES, 1.0f, 1.2f);
+				mob.swing(InteractionHand.MAIN_HAND);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------ repair
+
+	private void tickRepair() {
+		Building b = targetBuilding;
+		if (b == null || b.destroyed || b.faction != faction) {
+			order = Order.IDLE;
+			anchor = pos();
+			return;
+		}
+		if (b.hp >= b.maxHp() && b.complete) {
+			// look for a damaged golem nearby, otherwise go idle
+			order = Order.IDLE;
+			anchor = pos();
+			return;
+		}
+		if (b.distanceTo(pos()) > 2.5) {
+			navigate(b.approachPoint(pos()));
+			return;
+		}
+		mob.getNavigation().stop();
+		pathGoal = null;
+		b.hp = Math.min(b.maxHp(), b.hp + 1.4f);
+		if (match.tick % 10 == 0) {
+			Vec3 c = b.center().add(0, 1, 0);
+			mob.getLookControl().setLookAt(c.x, c.y, c.z);
+			mob.swing(InteractionHand.MAIN_HAND);
+			Fx.burst(level(), ParticleTypes.WAX_OFF, b.approachPoint(pos()).add(0, 1, 0), 3, 0.4, 0.05);
+		}
+		if (match.tick % 30 == 0) Fx.sound(level(), pos(), SoundEvents.ANVIL_USE, 0.6f, 1.6f);
+		// Engineers also patch up golems standing next to them.
+		if (match.tick % 20 == 0) {
+			Unit golem = match.mostHurtGolem(this, 3.5);
+			if (golem != null) golem.mob.heal(4);
+		}
+	}
+
+	// ------------------------------------------------------------ harvesting
+
+	private void releaseCrystal() {
+		if (harvestTarget != null && harvestIndex >= 0 && harvestTarget.reservedBy[harvestIndex] == this) {
+			harvestTarget.reservedBy[harvestIndex] = null;
+		}
+		harvestIndex = -1;
+	}
+
+	private void tickHarvest() {
+		if (carry >= CARRY_MAX) {
+			deliver();
+			return;
+		}
+		if (harvestTarget != null && harvestIndex >= 0) {
+			if (!harvestTarget.isRipe(harvestIndex) || harvestTarget.reservedBy[harvestIndex] != this) {
+				releaseCrystal();
+			}
+		}
+		if (harvestIndex < 0) {
+			if (scanTimer > 0) return;
+			scanTimer = 20;
+			if (!match.reserveCrystal(this)) {
+				if (carry > 0) {
+					deliver();
+				} else if (harvestTarget != null) {
+					// Wait at the field for something to ripen.
+					Vec3 c = Vec3.atCenterOf(harvestTarget.core);
+					if (pos().distanceTo(c) > 8) navigate(c);
+				}
+				return;
+			}
+		}
+		BlockPos crystal = harvestTarget.crystals.get(harvestIndex);
+		Vec3 cp = Vec3.atBottomCenterOf(crystal);
+		if (cp.distanceTo(pos()) > 2.2) {
+			navigate(cp);
+			pickTimer = 0;
+			return;
+		}
+		mob.getNavigation().stop();
+		pathGoal = null;
+		mob.getLookControl().setLookAt(cp.x, cp.y, cp.z);
+		if (++pickTimer >= 14) {
+			pickTimer = 0;
+			if (harvestTarget.harvest(match, harvestIndex) > 0) carry++;
+			releaseCrystal();
+		}
+	}
+
+	private void deliver() {
+		Building depot = match.nearestDepot(faction, pos());
+		if (depot == null) {
+			if (match.tick % 200 == 0) match.announce(faction, "Build a Depot so Copper Golems can unload Starshard", "");
+			return;
+		}
+		if (depot.distanceTo(pos()) > 2.5) {
+			navigate(depot.approachPoint(pos()));
+			return;
+		}
+		int gained = carry * StarshardField.VALUE;
+		faction.shards += gained;
+		carry = 0;
+		Fx.burst(level(), ParticleTypes.END_ROD, depot.center().add(0, 2, 0), 8, 0.5, 0.05);
+		Fx.sound(level(), depot.center(), SoundEvents.AMETHYST_BLOCK_CHIME, 2.0f, 1.0f);
+	}
+
+	// ------------------------------------------------------------ movement
+
+	/** Walk towards a point. Returns true once within reach. */
+	private boolean arrive(Vec3 to, double reach) {
+		if (to == null) return true;
+		if (pos().distanceToSqr(to.x, pos().y, to.z) <= reach * reach) {
+			mob.getNavigation().stop();
+			pathGoal = null;
+			return true;
+		}
+		navigate(to);
+		return false;
+	}
+
+	/**
+	 * Path towards a point. Long trips are cut into ~32 block legs because vanilla pathfinding has a limited range.
+	 */
+	public void navigate(Vec3 to) {
+		boolean idle = mob.getNavigation().isDone();
+		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
+		if (!goalMoved) {
+			if (!idle && repathTimer > 0) return;
+			if (idle && repathTimer > 10) return;
+		}
+		repathTimer = 20;
+		pathGoal = to;
+		Vec3 here = pos();
+		Vec3 leg = to;
+		double d = here.distanceTo(new Vec3(to.x, here.y, to.z));
+		if (d > 36) {
+			Vec3 dir = new Vec3(to.x - here.x, 0, to.z - here.z).normalize();
+			double lx = here.x + dir.x * 32, lz = here.z + dir.z * 32;
+			leg = new Vec3(lx, match.surfaceY((int) Math.floor(lx), (int) Math.floor(lz)), lz);
+		}
+		if (!mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0)) {
+			// No full path; try a shorter hop in the same direction.
+			Vec3 half = here.add(leg.subtract(here).scale(0.5));
+			mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0);
+		}
+	}
+
+	// ------------------------------------------------------------ periodic status effects
+
+	/** Once a second: creep, light, daylight and upkeep. */
+	public void tickEffects(boolean night) {
+		ServerLevel level = level();
+		BlockPos below = mob.blockPosition().below();
+		boolean onCreep = level.getBlockState(below).is(Blocks.SCULK);
+		Vec3 p = pos();
+		boolean lit = match.territory.isLit(p.x, p.z);
+		boolean dark = match.territory.isDarkened(p.x, p.z);
+		if (faction.side == Side.HEARTH) {
+			if (onCreep) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
+			if (dark && match.tick % 20 == 0) mob.hurtServer(level, level.damageSources().magic(), 3);
+		} else {
+			if (onCreep && !lit) {
+				mob.heal(1.0f);
+				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
+			}
+			if (type.isUndead()) {
+				ItemStack helmet = mob.getItemBySlot(EquipmentSlot.HEAD);
+				if (!helmet.isEmpty()) helmet.setDamageValue(0);
+				if (!night && !onCreep && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0) {
+					mob.hurtServer(level, level.damageSources().generic(), 1);
+					Fx.burst(level, ParticleTypes.SMOKE, p.add(0, 1.6, 0), 4, 0.2, 0.02);
+				}
+			}
+		}
+		if (type.isVillager() || type == UnitType.COPPER_GOLEM || type == UnitType.WARDEN) {
+			// Brain-driven mobs: make sure nothing re-enabled their vanilla behaviours.
+			if (match.tick % 100 == 0) mob.getBrain().removeAllBehaviors();
+		}
+	}
+}

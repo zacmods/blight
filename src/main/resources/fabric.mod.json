@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "lightvsblight",
+	"version": "${version}",
+	"name": "Light vs. Blight",
+	"description": "A Command & Conquer-style RTS mode for Minecraft. Command the Hearth or the Blight from above.",
+	"authors": ["zacsup"],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.lightvsblight.LightVsBlight"],
+		"client": ["com.lightvsblight.client.LightVsBlightClient"]
+	},
+	"mixins": ["lightvsblight.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
