@@ -22,6 +22,9 @@ public class AiCommander {
 	/** Hearth: the base ran out of room, so extend the grid with a Pylon. */
 	private boolean needPylon;
 	private boolean wallBuilt;
+	private final java.util.Map<StarshardField, Integer> fieldBlockedUntil = new java.util.HashMap<>();
+	private int nodesAtTargetStart = -1;
+	private StarshardField lastTapTarget;
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
@@ -142,7 +145,19 @@ public class AiCommander {
 					StarshardField field = freeFieldForTap();
 					if (field == null) continue;
 					// Creep doesn't reach the field yet: grow a Heart Node toward it first.
-					if (!creepReaches(field) && f.count(BuildingType.HEART_NODE) < 8) return BuildingType.HEART_NODE;
+					if (field != lastTapTarget) {
+						lastTapTarget = field;
+						nodesAtTargetStart = f.count(BuildingType.HEART_NODE);
+					}
+					if (!creepReaches(field)) {
+						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
+						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= 5) {
+							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
+							lastTapTarget = null;
+							continue;
+						}
+						if (f.count(BuildingType.HEART_NODE) < 14) return BuildingType.HEART_NODE;
+					}
 				}
 				return t;
 			}
@@ -159,6 +174,7 @@ public class AiCommander {
 		StarshardField best = null;
 		double bestD = Double.MAX_VALUE;
 		for (StarshardField field : match.fields) {
+			if (fieldBlockedUntil.getOrDefault(field, 0) > match.playTicks) continue;
 			boolean taken = false;
 			for (Building b : match.buildings) {
 				if (b.type == BuildingType.TAP && !b.destroyed && match.fieldNear((int) b.centerX(), (int) b.centerZ(), 10) == field) taken = true;
@@ -266,7 +282,13 @@ public class AiCommander {
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
 			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
 		}
-		int reserve = f.building == null ? 300 : 0;
+		int army = 0;
+		for (Unit u : f.units) if (isArmy(u)) army++;
+		int reserve = 0;
+		if (f.building == null && f.readyToPlace == null && army >= 8) {
+			BuildingType next = nextBuilding();
+			if (next != null) reserve = next.cost;
+		}
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
@@ -362,6 +384,12 @@ public class AiCommander {
 	}
 
 	private Vec3 pickTarget() {
+		if (f.side == Side.BLIGHT && lastTapTarget != null) {
+			// Snuff out Hearth light near the field we want.
+			for (Building b : f.enemy().buildings) {
+				if (!b.destroyed && b.type.lightRadius > 0 && lastTapTarget.distanceTo(b.center()) < b.type.lightRadius + 12) return b.center();
+			}
+		}
 		Building best = null;
 		double bestD = Double.MAX_VALUE;
 		for (Building b : f.enemy().buildings) {

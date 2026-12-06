@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.1)
+# Light vs. Blight (v0.2)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -50,6 +50,14 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
 
+### Walls (Hearth)
+
+Click **Wall** in the Structures tab, click where the wall starts, then click where it ends. Each click after that continues the wall from the last point, so you can trace a whole perimeter. Esc or right-click stops. Walls cost 15 Starshard per block and must be within 28 blocks of the Town Hall or a Pylon. Leave gaps for your own units. Spiders climb walls and creepers blow holes in them.
+
+### Greedy Roots (Blight)
+
+Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks crystals at any stage (worth less each) and denies the field to the Hearth. Strip a field bare and it goes **dormant** for 2 minutes: nothing grows, and the creep over it withers away.
+
 ### Testing helpers
 
 - `/lvb shards 5000` gives you Starshard.
@@ -63,9 +71,14 @@ Units: left-click to queue (Shift for 5), right-click to cancel.
 - **Day/night:** undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
+## Changelog
+
+- **v0.2**: Hearth walls; Greedy Roots and field dormancy; cheaper zombies, skeletons and spiders; Blight gets 25% of a kill's cost back; the Blight AI builds its second Tap sooner; the Hearth AI walls off its approach; the self-test plays three maps and scores both sides.
+- **v0.1**: first playable build.
+
 ## Continuous build and self-test
 
-Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays a 6-minute AI-vs-AI match on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
+Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
 ## Known gaps
 
