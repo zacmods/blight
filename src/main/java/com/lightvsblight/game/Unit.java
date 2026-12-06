@@ -49,6 +49,30 @@ public class Unit {
 	public int harvestIndex = -1;
 	public int carry;
 	private int pickTimer;
+	/** Stuck detection: best distance reached toward the current target and ticks without improving on it. */
+	private double bestDist = Double.MAX_VALUE;
+	private int stuckTicks;
+	private final java.util.Map<Long, Integer> unreachable = new java.util.HashMap<>();
+
+	public boolean canReach(StarshardField field, int index) {
+		Integer until = unreachable.get(field.index * 1000L + index);
+		return until == null || until < match.tick;
+	}
+
+	private boolean stuck(double dist) {
+		if (dist < bestDist - 0.5) {
+			bestDist = dist;
+			stuckTicks = 0;
+		} else {
+			stuckTicks++;
+		}
+		return stuckTicks > 200;
+	}
+
+	private void resetStuck() {
+		bestDist = Double.MAX_VALUE;
+		stuckTicks = 0;
+	}
 
 	public Unit(Mob mob, UnitType type, Faction faction, Match match) {
 		this.mob = mob;
@@ -415,6 +439,7 @@ public class Unit {
 			}
 		}
 		if (harvestIndex < 0) {
+			resetStuck();
 			if (scanTimer > 0) return;
 			scanTimer = 20;
 			if (!match.reserveCrystal(this)) {
@@ -431,6 +456,13 @@ public class Unit {
 		BlockPos crystal = harvestTarget.crystals.get(harvestIndex);
 		Vec3 cp = Vec3.atBottomCenterOf(crystal);
 		if (cp.distanceTo(pos()) > 2.2) {
+			if (stuck(cp.distanceTo(pos()))) {
+				// can't get there (cliff, water, wall): skip this crystal for a minute
+				unreachable.put(harvestTarget.index * 1000L + harvestIndex, match.tick + 1200);
+				releaseCrystal();
+				resetStuck();
+				return;
+			}
 			navigate(cp);
 			pickTimer = 0;
 			return;
@@ -452,9 +484,14 @@ public class Unit {
 			return;
 		}
 		if (depot.distanceTo(pos()) > 3.5) {
-			navigate(depot.approachPoint(pos()));
+			// If the near side of the Depot can't be reached, try walking to its front door instead.
+			boolean useDoor = stuckTicks > 200 && stuckTicks < 500;
+			if (stuckTicks >= 500) resetStuck();
+			stuck(depot.distanceTo(pos()));
+			navigate(useDoor ? depot.door() : depot.approachPoint(pos()));
 			return;
 		}
+		resetStuck();
 		int gained = carry * StarshardField.VALUE;
 		faction.shards += gained;
 		match.deliveries++;
@@ -525,7 +562,8 @@ public class Unit {
 			if (type.isUndead()) {
 				ItemStack helmet = mob.getItemBySlot(EquipmentSlot.HEAD);
 				if (!helmet.isEmpty()) helmet.setDamageValue(0);
-				if (!night && !onCreep && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0) {
+				if (!night && !onCreep && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0
+						&& mob.getHealth() > mob.getMaxHealth() * 0.4f) {
 					mob.hurtServer(level, level.damageSources().generic(), 1);
 					Fx.burst(level, ParticleTypes.SMOKE, p.add(0, 1.6, 0), 4, 0.2, 0.02);
 				}

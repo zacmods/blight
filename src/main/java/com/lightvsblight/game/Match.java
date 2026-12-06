@@ -200,8 +200,8 @@ public class Match {
 	private void setupBattlefield() {
 		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
 		baseY = surfaceY(cx, cz);
-		Vec3 hearthBase = new Vec3(cx - 92, 0, cz);
-		Vec3 blightBase = new Vec3(cx + 92, 0, cz);
+		Vec3 hearthBase = findBaseSite(cx - 92, cz, BuildingType.TOWN_HALL);
+		Vec3 blightBase = findBaseSite(cx + 92, cz, BuildingType.HEART);
 		faction(Side.HEARTH).basePos = withSurface(hearthBase);
 		faction(Side.BLIGHT).basePos = withSurface(blightBase);
 
@@ -238,6 +238,38 @@ public class Match {
 					? "Battlefield ready. Select your Llama Caravan and press G to deploy the Town Hall."
 					: "Battlefield ready. Select your Rift Seed and press G to open The Heart.", "block.beacon.activate");
 		}
+	}
+
+	/** Nearest dry, fairly flat spot to the nominal base position, with room for the yard and its escorts. */
+	private Vec3 findBaseSite(int nx, int nz, BuildingType yard) {
+		int half = yard.sizeX / 2 + 2;
+		for (int maxSteep : new int[]{3, 5, 7}) {
+			for (int r = 0; r <= 48; r += 4) {
+				for (int a = 0; a < Math.max(1, r * 2); a++) {
+					double ang = a * Math.PI * 2 / Math.max(1, r * 2);
+					int x = nx + (int) Math.round(Math.cos(ang) * r), z = nz + (int) Math.round(Math.sin(ang) * r);
+					if (!inArena(x - half - MARGIN, z - half - MARGIN) || !inArena(x + half + MARGIN, z + half + 14 + MARGIN)) continue;
+					int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+					boolean wet = false;
+					// the yard footprint plus the strip in front of it where the escorts wait
+					for (int dx = -half; dx <= half && !wet; dx++) {
+						for (int dz = -half; dz <= half + 12; dz++) {
+							int y = groundBlockY(x + dx, z + dz);
+							if (!level.getBlockState(new BlockPos(x + dx, y, z + dz)).getFluidState().isEmpty()) {
+								wet = true;
+								break;
+							}
+							if (dz <= half) {
+								lo = Math.min(lo, y);
+								hi = Math.max(hi, y);
+							}
+						}
+					}
+					if (!wet && hi - lo <= maxSteep) return new Vec3(x + 0.5, 0, z + 0.5);
+				}
+			}
+		}
+		return new Vec3(nx + 0.5, 0, nz + 0.5);
 	}
 
 	private Vec3 withSurface(Vec3 p) {
@@ -554,7 +586,7 @@ public class Match {
 			// stick to the current field when it has something ripe, otherwise the closest one
 			double fieldBias = f == u.harvestTarget ? -20 : 0;
 			for (int i = 0; i < f.crystals.size(); i++) {
-				if (!f.isRipe(i) || f.reservedBy[i] != null) continue;
+				if (!f.isRipe(i) || f.reservedBy[i] != null || !u.canReach(f, i)) continue;
 				Vec3 c = Vec3.atCenterOf(f.crystals.get(i));
 				Building depot = nearestDepot(u.faction, c);
 				// favour crystals close to a Depot so golems don't wander into enemy territory

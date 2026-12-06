@@ -58,7 +58,14 @@ public class AiCommander {
 	/** Called once per second. */
 	public void tick() {
 		if (f.constructionYard() == null) {
-			for (Unit u : new ArrayList<>(f.units)) if (u.type.role == UnitType.Role.DEPLOYER) match.deploy(u);
+			for (Unit u : new ArrayList<>(f.units)) {
+				if (u.type.role != UnitType.Role.DEPLOYER || u.order == Unit.Order.MOVE) continue;
+				if (!match.deploy(u)) {
+					Vec3 c = match.center();
+					Vec3 step = new Vec3(c.x - u.pos().x, 0, c.z - u.pos().z).normalize().scale(12);
+					u.orderMove(u.pos().add(step).add((random.nextDouble() - 0.5) * 10, 0, (random.nextDouble() - 0.5) * 10), false);
+				}
+			}
 		}
 		manageConstruction();
 		manageResearch();
