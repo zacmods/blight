@@ -63,6 +63,7 @@ public final class ClientShots {
 	public static void tick(Minecraft mc) {
 		if (!ENABLED || done) return;
 		ticks++;
+		tickRename(mc);
 		String screen = mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName();
 		if (!screen.equals(lastScreen)) {
 			LightVsBlight.LOGGER.info("LVB SHOTS: screen is now {}", screen);
@@ -113,72 +114,48 @@ public final class ClientShots {
 		waitTicks = s.settleTicks();
 	}
 
-	private static boolean apiLogged;
+	private static java.util.Set<String> before;
+	private static String renameTo;
+	private static int renameWait;
 
-	/**
-	 * Saves a screenshot through the game's own Screenshot class, found by reflection so this keeps working when its
-	 * signature changes between versions: any File/Path, render target or window argument is filled from the
-	 * Minecraft instance, a String gets the file name, and a Consumer swallows the chat message.
-	 */
+	private static java.io.File shotDir(Minecraft mc) {
+		return new java.io.File(mc.gameDirectory, "screenshots");
+	}
+
+	/** Takes a screenshot the way F2 does; the file is renamed to the scene name once it appears. */
 	private static void capture(Minecraft mc, String name) {
 		try {
-			Class<?> sc = Class.forName("net.minecraft.client.Screenshot");
-			if (!apiLogged) {
-				apiLogged = true;
-				for (java.lang.reflect.Method m : sc.getDeclaredMethods()) LightVsBlight.LOGGER.info("LVB SHOTS api: {}", m);
-			}
-			java.lang.reflect.Method best = null;
-			for (java.lang.reflect.Method m : sc.getMethods()) {
-				if (!java.lang.reflect.Modifier.isStatic(m.getModifiers()) || !m.getName().equals("grab")) continue;
-				boolean hasName = false;
-				for (Class<?> t : m.getParameterTypes()) if (t == String.class) hasName = true;
-				if (best == null || hasName) best = m;
-			}
-			if (best == null) {
-				LightVsBlight.LOGGER.warn("LVB SHOTS: no Screenshot.grab method");
-				return;
-			}
-			Class<?>[] types = best.getParameterTypes();
-			Object[] args = new Object[types.length];
-			for (int i = 0; i < types.length; i++) {
-				Class<?> t = types[i];
-				if (t == String.class) args[i] = name + ".png";
-				else if (t == java.util.function.Consumer.class) args[i] = (java.util.function.Consumer<Object>) o -> LightVsBlight.LOGGER.info("LVB SHOTS saved {}: {}", name, o);
-				else if (t == int.class) args[i] = 1;
-				else args[i] = fromMinecraft(mc, t);
-				if (args[i] == null && t.isPrimitive()) args[i] = false;
-			}
-			LightVsBlight.LOGGER.info("LVB SHOTS: calling {}", best);
-			best.invoke(null, args);
+			java.io.File dir = shotDir(mc);
+			String[] list = dir.list();
+			before = new java.util.HashSet<>(list == null ? java.util.List.of() : java.util.Arrays.asList(list));
+			renameTo = name + ".png";
+			renameWait = 100;
+			net.minecraft.client.Screenshot.grab(mc, false);
 		} catch (Throwable t) {
 			LightVsBlight.LOGGER.warn("LVB SHOTS: capture failed", t);
 		}
 	}
 
-	/** A field or no-argument method of Minecraft whose value fits the wanted type. */
-	private static Object fromMinecraft(Minecraft mc, Class<?> type) throws Exception {
-		if (type == java.io.File.class || type == java.nio.file.Path.class) {
-			for (java.lang.reflect.Field f : Minecraft.class.getDeclaredFields()) {
-				if (!f.getName().equals("gameDirectory")) continue;
-				f.setAccessible(true);
-				Object v = f.get(mc);
-				if (type == java.nio.file.Path.class && v instanceof java.io.File file) return file.toPath();
-				if (type == java.io.File.class && v instanceof java.nio.file.Path path) return path.toFile();
-				return v;
-			}
-			return type == java.io.File.class ? new java.io.File(".") : java.nio.file.Path.of(".");
-		}
-		for (java.lang.reflect.Field f : Minecraft.class.getFields()) {
-			if (type.isAssignableFrom(f.getType()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) return f.get(mc);
-		}
-		for (java.lang.reflect.Method m : Minecraft.class.getMethods()) {
-			if (m.getParameterCount() == 0 && !java.lang.reflect.Modifier.isStatic(m.getModifiers()) && type.isAssignableFrom(m.getReturnType())
-					&& m.getReturnType() != Object.class) {
-				return m.invoke(mc);
+	/** Called every tick: gives the newest screenshot its scene name. */
+	private static void tickRename(Minecraft mc) {
+		if (renameTo == null) return;
+		String[] list = shotDir(mc).list();
+		if (list != null) {
+			for (String f : list) {
+				if (!before.contains(f) && f.endsWith(".png") && !f.equals(renameTo)) {
+					java.io.File src = new java.io.File(shotDir(mc), f);
+					if (src.length() == 0) continue; // still being written
+					boolean ok = src.renameTo(new java.io.File(shotDir(mc), renameTo));
+					LightVsBlight.LOGGER.info("LVB SHOTS saved {} as {} ({})", f, renameTo, ok ? "ok" : "rename failed");
+					renameTo = null;
+					return;
+				}
 			}
 		}
-		LightVsBlight.LOGGER.warn("LVB SHOTS: nothing in Minecraft fits {}", type);
-		return null;
+		if (--renameWait <= 0) {
+			LightVsBlight.LOGGER.warn("LVB SHOTS: no file appeared for {}", renameTo);
+			renameTo = null;
+		}
 	}
 
 	private static void finish(Minecraft mc, String why) {
@@ -238,8 +215,8 @@ public final class ClientShots {
 			int bx = (int) b.centerX(), bz = (int) b.centerZ();
 			int best = -1;
 			BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-			for (int cx = bx - 48; cx <= bx + 48; cx += 6) {
-				for (int cz = bz - 48; cz <= bz + 48; cz += 6) {
+			for (int cx = bx - 96; cx <= bx + 96; cx += 6) {
+				for (int cz = bz - 96; cz <= bz + 96; cz += 6) {
 					if (Math.hypot(cx - bx, cz - bz) < 14) continue;
 					int leaves = 0;
 					for (int x = cx - 6; x < cx + 6; x += 2) {
