@@ -67,7 +67,7 @@ public class StarshardField {
 			for (BlockPos q : picked) if (q.getX() == x && q.getZ() == z) dup = true;
 			if (dup) continue;
 			// only where a golem can actually walk up to it
-			if (match.walk != null && !match.walk.reachable(x, z)) continue;
+			if (match.walk != null && !match.walk.dryReachable(x, z)) continue;
 			int gy = match.groundBlockY(x, z);
 			BlockPos ground = new BlockPos(x, gy, z);
 			BlockState gs = level.getBlockState(ground);
@@ -183,5 +183,6 @@ public class StarshardField {
 		for (BlockPos c : crystals) {
 			if (!level.getBlockState(c).isAir()) level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
 		}
+		level.setBlock(core.above(), Blocks.AIR.defaultBlockState(), 3);
 	}
 }

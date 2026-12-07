@@ -214,11 +214,17 @@ public class Match {
 		int[][] fieldOffsets = {{-70, 44}, {70, -44}, {-18, -62}, {18, 62}};
 		for (int i = 0; i < fieldOffsets.length; i++) {
 			// Move the field onto ground both armies can walk to (no fields stranded on cliffs or across ravines).
-			int[] spot = walk.goodFieldSpot(cx + fieldOffsets[i][0], cz + fieldOffsets[i][1]);
-			int fx = spot[0], fz = spot[1];
-			int gy = groundBlockY(fx, fz);
-			StarshardField field = new StarshardField(i, new BlockPos(fx, gy, fz));
-			field.generate(this, random);
+			java.util.Set<Long> tried = new java.util.HashSet<>();
+			StarshardField field = null;
+			for (int attempt = 0; attempt < 5; attempt++) {
+				int[] spot = walk.goodFieldSpot(cx + fieldOffsets[i][0], cz + fieldOffsets[i][1], tried);
+				int fx = spot[0], fz = spot[1];
+				tried.add(((long) fx << 32) | (fz & 0xFFFFFFFFL));
+				if (field != null) field.clear(level); // the last try came up short: take it back
+				field = new StarshardField(i, new BlockPos(fx, groundBlockY(fx, fz), fz));
+				field.generate(this, random);
+				if (field.crystals.size() >= 12) break;
+			}
 			fields.add(field);
 		}
 
@@ -497,13 +503,13 @@ public class Match {
 	public Vec3 walkableNear(Vec3 at) {
 		if (walk == null) return at;
 		int x0c = (int) Math.floor(at.x), z0c = (int) Math.floor(at.z);
-		if (walk.reachable(x0c, z0c) && !isTreeColumn(x0c, z0c)) return at;
+		if (walk.roomy(x0c, z0c) && !isTreeColumn(x0c, z0c)) return at;
 		for (int r = 1; r <= 8; r++) {
 			for (int dx = -r; dx <= r; dx++) {
 				for (int dz = -r; dz <= r; dz++) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
 					int x = x0c + dx, z = z0c + dz;
-					if (walk.reachable(x, z) && !isTreeColumn(x, z)) return new Vec3(x + 0.5, at.y, z + 0.5);
+					if (walk.roomy(x, z) && !isTreeColumn(x, z)) return new Vec3(x + 0.5, at.y, z + 0.5);
 				}
 			}
 		}

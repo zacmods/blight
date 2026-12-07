@@ -15,6 +15,8 @@ public class WalkMap {
 	private final int size;
 	private final int[] height;
 	private final int[] comp;
+	/** Dry ground (no water on top). */
+	private final boolean[] dry;
 	private int mainComp = -1;
 	/** Powder snow blocks packed into snow during the survey (logged). */
 	public int packedSnow;
@@ -25,6 +27,7 @@ public class WalkMap {
 		this.size = Match.SIZE;
 		this.height = new int[size * size];
 		this.comp = new int[size * size];
+		this.dry = new boolean[size * size];
 	}
 
 	private int idx(int x, int z) {
@@ -50,6 +53,8 @@ public class WalkMap {
 				boolean lava = match.level.getFluidState(new BlockPos(wx, y, wz)).is(FluidTags.LAVA)
 						|| match.level.getFluidState(new BlockPos(wx, y + 1, wz)).is(FluidTags.LAVA);
 				height[x * size + z] = lava ? Integer.MIN_VALUE / 2 + x * 7 + z * 13 : y;
+				dry[x * size + z] = !lava && match.level.getFluidState(new BlockPos(wx, y, wz)).isEmpty()
+						&& match.level.getFluidState(new BlockPos(wx, y + 1, wz)).isEmpty();
 			}
 		}
 		java.util.Arrays.fill(comp, -1);
@@ -87,6 +92,19 @@ public class WalkMap {
 		return comp[idx(x, z)] == mainComp;
 	}
 
+	/** Reachable and not under water. */
+	public boolean dryReachable(int x, int z) {
+		return reachable(x, z) && dry[idx(x, z)];
+	}
+
+	/** Dry, reachable, with room around it (the 3x3 around it is too): a good place to put a unit down. */
+	public boolean roomy(int x, int z) {
+		for (int dx = -1; dx <= 1; dx++)
+			for (int dz = -1; dz <= 1; dz++)
+				if (!dryReachable(x + dx, z + dz)) return false;
+		return true;
+	}
+
 	public int height(int x, int z) {
 		return height[idx(x, z)];
 	}
@@ -103,7 +121,7 @@ public class WalkMap {
 			for (int dz = -r; dz <= r; dz++) {
 				if (dx * dx + dz * dz > r * r) continue;
 				all++;
-				if (reachable(x + dx, z + dz)) ok++;
+				if (dryReachable(x + dx, z + dz)) ok++;
 			}
 		}
 		return all == 0 ? 0 : ok / (double) all;
@@ -114,6 +132,10 @@ public class WalkMap {
 	 * Falls back to the nominal spot if nothing better turns up.
 	 */
 	public int[] goodFieldSpot(int nx, int nz) {
+		return goodFieldSpot(nx, nz, java.util.Set.of());
+	}
+
+	public int[] goodFieldSpot(int nx, int nz, java.util.Set<Long> avoid) {
 		for (double need : new double[]{0.85, 0.7, 0.5}) {
 			for (int r = 0; r <= 48; r += 2) {
 				int steps = Math.max(1, r * 3);
@@ -121,7 +143,7 @@ public class WalkMap {
 					double ang = a * Math.PI * 2 / steps;
 					int x = nx + (int) Math.round(Math.cos(ang) * r), z = nz + (int) Math.round(Math.sin(ang) * r);
 					if (!match.inArena(x - 10, z - 10) || !match.inArena(x + 10, z + 10)) continue;
-					if (!reachable(x, z)) continue;
+					if (!dryReachable(x, z) || avoid.contains(((long) x << 32) | (z & 0xFFFFFFFFL))) continue;
 					if (reachableShare(x, z, 6) >= need) return new int[]{x, z};
 				}
 			}
