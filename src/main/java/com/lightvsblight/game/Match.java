@@ -500,10 +500,14 @@ public class Match {
 	}
 
 	public Unit nearestEnemyUnit(Unit from, double radius) {
+		return nearestEnemyUnit(from, radius, java.util.Set.of());
+	}
+
+	public Unit nearestEnemyUnit(Unit from, double radius, java.util.Set<Unit> ignore) {
 		Unit best = null;
 		double bestD = radius * radius;
 		for (Unit u : from.faction.enemy().units) {
-			if (!u.alive()) continue;
+			if (!u.alive() || ignore.contains(u)) continue;
 			double d = u.pos().distanceToSqr(from.pos());
 			if (d <= bestD) {
 				bestD = d;
@@ -511,6 +515,43 @@ public class Match {
 			}
 		}
 		return best;
+	}
+
+	/** The enemy currently hurting an ally of ours within radius, if any. */
+	public Unit attackerOfNearbyAlly(Unit from, double radius, java.util.Set<Unit> ignore) {
+		Unit best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Unit ally : from.faction.units) {
+			if (ally == from || !ally.alive() || tick - ally.lastHurtTick > 60) continue;
+			Unit a = ally.lastAttacker;
+			if (a == null || !a.alive() || a.faction == from.faction || ignore.contains(a)) continue;
+			if (ally.pos().distanceTo(from.pos()) > radius) continue;
+			double d = a.pos().distanceTo(from.pos());
+			if (d < bestD) {
+				bestD = d;
+				best = a;
+			}
+		}
+		return best;
+	}
+
+	/** An enemy near one of our buildings that took damage in the last few seconds. */
+	public Unit raiderNearOwnBuilding(Unit from, double radius, java.util.Set<Unit> ignore) {
+		for (Building b : from.faction.buildings) {
+			if (b.destroyed || tick - b.lastHurtTick > 80 || b.distanceTo(from.pos()) > radius) continue;
+			Unit best = null;
+			double bestD = 12;
+			for (Unit e : from.faction.enemy().units) {
+				if (!e.alive() || ignore.contains(e)) continue;
+				double d = b.distanceTo(e.pos());
+				if (d < bestD) {
+					bestD = d;
+					best = e;
+				}
+			}
+			if (best != null) return best;
+		}
+		return null;
 	}
 
 	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius) {
@@ -641,6 +682,8 @@ public class Match {
 	public void damageUnit(Unit target, float amount, Unit attacker) {
 		if (!target.alive()) return;
 		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
+		target.lastHurtTick = tick;
+		target.lastAttacker = attacker;
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
 		if (!target.alive()) {
 			kills++;

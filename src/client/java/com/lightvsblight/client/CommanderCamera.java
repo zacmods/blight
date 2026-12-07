@@ -150,7 +150,8 @@ public final class CommanderCamera {
 			p = p.add(dir.scale(0.2));
 			m.set(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
 			BlockState s = level.getBlockState(m);
-			if (!s.isAir()) {
+			// clicks go straight through tree canopies
+			if (!s.isAir() && !s.is(net.minecraft.tags.BlockTags.LEAVES)) {
 				return new Vec3(p.x, Math.floor(p.y) + 1, p.z);
 			}
 			if (p.y < level.getMinY()) break;

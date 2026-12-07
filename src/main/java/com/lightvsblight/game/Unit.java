@@ -43,6 +43,12 @@ public class Unit {
 	private int supportCooldown;
 	private int fuse = -1;
 	private int scanTimer;
+	/** Last time this unit was hit, and by whom: lets nearby allies come to its aid. */
+	public int lastHurtTick = -1000;
+	public Unit lastAttacker;
+	/** Enemies we gave up chasing (too far from our post), and until when we ignore them. */
+	private final java.util.Map<Unit, Integer> ignore = new java.util.HashMap<>();
+	private int fleeUntil;
 
 	// harvesting
 	public StarshardField harvestTarget;
@@ -160,6 +166,7 @@ public class Unit {
 		switch (order) {
 			case IDLE -> tickIdle();
 			case MOVE -> {
+				fireOnTheMove();
 				if (arrive(dest, 1.6)) {
 					order = Order.IDLE;
 					anchor = dest;
@@ -190,41 +197,103 @@ public class Unit {
 		}
 	}
 
+	/** How far an idle unit will chase from its post before giving up and walking back. */
+	private double leash() {
+		return type.sight + 16;
+	}
+
 	private void tickIdle() {
-		if (type.role == UnitType.Role.HARVESTER) return;
-		if (type.role == UnitType.Role.REPAIRER) {
-			if (scanTimer == 0) {
-				scanTimer = 20;
-				Building damaged = match.nearestDamagedBuilding(faction, pos(), 12);
-				if (damaged != null) {
-					targetBuilding = damaged;
-					order = Order.REPAIR;
-				}
-			}
+		if (type.role == UnitType.Role.DEPLOYER) return;
+		if (type.role == UnitType.Role.HARVESTER) {
+			// Harvesters are told to harvest by default; an idle one just stands by.
 			return;
 		}
-		if (type.role == UnitType.Role.DEPLOYER) return;
-		if (type.damage <= 0) return;
-
-		// Retaliate against whoever hit us.
-		LivingEntity hurtBy = mob.getLastHurtByMob();
-		if (fightUnit == null && hurtBy != null) {
-			Unit attacker = match.unitOf(hurtBy);
-			if (attacker != null && attacker.faction != faction && attacker.alive()) fightUnit = attacker;
+		if (type.role == UnitType.Role.REPAIRER) {
+			tickIdleEngineer();
+			return;
 		}
-		if (acquireIfFree(type.sight)) {
-			// Leash: don't chase forever while idle.
+		if (type.role == UnitType.Role.HEALER && type.damage <= 0) {
+			tickIdleHealer();
+			return;
+		}
+
+		ignore.values().removeIf(t -> t < match.tick);
+		if (fightUnit != null && ignore.containsKey(fightUnit)) fightUnit = null;
+
+		// 1. Hit back at whoever hit us.
+		if (fightUnit == null && lastAttacker != null && match.tick - lastHurtTick < 60 && lastAttacker.alive() && !ignore.containsKey(lastAttacker)) {
+			fightUnit = lastAttacker;
+		}
+		if (fightUnit == null && fightBuilding == null && scanTimer == 0) {
+			scanTimer = 10;
+			// 2. Anything hostile close to our post.
+			fightUnit = match.nearestEnemyUnit(this, type.sight + 4, ignore.keySet());
+			// 3. An ally nearby under attack: go help.
+			if (fightUnit == null) fightUnit = match.attackerOfNearbyAlly(this, 18, ignore.keySet());
+			// 4. One of our buildings nearby under attack: defend it.
+			if (fightUnit == null) fightUnit = match.raiderNearOwnBuilding(this, 24, ignore.keySet());
+			// 5. An enemy structure in sight.
+			if (fightUnit == null) fightBuilding = match.nearestEnemyBuilding(faction, pos(), type.sight);
+		}
+		if (fightUnit != null && !fightUnit.alive()) fightUnit = null;
+		if (fightBuilding != null && fightBuilding.destroyed) fightBuilding = null;
+
+		if (fightUnit != null || fightBuilding != null) {
 			Vec3 tp = fightUnit != null ? fightUnit.pos() : fightBuilding.center();
-			if (tp.distanceTo(anchor) > type.sight + 10) {
+			if (tp.distanceTo(anchor) > leash()) {
+				// Too far from our post: let it go for a while instead of flip-flopping.
+				if (fightUnit != null) ignore.put(fightUnit, match.tick + 100);
 				fightUnit = null;
 				fightBuilding = null;
-				arrive(anchor, 1.5);
 			} else {
 				fight();
+				return;
 			}
-		} else if (pos().distanceTo(anchor) > 3) {
-			arrive(anchor, 1.5);
 		}
+		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
+	}
+
+	/** Clerics without orders go to whoever nearby needs healing, then return to their post. */
+	private void tickIdleHealer() {
+		Unit patient = match.mostHurtAlly(this, 16, type == UnitType.CLERIC);
+		if (patient != null && patient.pos().distanceTo(anchor) < leash()) {
+			if (patient.pos().distanceTo(pos()) > type.range - 1) navigate(patient.pos());
+			else mob.getNavigation().stop();
+			return;
+		}
+		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
+	}
+
+	/** Engineers without orders patch up damaged buildings and golems around them. */
+	private void tickIdleEngineer() {
+		if (scanTimer > 0) {
+			if (pos().distanceTo(anchor) > 3 && order == Order.IDLE) arrive(anchor, 1.5);
+			return;
+		}
+		scanTimer = 20;
+		Building damaged = match.nearestDamagedBuilding(faction, pos(), 16);
+		if (damaged != null) {
+			targetBuilding = damaged;
+			order = Order.REPAIR;
+			return;
+		}
+		Unit golem = match.mostHurtGolem(this, 14);
+		if (golem != null && golem.pos().distanceTo(pos()) > 3) navigate(golem.pos());
+		else if (golem != null && match.tick % 20 == 0) golem.mob.heal(4);
+	}
+
+	/** Units on a plain move keep walking but still shoot (or swing at) anything within weapon range. */
+	private void fireOnTheMove() {
+		if (cooldown > 0 || type.damage <= 0 || type.role == UnitType.Role.SAPPER || type.role == UnitType.Role.HARVESTER) return;
+		Unit near = match.nearestEnemyUnit(this, type.range + 0.5, java.util.Set.of());
+		if (near == null) return;
+		fightUnit = near;
+		fightBuilding = null;
+		cooldown = type.cooldown;
+		Vec3 aim = near.pos().add(0, near.mob.getBbHeight() * 0.6, 0);
+		mob.getLookControl().setLookAt(aim.x, aim.y, aim.z);
+		strike(aim);
+		fightUnit = null;
 	}
 
 	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
@@ -429,6 +498,18 @@ public class Unit {
 	}
 
 	private void tickHarvest() {
+		if (match.tick - lastHurtTick < 10 && lastAttacker != null && lastAttacker.alive()) {
+			fleeUntil = match.tick + 160; // run home for 8 seconds
+			releaseCrystal();
+		}
+		if (match.tick < fleeUntil) {
+			if (carry > 0) deliver();
+			else {
+				Building depot = match.nearestDepot(faction, pos());
+				if (depot != null) navigate(depot.door());
+			}
+			return;
+		}
 		if (carry >= CARRY_MAX) {
 			deliver();
 			return;

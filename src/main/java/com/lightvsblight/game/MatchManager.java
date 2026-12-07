@@ -50,6 +50,8 @@ public final class MatchManager {
 	private static int selftestTicks;
 	private static final int[] peakBuildings = new int[2];
 	private static boolean sawTap;
+	private static Unit passerby;
+	private static Boolean initiativeOk;
 
 	public static Match current() {
 		return current;
@@ -125,6 +127,29 @@ public final class MatchManager {
 			if (f.side == Side.BLIGHT && f.has(BuildingType.TAP)) sawTap = true;
 		}
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
+		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
+		if (m.playTicks == 200) {
+			double x = 0, z = 0;
+			int n = 0;
+			for (Unit u : m.faction(Side.HEARTH).units) {
+				if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) {
+					x += u.pos().x;
+					z += u.pos().z;
+					n++;
+				}
+			}
+			if (n > 0) {
+				Vec3 c = new Vec3(x / n, 0, z / n);
+				passerby = m.spawnUnit(m.faction(Side.BLIGHT), UnitType.ZOMBIE, c.add(-18, 0, 8));
+				if (passerby != null) passerby.orderMove(c.add(18, 0, 8), false);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check, zombie walking past {} militia", n);
+			}
+		}
+		if (m.playTicks == 600 && passerby != null) {
+			initiativeOk = !passerby.alive() || passerby.lastAttacker != null;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check {} (zombie alive={}, attacked={})",
+					initiativeOk ? "passed" : "FAILED", passerby.alive(), passerby.lastAttacker != null);
+		}
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
 			for (Side side : Side.values()) {
@@ -133,6 +158,7 @@ public final class MatchManager {
 			if (m.deliveries == 0) problems.append("no Starshard was ever delivered; ");
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
+			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
 			int hs = score(m.faction(Side.HEARTH)), bs = score(m.faction(Side.BLIGHT));
 			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} hearth={} blight={} ratio={} winner={}", SELFTEST_SEED, hs, bs,

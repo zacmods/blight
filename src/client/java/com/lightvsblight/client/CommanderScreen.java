@@ -65,6 +65,17 @@ public class CommanderScreen extends Screen {
 	private long leaveArmedAt;
 	private String hoverTip = "";
 	private CommanderCamera.Basis basis;
+	/** Ground point under the mouse (null over the UI), refreshed every frame for the canopy hider. */
+	private Vec3 cursorHit;
+
+	public CommanderCamera.Basis basis() {
+		return basis;
+	}
+
+	public Vec3 cursorHit() {
+		return cursorHit;
+	}
+
 	/** Wall mode: the first corner, or null until it's clicked. */
 	private Vec3 wallStart;
 
@@ -118,6 +129,7 @@ public class CommanderScreen extends Screen {
 		MatchView view = ClientMatch.view;
 		if (mc.player == null) return;
 		basis = CommanderCamera.basis(mc, this.width, this.height);
+		cursorHit = overUi(mx, my) ? null : CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 
 		if (view != null) {
 			drawWorldOverlays(g, mc, view);
@@ -380,7 +392,7 @@ public class CommanderScreen extends Screen {
 		if (!hint.isEmpty()) {
 			g.text(font, hint, (int) mouseX + 10, (int) mouseY + 10, C_WARN);
 		}
-		String help = "WASD pan  Scroll zoom  Q/E rotate  LMB select/drag  RMB order  F attack-move  X stop  G deploy  Space home  Esc close";
+		String help = "WASD pan  Scroll zoom  Q/E rotate  LMB select/drag  RMB order  F attack-move  X stop  G deploy  V trees  Space home  Esc close";
 		int w = font.width(help);
 		int x = Math.max(4, (this.width - SIDEBAR_W - w) / 2);
 		if (x + w < this.width - SIDEBAR_W) g.text(font, help, x, this.height - PANEL_H - 12, 0xB0FFFFFF);
@@ -1058,6 +1070,7 @@ public class CommanderScreen extends Screen {
 		else if (key == InputConstants.KEY_G) sendSelected("deploy", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_H) sendSelected("harvest", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_TAB) unitsTab = !unitsTab;
+		else if (key == InputConstants.KEY_V) CanopyHider.cycle();
 		else if (key == InputConstants.KEY_LBRACKET) {
 			CommanderCamera.fovFix = Math.max(0.6, CommanderCamera.fovFix - 0.02);
 			ClientMatch.announce("Picking FOV correction: " + String.format("%.2f", CommanderCamera.fovFix));

@@ -61,6 +61,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 					playSound(payload.sound());
 				}
 				case "closed" -> {
+					CanopyHider.restoreAll();
 					ClientMatch.reset();
 					if (mc.gui.screen() instanceof CommanderScreen) mc.gui.setScreen(null);
 				}
@@ -80,11 +81,17 @@ public class LightVsBlightClient implements ClientModInitializer {
 				} else {
 					screen.tickCamera();
 					CommanderCamera.apply(mc);
+					if (mc.level != null && mc.level.getGameTime() % 4 == 0) CanopyHider.update(mc, screen.basis(), screen.cursorHit());
 				}
+			} else if (CanopyHider.hasHidden()) {
+				CanopyHider.restoreAll(); // trees come back when you leave the commander view
 			}
 		});
 
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientMatch.reset());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			CanopyHider.forget();
+			ClientMatch.reset();
+		});
 	}
 
 	private static void playSound(String id) {
