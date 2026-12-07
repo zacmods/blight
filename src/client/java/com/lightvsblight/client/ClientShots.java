@@ -51,7 +51,18 @@ public final class ClientShots {
 		SCENES.add(new Scene(48, "05_forest_pan3", (mc, v) -> forest(mc, v, 9), 6));
 		SCENES.add(new Scene(110, "06_base_2min", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(130, "07_harvest", (mc, v) -> field(v, 22), 60));
-		SCENES.add(new Scene(165, "08_battle", (mc, v) -> battle(mc, v, 26), 40));
+		SCENES.add(new Scene(150, "08a_army_selected", (mc, v) -> selectArmy(mc, v, 24), 40));
+		SCENES.add(new Scene(158, "08b_town_hall_selected", (mc, v) -> {
+			ClientMatch.selectedUnits.clear();
+			MatchView.BuildingEntry b = yard(v, true);
+			if (b == null) return false;
+			ClientMatch.selectedBuilding = b.id();
+			return at(b.centerX(), b.centerZ(), 30, 0);
+		}, 40));
+		SCENES.add(new Scene(165, "08_battle", (mc, v) -> {
+			ClientMatch.selectedBuilding = -1;
+			return battle(mc, v, 26);
+		}, 40));
 		SCENES.add(new Scene(185, "09_blight_base_3min", (mc, v) -> base(v, false, 36, 0), 60));
 		SCENES.add(new Scene(212, "10_night_base", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(225, "11_night_battle", (mc, v) -> battle(mc, v, 26), 40));
@@ -239,6 +250,29 @@ public final class ClientShots {
 			if (forestSpot == null) return false;
 		}
 		return at(forestSpot[0] + shift, forestSpot[1], 22, 0);
+	}
+
+	/** Selects every fighting unit of ours and looks at them. */
+	private static boolean selectArmy(Minecraft mc, MatchView v, double height) {
+		if (mc.level == null) return false;
+		ClientMatch.selectedUnits.clear();
+		ClientMatch.selectedBuilding = -1;
+		double x = 0, z = 0;
+		int n = 0;
+		for (MatchView.UnitEntry u : v.units) {
+			if (!ClientMatch.mine(u.side())) continue;
+			com.lightvsblight.game.UnitType t = com.lightvsblight.game.UnitType.values()[u.type()];
+			if (t.role == com.lightvsblight.game.UnitType.Role.HARVESTER || t.role == com.lightvsblight.game.UnitType.Role.DEPLOYER) continue;
+			Entity e = mc.level.getEntity(u.entityId());
+			if (e == null) continue;
+			ClientMatch.selectedUnits.add(u.entityId());
+			x += e.getX();
+			z += e.getZ();
+			n++;
+		}
+		LightVsBlight.LOGGER.info("LVB SHOTS: selected {} units", n);
+		if (n == 0) return false;
+		return at(x / n, z / n, height, 0);
 	}
 
 	/** Midpoint of the closest pair of opposing units. */

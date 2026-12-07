@@ -76,6 +76,8 @@ public class LightVsBlightClient implements ClientModInitializer {
 					mc.gui.setScreen(new CommanderScreen());
 				}
 			}
+			if (mc.gui.screen() instanceof CommanderScreen) NightSight.apply(mc);
+			else NightSight.restore(mc);
 			if (mc.gui.screen() instanceof CommanderScreen screen) {
 				if (!ClientMatch.active) {
 					mc.gui.setScreen(null);
@@ -90,6 +92,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			NightSight.restore(client);
 			CanopyHider.forget();
 			ClientMatch.reset();
 		});

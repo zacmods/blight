@@ -186,8 +186,12 @@ public class CommanderScreen extends Screen {
 			if (selected) brackets(g, r, C_SELECT);
 			int cx = (int) ((r[0] + r[2]) / 2);
 			int top = (int) r[1] - 6;
-			if (selected || b.hp() < b.maxHp() || b.status() != MatchView.BuildingEntry.STATUS_OK) {
-				healthBar(g, cx - 16, top, 32, b.hp() / (float) Math.max(1, b.maxHp()), color);
+			float frac = b.hp() / (float) Math.max(1, b.maxHp());
+			if (BuildingType.values()[b.type()].isWall()) {
+				// a wall is many small segments: only flag the badly hurt ones, with a short bar on the block itself
+				if (selected || frac < 0.5f) healthBar(g, cx - 5, (int) ((r[1] + r[3]) / 2), 10, frac, color);
+			} else if (selected || b.hp() < b.maxHp() || b.status() != MatchView.BuildingEntry.STATUS_OK) {
+				healthBar(g, cx - 16, top, 32, frac, color);
 			}
 			if (b.status() == MatchView.BuildingEntry.STATUS_BUILDING) {
 				g.centeredText(font, (int) (b.progress() * 100) + "%", cx, top - 10, C_WARN);
@@ -397,7 +401,11 @@ public class CommanderScreen extends Screen {
 		String help = "WASD pan  Scroll zoom  Q/E rotate  LMB select/drag  RMB order  F attack-move  X stop  G deploy  V trees  Space home  Esc close";
 		int w = font.width(help);
 		int x = Math.max(4, (this.width - SIDEBAR_W - w) / 2);
-		if (x + w < this.width - SIDEBAR_W) g.text(font, help, x, this.height - PANEL_H - 12, 0xB0FFFFFF);
+		if (x + w < this.width - SIDEBAR_W) {
+			int y = this.height - PANEL_H - 12;
+			g.fill(x - 3, y - 2, x + w + 3, y + 10, 0x70000000);
+			g.text(font, help, x, y, 0xD0FFFFFF);
+		}
 	}
 
 	private void drawEnd(GuiGraphicsExtractor g) {
