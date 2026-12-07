@@ -232,7 +232,20 @@ public final class MatchManager {
 			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
 				Vec3 p = e.getValue();
 				Vec3 dir = new Vec3(c.x - p.x, 0, c.z - p.z).normalize();
-				e.getKey().orderMove(p.add(dir.scale(16)), false);
+				// aim for open, walkable ground (the test is about units obeying, not about cliffs)
+				Vec3 dest = p.add(dir.scale(16));
+				search:
+				for (int dist = 16; dist >= 8; dist -= 2) {
+					for (int turn = 0; turn < 8; turn++) {
+						double a = Math.atan2(dir.z, dir.x) + (turn % 2 == 0 ? 1 : -1) * ((turn + 1) / 2) * Math.PI / 8;
+						Vec3 d = p.add(Math.cos(a) * dist, 0, Math.sin(a) * dist);
+						if (m.walk == null || m.walk.roomy((int) Math.floor(d.x), (int) Math.floor(d.z))) {
+							dest = d;
+							break search;
+						}
+					}
+				}
+				e.getKey().orderMove(dest, false);
 			}
 			testShip = m.spawnUnit(hearth, UnitType.AIRSHIP, hb.add(-6, 0, -6));
 			for (int i = 0; i < 2; i++) {
