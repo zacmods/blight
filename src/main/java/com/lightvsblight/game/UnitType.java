@@ -30,7 +30,7 @@ public enum UnitType {
 			"Fast, cheap scout."),
 	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 100, 8, 24, 1.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
 			"Cheap support. Snowballs slow whatever they hit."),
-	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 30, 22, 70, 0.22, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
+	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 30, 22, 70, 0.25, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
 			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings. Slow and fragile up close."),
 	LANCER(Side.HEARTH, "Mounted Lancer", () -> EntityTypes.HORSE, null, 300, 12, 70, 8, 2.8, 18, 0.42, 16, BuildingType.STABLES, Role.FIGHTER, 2,
 			"Cavalry. A militia lancer on horseback: fast, hits hard, great for raids and running down archers."),

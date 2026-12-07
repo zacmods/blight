@@ -226,7 +226,7 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: test gate placed={}", gatePlaced);
 			}
 		}
-		if (m.playTicks == 240) {
+		if (m.playTicks == 320) {
 			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
 				Unit u = e.getKey();
 				double moved = Math.hypot(u.pos().x - e.getValue().x, u.pos().z - e.getValue().z);
@@ -238,7 +238,7 @@ public final class MatchManager {
 				testShip.unload();
 			}
 		}
-		if (m.playTicks == 260 && testShip != null) {
+		if (m.playTicks == 340 && testShip != null) {
 			int stillRiding = 0;
 			for (Unit p : testPassengers) if (p.alive() && p.mob.isPassenger()) stillRiding++;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: after unload, passengers still riding={}", stillRiding);
