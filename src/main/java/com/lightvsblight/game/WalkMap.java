@@ -1,5 +1,9 @@
 package com.lightvsblight.game;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
+
 /**
  * A walkability survey of the battlefield, taken once when it's generated. Two neighbouring columns connect when
  * their ground differs by at most one block (a mob can step up or down it both ways). The largest connected
@@ -12,6 +16,8 @@ public class WalkMap {
 	private final int[] height;
 	private final int[] comp;
 	private int mainComp = -1;
+	/** Powder snow blocks packed into snow during the survey (logged). */
+	public int packedSnow;
 	private int mainSize;
 
 	public WalkMap(Match match) {
@@ -29,9 +35,21 @@ public class WalkMap {
 		for (int x = 0; x < size; x++) {
 			for (int z = 0; z < size; z++) {
 				int wx = match.x0 + x, wz = match.z0 + z;
+				// Powder snow swallows and freezes units: pack it into solid snow so the board is safe to walk.
+				int top = match.surfaceY(wx, wz);
+				for (int y = top + 1; y >= top - 6; y--) {
+					BlockPos p = new BlockPos(wx, y, wz);
+					if (match.level.getBlockState(p).is(Blocks.POWDER_SNOW)) {
+						match.level.setBlock(p, Blocks.SNOW_BLOCK.defaultBlockState(), 2);
+						packedSnow++;
+					}
+				}
 				// A tree trunk or boulder makes its column much higher than its neighbours, which already keeps it
-				// out of the walkable region.
-				height[x * size + z] = match.groundBlockY(wx, wz);
+				// out of the walkable region. Lava gets an impossible height so nothing connects through it.
+				int y = match.groundBlockY(wx, wz);
+				boolean lava = match.level.getFluidState(new BlockPos(wx, y, wz)).is(FluidTags.LAVA)
+						|| match.level.getFluidState(new BlockPos(wx, y + 1, wz)).is(FluidTags.LAVA);
+				height[x * size + z] = lava ? Integer.MIN_VALUE / 2 + x * 7 + z * 13 : y;
 			}
 		}
 		java.util.Arrays.fill(comp, -1);

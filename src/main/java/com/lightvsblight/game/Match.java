@@ -204,7 +204,8 @@ public class Match {
 		baseY = surfaceY(cx, cz);
 		walk = new WalkMap(this);
 		walk.build();
-		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region", Math.round(walk.coverage() * 100));
+		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
+				Math.round(walk.coverage() * 100), walk.packedSnow);
 		Vec3 hearthBase = findBaseSite(cx - 92, cz, BuildingType.TOWN_HALL);
 		Vec3 blightBase = findBaseSite(cx + 92, cz, BuildingType.HEART);
 		faction(Side.HEARTH).basePos = withSurface(hearthBase);
