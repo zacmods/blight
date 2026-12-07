@@ -44,6 +44,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Space | Jump to your base |
 | Backspace | Jump to the last attack alert |
 | Tab | Switch sidebar between Structures and Units |
+| Lock gate (gate selected) | Keeps a gate shut even for your own units |
 | L / U | Airship selected: load nearby infantry / unload. Infantry selected: walk to the nearest airship and board |
 | Right-click your airship | Selected infantry walk over and board it |
 | V | See-through trees: only when in the way (default), all trees near the camera, or off |

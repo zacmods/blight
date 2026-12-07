@@ -41,6 +41,8 @@ public class Building {
 	public boolean greedy;
 	/** Gate only: currently barred shut. */
 	public boolean gateClosed;
+	/** Locked gates stay shut even for your own units. */
+	public boolean gateLocked;
 
 	public Building(int id, BuildingType type, Faction faction, BlockPos origin) {
 		this.id = id;

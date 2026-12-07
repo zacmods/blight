@@ -46,6 +46,7 @@ public class MatchView {
 	public record BuildingEntry(int id, int type, int side, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
 			int hp, int maxHp, float progress, int status, int queueSize, float queueProgress, int charge, int flags) {
 		public static final int FLAG_GREEDY = 1;
+		public static final int FLAG_LOCKED = 2;
 
 		public static final int STATUS_OK = 0;
 		public static final int STATUS_OFFLINE = 1;

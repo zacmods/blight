@@ -685,6 +685,12 @@ public class CommanderScreen extends Screen {
 						if (!busy) send(new Net.ActionPayload("research", r.name(), new int[0], 0, 0, 0, -1, sel.id()));
 					});
 				}
+				if (t == BuildingType.GATE && mine) {
+					boolean locked = (sel.flags() & MatchView.BuildingEntry.FLAG_LOCKED) != 0;
+					labels.add(locked ? "Unlock gate" : "Lock gate");
+					tips.add(locked ? "Let your units through again." : "Keep the gate shut, even for your own units.");
+					actions.add(() -> send(new Net.ActionPayload("toggle_lock", "", new int[0], 0, 0, 0, -1, sel.id())));
+				}
 				if (t == BuildingType.TAP && view.research.contains(Research.GREEDY_ROOTS.name())) {
 					boolean on = (sel.flags() & MatchView.BuildingEntry.FLAG_GREEDY) != 0;
 					labels.add(on ? "Greedy Roots: ON" : "Greedy Roots: OFF");

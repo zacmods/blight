@@ -1293,10 +1293,11 @@ public class Match {
 					break;
 				}
 			}
-			if (enemyNear != b.gateClosed) {
-				setGate(b, enemyNear);
+			boolean shut = enemyNear || b.gateLocked;
+			if (shut != b.gateClosed) {
+				setGate(b, shut);
 				gateToggles++;
-				Fx.sound(level, b.center(), enemyNear ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN, 1.5f, 0.8f);
+				Fx.sound(level, b.center(), shut ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN, 1.5f, 0.8f);
 			}
 		}
 	}
@@ -1429,7 +1430,7 @@ public class Match {
 				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
 				v.buildings.add(new MatchView.BuildingEntry(b.id, b.type.ordinal(), any.side.ordinal(), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
 						Math.max(0, Math.round(b.hp)), Math.round(b.maxHp()), b.complete ? 1f : b.placed / (float) Math.max(1, b.template.size()), status,
-						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, b.greedy ? 1 : 0));
+						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0)));
 			}
 		}
 		for (StarshardField field : fields) {
@@ -1632,6 +1633,13 @@ public class Match {
 			}
 			case "unload" -> {
 				for (Unit ship : selected) if (ship.type.role == UnitType.Role.TRANSPORT) ship.unload();
+			}
+			case "toggle_lock" -> {
+				Building b = buildingById(a.building());
+				if (b != null && b.faction == f && b.type == BuildingType.GATE) {
+					b.gateLocked = !b.gateLocked;
+					announce(f, b.gateLocked ? "Gate locked: it stays shut for everyone" : "Gate unlocked: it opens for your units", "");
+				}
 			}
 			case "toggle_greedy" -> {
 				Building b = buildingById(a.building());
