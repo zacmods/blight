@@ -467,7 +467,7 @@ public class CommanderScreen extends Screen {
 			float frac = view.powerMade == 0 ? 1 : Math.min(1f, view.powerUsed / (float) view.powerMade);
 			g.fill(bx, y + 2, bx + (int) (bw * frac), y + 6, low ? C_BAD : C_GOOD);
 		} else {
-			g.text(font, "Creep feeds your structures", x + 4, y, C_DIM);
+			g.text(font, "Creep income +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
 		y += 11;
 		if (view.superCharge >= 0) {

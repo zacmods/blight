@@ -383,6 +383,7 @@ public class Match {
 				tap.faction.shards += e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS));
 			}
 		}
+		if (tick % 20 == 0) creepIncome();
 		if (tick % 40 == 0) purgeStrays();
 		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
 		if (tick % 10 == 0) sendViews();
@@ -1215,6 +1216,23 @@ public class Match {
 	}
 
 	public int gateToggles;
+	/** Creep cells per Starshard per second: the creep drinks from the land it covers. */
+	public static final double CREEP_PER_SHARD = 300.0;
+	private double creepIncomeCarry;
+
+	private void creepIncome() {
+		Faction blight = faction(Side.BLIGHT);
+		if (blight.constructionYard() == null) return;
+		creepIncomeCarry += territory.creepCount() / CREEP_PER_SHARD;
+		int whole = (int) creepIncomeCarry;
+		blight.shards += whole;
+		creepIncomeCarry -= whole;
+	}
+
+	/** Blight income from creep, per minute (shown in the sidebar). */
+	public int creepIncomePerMinute() {
+		return (int) Math.round(territory.creepCount() / CREEP_PER_SHARD * 60);
+	}
 
 	private void setGate(Building b, boolean closed) {
 		for (int dy = 1; dy <= 2; dy++) {
@@ -1328,7 +1346,8 @@ public class Match {
 		v.side = f.side.ordinal();
 		v.phase = phase.name();
 		v.shards = f.shards;
-		v.powerMade = f.powerMade;
+		// For the Blight, "power made" carries its creep income per minute instead.
+		v.powerMade = f.side == Side.BLIGHT ? creepIncomePerMinute() : f.powerMade;
 		v.powerUsed = f.powerUsed;
 		v.night = night;
 		v.timeSeconds = playTicks / 20;

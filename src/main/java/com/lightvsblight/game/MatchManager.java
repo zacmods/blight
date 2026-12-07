@@ -220,6 +220,7 @@ public final class MatchManager {
 			for (Unit u : hearth.units) if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) { x += u.pos().x; z += u.pos().z; n++; }
 			if (n > 0) {
 				hearth.shards += 400;
+				blight.shards += 400;
 				int gx = (int) Math.floor(x / n), gz = (int) Math.floor(z / n) + 8;
 				gatePlaced = m.placeWall(hearth, BuildingType.GATE, gx - 2, gz, gx + 2, gz) > 0;
 				LightVsBlight.LOGGER.info("LVB SELFTEST: test gate placed={}", gatePlaced);
@@ -242,6 +243,10 @@ public final class MatchManager {
 			for (Unit p : testPassengers) if (p.alive() && p.mob.isPassenger()) stillRiding++;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: after unload, passengers still riding={}", stillRiding);
 			if (stillRiding > 0) unitProblems.add("airship didn't unload");
+			// The test units have done their job; remove them so they don't skew the score.
+			for (Unit u : movers.keySet()) if (u.alive()) u.mob.discard();
+			for (Unit u : testPassengers) if (u.alive()) u.mob.discard();
+			if (testShip.alive()) testShip.mob.discard();
 		}
 	}
 
