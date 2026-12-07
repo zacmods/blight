@@ -49,6 +49,14 @@ public class Unit {
 	/** Enemies we gave up chasing (too far from our post), and until when we ignore them. */
 	private final java.util.Map<Unit, Integer> ignore = new java.util.HashMap<>();
 	private int fleeUntil;
+	/** Flyers: where we're heading (null = hover in place). */
+	private Vec3 flyGoal;
+	/** Airship: units on board. */
+	public final java.util.List<Unit> cargo = new java.util.ArrayList<>();
+
+	public static double cruiseHeight(UnitType t) {
+		return t == UnitType.AIRSHIP ? 11 : 9;
+	}
 
 	// harvesting
 	public StarshardField harvestTarget;
@@ -136,7 +144,7 @@ public class Unit {
 		clearTargets();
 		order = Order.IDLE;
 		anchor = pos();
-		mob.getNavigation().stop();
+		stopMoving();
 	}
 
 	private void clearTargets() {
@@ -150,6 +158,8 @@ public class Unit {
 	// ------------------------------------------------------------ main loop
 
 	public void tick() {
+		if (mob.isPassenger()) return; // riding in an airship: nothing to do until unloaded
+		if (type.isFlyer()) tickFlight();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
@@ -203,7 +213,7 @@ public class Unit {
 	}
 
 	private void tickIdle() {
-		if (type.role == UnitType.Role.DEPLOYER) return;
+		if (type.role == UnitType.Role.DEPLOYER || type.role == UnitType.Role.TRANSPORT) return;
 		if (type.role == UnitType.Role.HARVESTER) {
 			// Harvesters are told to harvest by default; an idle one just stands by.
 			return;
@@ -258,7 +268,7 @@ public class Unit {
 		Unit patient = match.mostHurtAlly(this, 16, type == UnitType.CLERIC);
 		if (patient != null && patient.pos().distanceTo(anchor) < leash()) {
 			if (patient.pos().distanceTo(pos()) > type.range - 1) navigate(patient.pos());
-			else mob.getNavigation().stop();
+			else stopMoving();
 			return;
 		}
 		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
@@ -333,7 +343,7 @@ public class Unit {
 			return;
 		}
 		if (dist <= type.range) {
-			mob.getNavigation().stop();
+			stopMoving();
 			pathGoal = null;
 			mob.getLookControl().setLookAt(aim.x, aim.y, aim.z);
 			if (type.role == UnitType.Role.SAPPER) {
@@ -351,7 +361,9 @@ public class Unit {
 		ServerLevel level = level();
 		float dmg = type.damage * match.damageMultiplier(this);
 		Vec3 eye = mob.getEyePosition();
-		if (type.isRanged() || type == UnitType.WITCH) {
+		if (type.splash() > 0) {
+			// visuals handled with the splash below
+		} else if (type.isRanged() || type == UnitType.WITCH) {
 			switch (type) {
 				case SKELETON -> {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
@@ -373,14 +385,36 @@ public class Unit {
 			}
 		} else {
 			Fx.swing(mob);
+			if (type == UnitType.PHANTOM) Fx.sound(level, eye, SoundEvents.PHANTOM_SWOOP, 1.5f, 1.0f);
 			if (type == UnitType.IRON_GOLEM || type == UnitType.WARDEN) {
 				level.broadcastEntityEvent(mob, (byte) 4);
 				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : 1.0f);
 			}
 			Fx.burst(level, ParticleTypes.SWEEP_ATTACK, aim, 1, 0, 0);
 		}
+		if (type.splash() > 0) {
+			// Artillery: a lobbed shell that bursts where it lands.
+			ServerLevel lv = level();
+			Fx.line(lv, ParticleTypes.SMOKE, eye.add(0, 1.5, 0), aim.add(0, 4, 0), 1.0);
+			Fx.line(lv, ParticleTypes.FLAME, aim.add(0, 4, 0), aim, 0.8);
+			Fx.sound(lv, eye, SoundEvents.DISPENSER_LAUNCH, 3f, 0.6f);
+			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
+			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
+			double r = type.splash();
+			for (Unit u : new java.util.ArrayList<>(faction.enemy().units)) {
+				double d = u.pos().distanceTo(aim);
+				if (d <= r) match.damageUnit(u, dmg * (float) (1 - 0.5 * d / r), this);
+			}
+			for (Building b : new java.util.ArrayList<>(faction.enemy().buildings)) {
+				if (b.distanceTo(aim) <= r - 0.5) match.damageBuilding(b, dmg * 2.5f, faction);
+			}
+			return;
+		}
 		if (fightUnit != null) {
 			match.damageUnit(fightUnit, dmg, this);
+			if (type == UnitType.CAVE_SPIDER && fightUnit.alive() && !fightUnit.type.isGolem()) {
+				fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true));
+			}
 			if (type == UnitType.SNOW_GOLEM && fightUnit.alive()) {
 				fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1, false, true));
 			}
@@ -420,7 +454,7 @@ public class Unit {
 	private void startFuse() {
 		if (fuse < 0) {
 			fuse = 30;
-			mob.getNavigation().stop();
+			stopMoving();
 			Fx.sound(level(), pos(), SoundEvents.CREEPER_PRIMED, 2.0f, 1.0f);
 		}
 	}
@@ -471,7 +505,7 @@ public class Unit {
 			navigate(b.approachPoint(pos()));
 			return;
 		}
-		mob.getNavigation().stop();
+		stopMoving();
 		pathGoal = null;
 		b.hp = Math.min(b.maxHp(), b.hp + 1.4f);
 		if (match.tick % 10 == 0) {
@@ -548,7 +582,7 @@ public class Unit {
 			pickTimer = 0;
 			return;
 		}
-		mob.getNavigation().stop();
+		stopMoving();
 		pathGoal = null;
 		mob.getLookControl().setLookAt(cp.x, cp.y, cp.z);
 		if (++pickTimer >= 14) {
@@ -587,7 +621,7 @@ public class Unit {
 	private boolean arrive(Vec3 to, double reach) {
 		if (to == null) return true;
 		if (pos().distanceToSqr(to.x, pos().y, to.z) <= reach * reach) {
-			mob.getNavigation().stop();
+			stopMoving();
 			pathGoal = null;
 			return true;
 		}
@@ -599,6 +633,10 @@ public class Unit {
 	 * Path towards a point. Long trips are cut into ~32 block legs because vanilla pathfinding has a limited range.
 	 */
 	public void navigate(Vec3 to) {
+		if (type.isFlyer()) {
+			flyGoal = to;
+			return;
+		}
 		boolean idle = mob.getNavigation().isDone();
 		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
 		if (!goalMoved) {
@@ -620,6 +658,95 @@ public class Unit {
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
 			mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0);
 		}
+	}
+
+	private void stopMoving() {
+		if (type.isFlyer()) flyGoal = null;
+		else mob.getNavigation().stop();
+	}
+
+	/** Flyers are moved directly: cruise above the terrain, dive onto whatever they're fighting. */
+	private void tickFlight() {
+		Vec3 p = pos();
+		Vec3 goal = flyGoal;
+		double ground = Math.max(match.surfaceY((int) Math.floor(p.x), (int) Math.floor(p.z)),
+				goal == null ? 0 : match.surfaceY((int) Math.floor(goal.x), (int) Math.floor(goal.z)));
+		double targetY = ground + cruiseHeight(type);
+		double tx = p.x, tz = p.z;
+		if (goal != null) {
+			tx = goal.x;
+			tz = goal.z;
+			double horiz = Math.hypot(goal.x - p.x, goal.z - p.z);
+			// swoop: drop down onto the target for the last few blocks
+			if (fightUnit != null && horiz < 8) targetY = fightUnit.pos().y + fightUnit.mob.getBbHeight() * 0.5;
+			else if (fightBuilding != null && horiz < 8) targetY = fightBuilding.maxY() + 1.5;
+		}
+		double speed = type.speed;
+		double dx = tx - p.x, dz = tz - p.z, dy = targetY - p.y;
+		double h = Math.hypot(dx, dz);
+		double mx = 0, mz = 0;
+		if (h > 0.3) {
+			double f = Math.min(speed, h) / h;
+			mx = dx * f;
+			mz = dz * f;
+			float yaw = (float) (Math.toDegrees(Math.atan2(-dx, dz)));
+			mob.setYRot(yaw);
+			mob.setYHeadRot(yaw);
+			mob.yBodyRot = yaw;
+		} else if (goal != null && fightUnit == null && fightBuilding == null) {
+			flyGoal = null;
+		}
+		double my = Math.max(-0.45, Math.min(0.35, dy * 0.25));
+		mob.setPos(p.x + mx, p.y + my, p.z + mz);
+		mob.setDeltaMovement(Vec3.ZERO);
+	}
+
+	// ------------------------------------------------------------ airship
+
+	/** Board up to four loadable units: preferably those selected with the ship, otherwise the nearest. */
+	public int loadNearby(java.util.List<Unit> preferred) {
+		cargo.removeIf(c -> !c.alive() || !c.mob.isPassenger());
+		int loaded = 0;
+		java.util.List<Unit> candidates = new java.util.ArrayList<>();
+		for (Unit u : preferred) if (u != this) candidates.add(u);
+		java.util.List<Unit> others = new java.util.ArrayList<>(faction.units);
+		others.sort(java.util.Comparator.comparingDouble(u -> u.pos().distanceTo(pos())));
+		candidates.addAll(others);
+		for (Unit u : candidates) {
+			if (cargo.size() >= 4) break;
+			if (u == this || !u.alive() || !u.type.canBeLoaded() || u.mob.isPassenger() || cargo.contains(u)) continue;
+			if (Math.hypot(u.pos().x - pos().x, u.pos().z - pos().z) > 10) continue;
+			if (u.mob.startRiding(mob, true, false)) {
+				cargo.add(u);
+				u.orderStop();
+				loaded++;
+			}
+		}
+		if (loaded > 0) Fx.sound(level(), pos(), SoundEvents.HAPPY_GHAST_AMBIENT, 2f, 1.2f);
+		return loaded;
+	}
+
+	/** Set everyone down on the ground below the ship. */
+	public void unload() {
+		Vec3 p = pos();
+		int i = 0;
+		for (Unit u : cargo) {
+			if (!u.alive()) continue;
+			u.mob.stopRiding();
+			double ox = (i % 2 == 0 ? 1.5 : -1.5), oz = (i < 2 ? 1.5 : -1.5);
+			int y = match.surfaceY((int) Math.floor(p.x + ox), (int) Math.floor(p.z + oz));
+			u.mob.teleportTo(p.x + ox, y, p.z + oz);
+			u.anchor = new Vec3(p.x + ox, y, p.z + oz);
+			u.orderStop();
+			i++;
+		}
+		cargo.clear();
+	}
+
+	/** The ship went down: passengers fall where they are. */
+	public void dropCargo() {
+		for (Unit u : cargo) if (u.alive()) u.mob.stopRiding();
+		cargo.clear();
 	}
 
 	// ------------------------------------------------------------ periodic status effects

@@ -119,6 +119,37 @@ public final class Structures {
 				t.set(0, 2, 0, Blocks.STONE_BRICKS);
 				t.set(0, 3, 0, Blocks.STONE_BRICK_WALL);
 			}
+			case GATE -> {
+				// Only the threshold is built; the bars that open and close are managed by the match.
+				t.set(0, 0, 0, Blocks.POLISHED_ANDESITE);
+			}
+			case STABLES -> {
+				t.floor(Blocks.COARSE_DIRT);
+				t.walls(0, 1, 0, 6, 1, 6, Blocks.OAK_FENCE);
+				t.set(3, 1, 6, Blocks.AIR);
+				t.corners(1, 3, Blocks.SPRUCE_LOG);
+				t.fill(1, 1, 1, 2, 1, 1, Blocks.HAY_BLOCK);
+				t.set(5, 1, 1, Blocks.HAY_BLOCK).set(5, 2, 1, Blocks.HAY_BLOCK);
+				t.fill(0, 4, 0, 6, 4, 2, Blocks.SPRUCE_SLAB);
+				t.fill(0, 4, 4, 6, 4, 6, Blocks.SPRUCE_SLAB);
+			}
+			case GHAST_DOCK -> {
+				t.floor(Blocks.STONE_BRICKS);
+				t.corners(1, 6, Blocks.SPRUCE_LOG);
+				t.fill(0, 6, 0, 6, 6, 0, Blocks.SPRUCE_PLANKS);
+				t.fill(0, 6, 6, 6, 6, 6, Blocks.SPRUCE_PLANKS);
+				t.fill(0, 6, 1, 0, 6, 5, Blocks.SPRUCE_PLANKS);
+				t.fill(6, 6, 1, 6, 6, 5, Blocks.SPRUCE_PLANKS);
+				t.fill(2, 1, 2, 4, 1, 4, Blocks.HAY_BLOCK);
+				t.set(3, 2, 3, Blocks.SCAFFOLDING).set(3, 3, 3, Blocks.SCAFFOLDING).set(3, 4, 3, Blocks.SCAFFOLDING);
+				t.set(1, 7, 1, Blocks.LANTERN).set(5, 7, 5, Blocks.LANTERN);
+			}
+			case WEB_NEST -> {
+				t.floor(Blocks.COARSE_DIRT);
+				t.corners(1, 2, Blocks.DARK_OAK_LOG);
+				t.set(1, 1, 1, Blocks.COBWEB).set(1, 2, 1, Blocks.COBWEB).set(0, 3, 1, Blocks.COBWEB).set(2, 3, 1, Blocks.COBWEB);
+				t.set(1, 3, 0, Blocks.COBWEB).set(1, 3, 2, Blocks.COBWEB).set(1, 4, 1, Blocks.COBWEB);
+			}
 			case DEPOT -> {
 				t.floor(Blocks.COBBLESTONE);
 				t.walls(0, 1, 0, 6, 2, 6, Blocks.OAK_PLANKS);

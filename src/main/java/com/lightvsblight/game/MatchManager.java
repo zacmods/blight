@@ -52,6 +52,11 @@ public final class MatchManager {
 	private static boolean sawTap;
 	private static Unit passerby;
 	private static Boolean initiativeOk;
+	private static final java.util.Map<Unit, Vec3> movers = new java.util.LinkedHashMap<>();
+	private static Unit testShip;
+	private static final java.util.List<Unit> testPassengers = new java.util.ArrayList<>();
+	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
+	private static boolean gatePlaced;
 
 	public static Match current() {
 		return current;
@@ -127,6 +132,7 @@ public final class MatchManager {
 			if (f.side == Side.BLIGHT && f.has(BuildingType.TAP)) sawTap = true;
 		}
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
+		selftestNewUnits(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
 			double x = 0, z = 0;
@@ -159,6 +165,9 @@ public final class MatchManager {
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
+			for (String p : unitProblems) problems.append(p).append("; ");
+			if (gatePlaced && m.gateToggles == 0) problems.append("the test gate never closed on an enemy; ");
+			LightVsBlight.LOGGER.info("LVB SELFTEST: gate toggles={}", m.gateToggles);
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
 			int hs = score(m.faction(Side.HEARTH)), bs = score(m.faction(Side.BLIGHT));
 			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} hearth={} blight={} ratio={} winner={}", SELFTEST_SEED, hs, bs,
@@ -173,6 +182,67 @@ public final class MatchManager {
 		for (Building b : f.buildings) s += b.type.isConstructionYard() ? 2000 : b.type.cost;
 		for (Unit u : f.units) s += Math.max(u.type.cost, 50);
 		return s;
+	}
+
+	/** Spawns each new unit type, orders it to move, and checks it actually goes; also exercises the airship and a gate. */
+	private static void selftestNewUnits(Match m) {
+		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		Vec3 c = m.center();
+		if (m.playTicks == 120) {
+			Vec3 hb = hearth.basePos.add(0, 0, -16), bb = blight.basePos.add(0, 0, -16);
+			for (UnitType t : new UnitType[]{UnitType.SIEGE_GOLEM, UnitType.LANCER}) {
+				Unit u = m.spawnUnit(hearth, t, hb.add(movers.size() * 3, 0, 0));
+				if (u != null) movers.put(u, u.pos());
+			}
+			for (UnitType t : new UnitType[]{UnitType.PHANTOM, UnitType.CAVE_SPIDER}) {
+				Unit u = m.spawnUnit(blight, t, bb.add(movers.size() * 3, 0, 0));
+				if (u != null) movers.put(u, u.pos());
+			}
+			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
+				Vec3 p = e.getValue();
+				Vec3 dir = new Vec3(c.x - p.x, 0, c.z - p.z).normalize();
+				e.getKey().orderMove(p.add(dir.scale(16)), false);
+			}
+			testShip = m.spawnUnit(hearth, UnitType.AIRSHIP, hb.add(-6, 0, -6));
+			for (int i = 0; i < 2; i++) {
+				Unit p = m.spawnUnit(hearth, UnitType.MILITIA, hb.add(-6 + i * 2, 0, -3));
+				if (p != null) testPassengers.add(p);
+			}
+			if (testShip != null) {
+				int n = testShip.loadNearby(testPassengers);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: airship loaded {}", n);
+				if (n == 0) unitProblems.add("airship couldn't load anyone");
+				testShip.orderMove(testShip.pos().add(new Vec3(c.x - testShip.pos().x, 0, c.z - testShip.pos().z).normalize().scale(20)), false);
+			}
+			// a gate right where the passing zombie will walk
+			double x = 0, z = 0;
+			int n = 0;
+			for (Unit u : hearth.units) if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) { x += u.pos().x; z += u.pos().z; n++; }
+			if (n > 0) {
+				hearth.shards += 400;
+				int gx = (int) Math.floor(x / n), gz = (int) Math.floor(z / n) + 8;
+				gatePlaced = m.placeWall(hearth, BuildingType.GATE, gx - 2, gz, gx + 2, gz) > 0;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: test gate placed={}", gatePlaced);
+			}
+		}
+		if (m.playTicks == 240) {
+			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
+				Unit u = e.getKey();
+				double moved = Math.hypot(u.pos().x - e.getValue().x, u.pos().z - e.getValue().z);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: {} moved {} blocks (alive={}, y={})", u.type, String.format("%.1f", moved), u.alive(), (int) u.pos().y);
+				if (moved < 6 && u.alive()) unitProblems.add(u.type + " did not move when ordered");
+			}
+			if (testShip != null) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: airship alive={} y={} cargo={}", testShip.alive(), (int) testShip.pos().y, testShip.cargo.size());
+				testShip.unload();
+			}
+		}
+		if (m.playTicks == 260 && testShip != null) {
+			int stillRiding = 0;
+			for (Unit p : testPassengers) if (p.alive() && p.mob.isPassenger()) stillRiding++;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: after unload, passengers still riding={}", stillRiding);
+			if (stillRiding > 0) unitProblems.add("airship didn't unload");
+		}
 	}
 
 	private static String summary(Match m) {

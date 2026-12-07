@@ -319,6 +319,8 @@ public class Match {
 			}
 			f.units.clear();
 		}
+		for (Mob r : riders.values()) if (!r.isRemoved()) r.discard();
+		riders.clear();
 		unitsByEntity.clear();
 		String dim = level.dimension().identifier().toString();
 		command("execute in " + dim + " run forceload remove all");
@@ -337,6 +339,8 @@ public class Match {
 				if (!u.alive()) {
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
+					dropRider(u.mob);
+					u.dropCargo();
 					continue;
 				}
 				if (!inArena(u.pos().x, u.pos().z, 0)) {
@@ -368,6 +372,8 @@ public class Match {
 		}
 		tickDefenses();
 		tickStrikes();
+		if (tick % 10 == 0) tickGates();
+		if (tick % 20 == 0) tickWebNests();
 
 		if (tick % 20 == 0) {
 			for (StarshardField field : fields) field.tickGrowth(this, random);
@@ -401,7 +407,7 @@ public class Match {
 			if (e instanceof ServerPlayer) continue;
 			if (!inArena(e.getX(), e.getZ(), 0)) continue;
 			if (e instanceof Mob) {
-				if (!unitsByEntity.containsKey(e.getId())) remove.add(e);
+				if (!unitsByEntity.containsKey(e.getId()) && !riders.containsValue(e)) remove.add(e);
 			} else if (e.getType() == EntityTypes.ITEM || e.getType() == EntityTypes.EXPERIENCE_ORB) {
 				remove.add(e);
 			}
@@ -447,7 +453,9 @@ public class Match {
 		Mob mob = type.entityType().create(level, EntitySpawnReason.COMMAND);
 		if (mob == null) return null;
 		int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
-		mob.snapTo(new Vec3(at.x, surfaceY(bx, bz), at.z));
+		mob.snapTo(new Vec3(at.x, surfaceY(bx, bz) + (type.isFlyer() ? Unit.cruiseHeight(type) : 0), at.z));
+		if (type.isFlyer()) mob.setNoAi(true);
+		if (type == UnitType.AIRSHIP) mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.HARNESS.white()));
 		mob.setPersistenceRequired();
 		if (mob.isBaby()) mob.setBaby(false);
 		if (type.profession != null && mob instanceof Villager villager) {
@@ -460,15 +468,41 @@ public class Match {
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
-		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN ? 1.0 : 0.5);
+		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.SIEGE_GOLEM ? 1.0 : 0.5);
+		if (type.scale() != 1.0) setAttr(mob, Attributes.SCALE, type.scale());
 		mob.setHealth(type.maxHp);
 		stripAi(mob);
 		level.addFreshEntity(mob);
 		Unit u = new Unit(mob, type, f, this);
 		f.units.add(u);
 		unitsByEntity.put(mob.getId(), u);
+		if (type == UnitType.LANCER) mountRider(mob);
 		if (type.role == UnitType.Role.HARVESTER) u.orderHarvest();
 		return u;
+	}
+
+	/** Cosmetic riders (the lancer on its horse), keyed by the mount's entity id. They're not units themselves. */
+	private final Map<Integer, Mob> riders = new HashMap<>();
+
+	private void mountRider(Mob horse) {
+		Mob rider = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+		if (rider == null) return;
+		rider.snapTo(horse.position());
+		rider.setPersistenceRequired();
+		rider.setNoAi(true); // the horse does the walking
+		if (rider instanceof Villager villager) {
+			villager.setVillagerData(villager.getVillagerData().withProfession(
+					BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(net.minecraft.world.entity.npc.villager.VillagerProfession.WEAPONSMITH)));
+		}
+		stripAi(rider);
+		level.addFreshEntity(rider);
+		rider.startRiding(horse, true, false);
+		riders.put(horse.getId(), rider);
+	}
+
+	private void dropRider(Mob mount) {
+		Mob rider = riders.remove(mount.getId());
+		if (rider != null && !rider.isRemoved()) rider.discard();
 	}
 
 	public Unit unitOf(Entity e) {
@@ -706,9 +740,19 @@ public class Match {
 		if (b.hp <= 0) destroyBuilding(b);
 	}
 
+	/** Removes a building without rubble or announcements (a wall block replaced by a gate). */
+	private void removeQuietly(Building b) {
+		b.destroyed = true;
+		for (Structures.Placement p : b.template) level.setBlock(b.origin.offset(p.dx(), p.dy(), p.dz()), Blocks.AIR.defaultBlockState(), 3);
+		level.setBlock(b.origin, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+		b.faction.buildings.remove(b);
+		buildings.remove(b);
+	}
+
 	public void destroyBuilding(Building b) {
 		if (b.destroyed) return;
 		b.destroyed = true;
+		if (b.type == BuildingType.GATE) setGate(b, false);
 		b.demolish(level);
 		b.faction.buildings.remove(b);
 		buildings.remove(b);
@@ -822,6 +866,10 @@ public class Match {
 	 * (other buildings, fields, water). Returns how many blocks were placed.
 	 */
 	public int placeWall(Faction f, int x1, int z1, int x2, int z2) {
+		return placeWall(f, BuildingType.WALL, x1, z1, x2, z2);
+	}
+
+	public int placeWall(Faction f, BuildingType wallType, int x1, int z1, int x2, int z2) {
 		// Walk the line in small steps; whenever both x and z change at once, add the corner block so the
 		// wall has no diagonal gap a mob could slip through.
 		List<int[]> cells = new ArrayList<>();
@@ -843,13 +891,19 @@ public class Match {
 		java.util.Set<Long> seen = new java.util.HashSet<>();
 		for (int[] c : cells) {
 			if (!seen.add(Territory.key(c[0], c[1]))) continue;
-			if (canPlace(f, BuildingType.WALL, c[0], c[1]) != null) continue;
-			if (f.shards < BuildingType.WALL.cost) {
-				announce(f, "Out of Starshard: wall stopped short", "block.note_block.bass");
+			if (wallType == BuildingType.GATE) {
+				// Gates can be dropped straight into an existing wall: the wall block makes way.
+				for (Building b : new ArrayList<>(f.buildings)) {
+					if (b.type == BuildingType.WALL && b.minX() == c[0] && b.minZ() == c[1]) removeQuietly(b);
+				}
+			}
+			if (canPlace(f, wallType, c[0], c[1]) != null) continue;
+			if (f.shards < wallType.cost) {
+				announce(f, "Out of Starshard: " + wallType.displayName.toLowerCase() + " stopped short", "block.note_block.bass");
 				break;
 			}
-			f.shards -= BuildingType.WALL.cost;
-			place(f, BuildingType.WALL, c[0], c[1]);
+			f.shards -= wallType.cost;
+			place(f, wallType, c[0], c[1]);
 			placed++;
 		}
 		return placed;
@@ -1055,6 +1109,7 @@ public class Match {
 			}
 			UnitType front = b.queue.peek();
 			if (front == null) continue;
+			if (front.nightOnly() && !night) continue; // phantoms only answer the call after dark
 			if (front.limit() > 0) {
 				int alive = 0;
 				for (Unit u : f.units) if (u.type == front) alive++;
@@ -1157,6 +1212,59 @@ public class Match {
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
 		announce(s.owner(), "The Eclipse falls. Hearth lights are out in the target area for 90 seconds.", "");
 		announce(s.owner().enemy(), "Eclipse! Our lights have gone out!", "entity.elder_guardian.curse");
+	}
+
+	public int gateToggles;
+
+	private void setGate(Building b, boolean closed) {
+		for (int dy = 1; dy <= 2; dy++) {
+			level.setBlock(b.origin.above(dy), (closed ? Blocks.IRON_BARS : Blocks.AIR).defaultBlockState(), 3);
+		}
+		b.gateClosed = closed;
+	}
+
+	/** Gates stay open for your own units and slam shut whenever an enemy is within 9 blocks. */
+	private void tickGates() {
+		for (Building b : buildings) {
+			if (b.type != BuildingType.GATE || !b.complete || b.destroyed) continue;
+			boolean enemyNear = false;
+			for (Unit e : b.faction.enemy().units) {
+				if (e.alive() && !e.type.isFlyer() && b.distanceTo(e.pos()) <= 9) {
+					enemyNear = true;
+					break;
+				}
+			}
+			if (enemyNear != b.gateClosed) {
+				setGate(b, enemyNear);
+				gateToggles++;
+				Fx.sound(level, b.center(), enemyNear ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN, 1.5f, 0.8f);
+			}
+		}
+	}
+
+	private final Map<Building, List<Unit>> nestSpiders = new HashMap<>();
+
+	/** Web Nests slow Hearth units around them and keep a few Cave Spiders hatched. */
+	private void tickWebNests() {
+		nestSpiders.keySet().removeIf(b -> b.destroyed);
+		for (Building b : buildings) {
+			if (b.type != BuildingType.WEB_NEST || !b.complete || b.destroyed || !b.active) continue;
+			for (Unit e : b.faction.enemy().units) {
+				if (e.alive() && !e.type.isFlyer() && b.distanceTo(e.pos()) <= b.type.attackRange) {
+					e.mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.SLOWNESS, 30, 1, false, true));
+					if (random.nextInt(4) == 0) Fx.burst(level, ParticleTypes.ITEM_COBWEB, e.pos().add(0, 0.5, 0), 3, 0.3, 0.01);
+				}
+			}
+			List<Unit> spiders = nestSpiders.computeIfAbsent(b, k -> new ArrayList<>());
+			spiders.removeIf(u -> !u.alive());
+			if (spiders.size() < 3 && tick % 200 == 0) {
+				Unit s = spawnUnit(b.faction, UnitType.CAVE_SPIDER, b.door());
+				if (s != null) {
+					s.anchor = b.door().add((random.nextDouble() - 0.5) * 6, 0, 2 + random.nextDouble() * 3);
+					spiders.add(s);
+				}
+			}
+		}
 	}
 
 	private void tickDefenses() {
@@ -1398,15 +1506,33 @@ public class Match {
 				}
 			}
 			case "wall" -> {
-				if (!f.canBuild(BuildingType.WALL)) return;
-				String[] end = a.arg().split(",");
+				String arg = a.arg();
+				BuildingType wt = BuildingType.WALL;
+				if (arg.startsWith("GATE:")) {
+					wt = BuildingType.GATE;
+					arg = arg.substring(5);
+				} else if (arg.startsWith("WALL:")) {
+					arg = arg.substring(5);
+				}
+				if (!f.canBuild(wt)) return;
+				String[] end = arg.split(",");
 				if (end.length != 2) return;
 				try {
 					int x2 = (int) Math.floor(Double.parseDouble(end[0])), z2 = (int) Math.floor(Double.parseDouble(end[1]));
-					int n = placeWall(f, (int) Math.floor(a.x()), (int) Math.floor(a.z()), x2, z2);
-					if (n == 0) announce(f, "Can't build a wall there", "entity.villager.no");
+					int n = placeWall(f, wt, (int) Math.floor(a.x()), (int) Math.floor(a.z()), x2, z2);
+					if (n == 0) announce(f, "Can't build a " + wt.displayName.toLowerCase() + " there", "entity.villager.no");
 				} catch (NumberFormatException ignored) {
 				}
+			}
+			case "load" -> {
+				for (Unit ship : selected) {
+					if (ship.type.role != UnitType.Role.TRANSPORT) continue;
+					int loaded = ship.loadNearby(selected);
+					announce(f, loaded > 0 ? loaded + " unit" + (loaded == 1 ? "" : "s") + " boarded" : "Nothing to load: bring infantry within 10 blocks of the airship", "");
+				}
+			}
+			case "unload" -> {
+				for (Unit ship : selected) if (ship.type.role == UnitType.Role.TRANSPORT) ship.unload();
 			}
 			case "toggle_greedy" -> {
 				Building b = buildingById(a.building());

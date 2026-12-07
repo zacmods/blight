@@ -30,6 +30,12 @@ public enum UnitType {
 			"Fast, cheap scout."),
 	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 100, 8, 24, 1.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
 			"Cheap support. Snowballs slow whatever they hit."),
+	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 30, 22, 70, 0.22, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
+			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings. Slow and fragile up close."),
+	LANCER(Side.HEARTH, "Mounted Lancer", () -> EntityTypes.HORSE, null, 300, 12, 70, 8, 2.8, 18, 0.42, 16, BuildingType.STABLES, Role.FIGHTER, 2,
+			"Cavalry. A militia lancer on horseback: fast, hits hard, great for raids and running down archers."),
+	AIRSHIP(Side.HEARTH, "Ghast Airship", () -> EntityTypes.HAPPY_GHAST, null, 600, 20, 200, 0, 0, 0, 0.32, 16, BuildingType.GHAST_DOCK, Role.TRANSPORT, 3,
+			"Air transport. Select it and press L to load up to 4 nearby units, fly anywhere, press U to unload."),
 	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
 			"The Hearth's tank."),
 
@@ -48,10 +54,14 @@ public enum UnitType {
 			"Support. Heals nearby Blight units and hexes enemies."),
 	ENDERMAN(Side.BLIGHT, "Enderman", () -> EntityTypes.ENDERMAN, null, 250, 12, 55, 9, 2.6, 22, 0.32, 16, BuildingType.COVEN, Role.FIGHTER, 2,
 			"Infiltrator. Teleports onto its target."),
+	CAVE_SPIDER(Side.BLIGHT, "Cave Spider", () -> EntityTypes.CAVE_SPIDER, null, 0, 0, 12, 2, 2.0, 16, 0.38, 12, null, Role.FIGHTER, 0,
+			"Hatched by Web Nests. Weak, but its bite poisons."),
+	PHANTOM(Side.BLIGHT, "Phantom", () -> EntityTypes.PHANTOM, null, 175, 10, 26, 6, 3.0, 30, 0.55, 18, BuildingType.COVEN, Role.FIGHTER, 1,
+			"Night flyer. Swoops on targets over walls and water. Can only be summoned at night, and burns away at dawn."),
 	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 420, 26, 3.0, 40, 0.30, 16, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
 			"Super-unit from the Deep Dark. Only one at a time.");
 
-	public enum Role { FIGHTER, HARVESTER, HEALER, REPAIRER, SAPPER, DEPLOYER }
+	public enum Role { FIGHTER, HARVESTER, HEALER, REPAIRER, SAPPER, DEPLOYER, TRANSPORT }
 
 	public final Side side;
 	public final String displayName;
@@ -99,8 +109,32 @@ public enum UnitType {
 		return range > 3.5 && role == Role.FIGHTER;
 	}
 
+	public boolean canBeLoaded() {
+		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER;
+	}
+
 	public boolean isGolem() {
-		return this == COPPER_GOLEM || this == SNOW_GOLEM || this == IRON_GOLEM;
+		return this == COPPER_GOLEM || this == SNOW_GOLEM || this == IRON_GOLEM || this == SIEGE_GOLEM;
+	}
+
+	/** Flyers ignore terrain: they're moved directly instead of pathfinding. */
+	public boolean isFlyer() {
+		return this == PHANTOM || this == AIRSHIP;
+	}
+
+	/** Size multiplier (vanilla scale attribute). */
+	public double scale() {
+		return this == SIEGE_GOLEM ? 2.4 : 1.0;
+	}
+
+	/** Splash radius for area attacks (0 = single target). */
+	public double splash() {
+		return this == SIEGE_GOLEM ? 3.0 : 0;
+	}
+
+	/** Only trainable at night. */
+	public boolean nightOnly() {
+		return this == PHANTOM;
 	}
 
 	public boolean isVillager() {

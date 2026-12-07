@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.3)
+# Light vs. Blight (v0.4)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -44,6 +44,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Space | Jump to your base |
 | Backspace | Jump to the last attack alert |
 | Tab | Switch sidebar between Structures and Units |
+| L / U | Airship: load nearby infantry / unload |
 | V | See-through trees: only when in the way (default), all trees near the camera, or off |
 | [ / ] | Nudge the click-picking FOV correction if clicks land off-target |
 | Esc | Cancel / deselect / close the commander view (K reopens it) |
@@ -54,6 +55,16 @@ Units: left-click to queue (Shift for 5), right-click to cancel.
 ### Walls (Hearth)
 
 Click **Wall** in the Structures tab, click where the wall starts, then click where it ends. Each click after that continues the wall from the last point, so you can trace a whole perimeter. Esc or right-click stops. Walls cost 15 Starshard per block and must be within 28 blocks of the Town Hall or a Pylon. Leave gaps for your own units. Spiders climb walls and creepers blow holes in them.
+
+**Gates** use the same tool (the Gate button): 40 per block, and you can draw them right over an existing wall. They stay open for your units and slam shut with iron bars whenever an enemy is within 9 blocks.
+
+### New units (v0.4)
+
+- **Siege Golem** (Golem Forge): towering copper artillery. Long range, splash damage, wrecks buildings.
+- **Mounted Lancer** (Stables): fast cavalry.
+- **Ghast Airship** (Ghast Dock): carries four infantry over walls, water and cliffs. Select it, press L to load, fly, press U to unload.
+- **Phantom** (Coven): night-only flyer that swoops over walls. It can only be summoned at night and burns at dawn.
+- **Web Nest** (Blight defense): slows Hearth units within 10 blocks and keeps three Cave Spiders (poison bite) hatched.
 
 ### Greedy Roots (Blight)
 
@@ -74,6 +85,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 ## Changelog
 
+- **v0.4**: gates; Siege Golem, Mounted Lancer, Ghast Airship (transport), Phantom; Web Nest defense with Cave Spiders; Stables and Ghast Dock buildings; the AI uses the new buildings and units; compact sidebar so the bigger rosters fit.
 - **v0.3**: units take initiative: idle fighters attack enemies near their post, come to the aid of attacked allies and defend buildings under attack, then return to their post; units on a move order shoot anything in range as they walk; Clerics walk to hurt allies, Engineers to damaged buildings and golems; Copper Golems run home when attacked. See-through trees in the commander view (leaves between the camera and your units fade out, client-side only); clicks pass through canopies.
 - **v0.2**: Hearth walls; Greedy Roots and field dormancy; cheaper zombies, skeletons and spiders; Blight gets 25% of a kill's cost back; the Blight AI builds its second Tap sooner; the Hearth AI walls off its approach; the self-test plays three maps and scores both sides.
 - **v0.1**: first playable build.

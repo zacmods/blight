@@ -78,6 +78,8 @@ public class CommanderScreen extends Screen {
 
 	/** Wall mode: the first corner, or null until it's clicked. */
 	private Vec3 wallStart;
+	/** Wall mode: building walls or gates. */
+	private BuildingType wallType = BuildingType.WALL;
 
 	public CommanderScreen() {
 		super(Component.literal("Commander"));
@@ -314,7 +316,7 @@ public class CommanderScreen extends Screen {
 		if (hit == null) return;
 		Vec3 from = wallStart != null ? wallStart : hit;
 		double len = Math.max(Math.abs(Math.floor(hit.x) - Math.floor(from.x)), Math.abs(Math.floor(hit.z) - Math.floor(from.z))) + 1;
-		int cost = (int) Math.min(48, len) * BuildingType.WALL.cost;
+		int cost = (int) Math.min(48, len) * wallType.cost;
 		double[] a = project(new Vec3(Math.floor(from.x) + 0.5, from.y + 0.1, Math.floor(from.z) + 0.5));
 		double[] b = project(new Vec3(Math.floor(hit.x) + 0.5, hit.y + 0.1, Math.floor(hit.z) + 0.5));
 		double[] at = project(new Vec3(Math.floor(from.x) + 0.5, from.y + 3, Math.floor(from.z) + 0.5));
@@ -384,7 +386,7 @@ public class CommanderScreen extends Screen {
 	private void drawCursorHint(GuiGraphicsExtractor g) {
 		String hint = switch (mode) {
 			case PLACE -> "Left-click to place, right-click or Esc to cancel";
-			case WALL -> wallStart == null ? "Wall: click where it starts" : "Wall: click where it ends (Esc to stop)";
+			case WALL -> wallType.displayName + (wallStart == null ? ": click where it starts" : ": click where it ends (Esc to stop)");
 			case ATTACK_MOVE -> "Attack-move: left-click a destination";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			default -> "";
@@ -474,8 +476,13 @@ public class CommanderScreen extends Screen {
 			y += 11;
 		}
 
-		// minimap
-		int mapSize = SIDEBAR_W - 8;
+		// minimap: as big as fits once the build buttons have their room
+		int buttonCount = 0;
+		for (BuildingType t : BuildingType.values()) if (!unitsTab && t.side == side && t.buildable) buttonCount++;
+		for (UnitType t : UnitType.values()) if (unitsTab && t.side == side && t.trainable()) buttonCount++;
+		int buttonRows = (buttonCount + 1) / 2;
+		int needed = 15 + buttonRows * 20 + 18;
+		int mapSize = Math.max(48, Math.min(SIDEBAR_W - 8, this.height - y - 6 - needed));
 		int mx = x + 4, my = y + 2;
 		drawMinimap(g, view, mx, my, mapSize);
 		y = my + mapSize + 4;
@@ -486,7 +493,7 @@ public class CommanderScreen extends Screen {
 		tab(g, x + 6 + tw, y, tw, "Units", unitsTab, () -> unitsTab = true);
 		y += 15;
 
-		int bw = (SIDEBAR_W - 10) / 2, bh = 22;
+		int bw = (SIDEBAR_W - 10) / 2, bh = 18;
 		int col = 0;
 		if (!unitsTab) {
 			for (BuildingType t : BuildingType.values()) {
@@ -546,9 +553,9 @@ public class CommanderScreen extends Screen {
 		int bg = ready ? 0xFF3C5A2A : available ? C_PANEL_LIGHT : 0xFF181A1C;
 		g.fill(x, y, x + w, y + h, bg);
 		if (inProgress) g.fill(x, y + h - 3, x + (int) (w * view.buildingProgress), y + h, C_GOOD);
-		g.text(font, fit(t.displayName, w - 4), x + 2, y + 2, available ? C_TEXT : C_DIM);
+		g.text(font, fit(t.displayName, w - 4), x + 2, y + 1, available ? C_TEXT : C_DIM);
 		String sub = ready ? "READY" : inProgress ? (int) (view.buildingProgress * 100) + "%" : "✦" + t.cost;
-		g.text(font, sub, x + 2, y + 12, ready ? C_WARN : available ? C_CRYSTAL : C_DIM);
+		g.text(font, sub, x + 2, y + 9, ready ? C_WARN : available ? C_CRYSTAL : C_DIM);
 		StringBuilder tip = new StringBuilder(t.displayName + " (✦" + t.cost + "). " + t.description);
 		if (t.power != 0) tip.append(t.power > 0 ? " Power +" + t.power + "." : " Uses " + (-t.power) + " power.");
 		if (!available) {
@@ -566,6 +573,7 @@ public class CommanderScreen extends Screen {
 			if (t.isWall()) {
 				if (available) {
 					mode = Mode.WALL;
+					wallType = t;
 					wallStart = null;
 				}
 			} else if (ready) {
@@ -587,12 +595,12 @@ public class CommanderScreen extends Screen {
 		for (MatchView.QueueEntry e : view.unitQueues) if (e.unitType().equals(t.name())) q = e;
 		g.fill(x, y, x + w, y + h, available ? C_PANEL_LIGHT : 0xFF181A1C);
 		if (q != null) g.fill(x, y + h - 3, x + (int) (w * q.progress()), y + h, C_GOOD);
-		g.text(font, fit(t.displayName, w - 14), x + 2, y + 2, available ? C_TEXT : C_DIM);
+		g.text(font, fit(t.displayName, w - 14), x + 2, y + 1, available ? C_TEXT : C_DIM);
 		if (q != null) {
 			String n = "x" + q.count();
-			g.text(font, n, x + w - 2 - font.width(n), y + 2, C_WARN);
+			g.text(font, n, x + w - 2 - font.width(n), y + 1, C_WARN);
 		}
-		g.text(font, "✦" + t.cost, x + 2, y + 12, available ? C_CRYSTAL : C_DIM);
+		g.text(font, "✦" + t.cost, x + 2, y + 9, available ? C_CRYSTAL : C_DIM);
 		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
 				+ (available ? "" : " Requires: " + t.producer.displayName + ".") + " Shift-click queues 5. Right-click cancels one.";
 		buttons.add(new Btn(x, y, w, h, () -> {
@@ -755,6 +763,14 @@ public class CommanderScreen extends Screen {
 					tips.add("Unpack into your construction yard right here.");
 					actions.add(() -> sendSelected("deploy", 0, 0, 0, -1, -1));
 				}
+				if (counts.containsKey(UnitType.AIRSHIP)) {
+					labels.add("Load (L)");
+					tips.add("Up to four nearby infantry board the airship (select them along with it to choose who).");
+					actions.add(() -> sendSelected("load", 0, 0, 0, -1, -1));
+					labels.add("Unload (U)");
+					tips.add("Set everyone down on the ground below.");
+					actions.add(() -> sendSelected("unload", 0, 0, 0, -1, -1));
+				}
 				if (counts.containsKey(UnitType.COPPER_GOLEM)) {
 					labels.add("Harvest (H)");
 					tips.add("Go back to harvesting Starshard.");
@@ -873,7 +889,7 @@ public class CommanderScreen extends Screen {
 					if (wallStart == null) {
 						wallStart = hit;
 					} else {
-						send(new Net.ActionPayload("wall", hit.x + "," + hit.z, new int[0], wallStart.x, wallStart.y, wallStart.z, -1, -1));
+						send(new Net.ActionPayload("wall", wallType.name() + ":" + hit.x + "," + hit.z, new int[0], wallStart.x, wallStart.y, wallStart.z, -1, -1));
 						// keep drawing: the next wall starts where this one ended (shift-free chaining)
 						wallStart = hit;
 					}
@@ -1071,6 +1087,8 @@ public class CommanderScreen extends Screen {
 		else if (key == InputConstants.KEY_H) sendSelected("harvest", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_TAB) unitsTab = !unitsTab;
 		else if (key == InputConstants.KEY_V) CanopyHider.cycle();
+		else if (key == InputConstants.KEY_L) sendSelected("load", 0, 0, 0, -1, -1);
+		else if (key == InputConstants.KEY_U) sendSelected("unload", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_LBRACKET) {
 			CommanderCamera.fovFix = Math.max(0.6, CommanderCamera.fovFix - 0.02);
 			ClientMatch.announce("Picking FOV correction: " + String.format("%.2f", CommanderCamera.fovFix));

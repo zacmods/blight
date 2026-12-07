@@ -13,14 +13,20 @@ public enum BuildingType {
 			"Extends the copper grid and your build area by 18 blocks. Cut it and everything past it goes dark."),
 	WALL(Side.HEARTH, "Wall", 15, 0, 1, 1, 220, 0, 0, 0, 0, 0, 0, true,
 			"Click two points to build a stone wall (15 per block). Stops most Blight units; spiders climb it and creepers blow holes in it."),
+	GATE(Side.HEARTH, "Gate", 40, 0, 1, 1, 300, 0, 0, 0, 0, 0, 0, true,
+			"Click two points to build gate blocks (40 each) into a wall line. Open for your units; slams shut when the Blight comes within 9 blocks."),
 	DEPOT(Side.HEARTH, "Depot", 600, 14, 7, 7, 800, -30, 0, 0, 0, 0, 0, true,
 			"Copper Golems bring Starshard here. Comes with one free Copper Golem."),
 	MILITIA_HALL(Side.HEARTH, "Militia Hall", 400, 12, 7, 7, 800, -20, 0, 0, 0, 0, 0, true,
 			"Trains Militia, Crossbowmen, Clerics, Engineers and Wolves. Researches Night Watch."),
+	STABLES(Side.HEARTH, "Stables", 500, 14, 7, 7, 700, -20, 0, 0, 0, 0, 0, true,
+			"Trains Mounted Lancers."),
 	LANTERN_TOWER(Side.HEARTH, "Lantern Tower", 350, 10, 3, 3, 500, -25, 12, 0, 6, 14, 40, true,
 			"Projects light that blocks and burns back the creep. Shoots Blight units when powered."),
 	GOLEM_FORGE(Side.HEARTH, "Golem Forge", 900, 18, 7, 7, 1100, -50, 0, 0, 0, 0, 0, true,
 			"Builds Snow Golems and Iron Golems."),
+	GHAST_DOCK(Side.HEARTH, "Ghast Dock", 700, 18, 7, 7, 800, -40, 0, 0, 0, 0, 0, true,
+			"Raises Ghast Airships: air transports that carry four units over walls, water and cliffs."),
 	BEACON_LANCE(Side.HEARTH, "Beacon Lance", 2500, 30, 5, 5, 1200, -150, 0, 0, 0, 0, 0, true,
 			"Superweapon. Calls an orbital beacon beam down on a target."),
 
@@ -35,6 +41,8 @@ public enum BuildingType {
 			"Raises Zombies and Skeletons. Researches Iron Helms."),
 	BROOD_NEST(Side.BLIGHT, "Brood Nest", 450, 12, 5, 5, 700, 0, 0, 0, 0, 0, 0, true,
 			"Hatches Spiders and Creepers."),
+	WEB_NEST(Side.BLIGHT, "Web Nest", 350, 10, 3, 3, 450, 0, 0, 0, 0, 10, 0, true,
+			"Defense. Webs slow Hearth units within 10 blocks, and it keeps up to three Cave Spiders hatched around it."),
 	BONE_SPIRE(Side.BLIGHT, "Bone Spire", 300, 10, 3, 3, 500, 0, 0, 0, 6, 14, 40, true,
 			"Defensive tower. Shoots Hearth units."),
 	COVEN(Side.BLIGHT, "Coven", 800, 18, 7, 7, 900, 0, 0, 0, 0, 0, 0, true,
@@ -85,6 +93,10 @@ public enum BuildingType {
 	public BuildingType[] prereqs() {
 		return switch (this) {
 			case GENERATOR, PYLON, WALL -> new BuildingType[]{TOWN_HALL};
+			case GATE -> new BuildingType[]{TOWN_HALL};
+			case STABLES -> new BuildingType[]{MILITIA_HALL};
+			case GHAST_DOCK -> new BuildingType[]{GOLEM_FORGE};
+			case WEB_NEST -> new BuildingType[]{BROOD_NEST};
 			case DEPOT, MILITIA_HALL -> new BuildingType[]{TOWN_HALL, GENERATOR};
 			case LANTERN_TOWER -> new BuildingType[]{MILITIA_HALL};
 			case GOLEM_FORGE -> new BuildingType[]{DEPOT, MILITIA_HALL};
@@ -108,8 +120,9 @@ public enum BuildingType {
 		return false;
 	}
 
+	/** Wall-like: built with the line tool, one block at a time. */
 	public boolean isWall() {
-		return this == WALL;
+		return this == WALL || this == GATE;
 	}
 
 	public boolean isSuperweapon() {

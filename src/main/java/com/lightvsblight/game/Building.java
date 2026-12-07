@@ -39,6 +39,8 @@ public class Building {
 	public int lastHurtTick = -1000;
 	/** Tap only: Greedy Roots switched on. */
 	public boolean greedy;
+	/** Gate only: currently barred shut. */
+	public boolean gateClosed;
 
 	public Building(int id, BuildingType type, Faction faction, BlockPos origin) {
 		this.id = id;

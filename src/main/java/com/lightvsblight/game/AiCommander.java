@@ -28,13 +28,13 @@ public class AiCommander {
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
-			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.GENERATOR,
+			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.GENERATOR, BuildingType.STABLES,
 			BuildingType.LANTERN_TOWER, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
 			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
 
 	private static final BuildingType[] BLIGHT_ORDER = {
 			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST,
-			BuildingType.TAP, BuildingType.BONE_SPIRE,
+			BuildingType.TAP, BuildingType.BONE_SPIRE, BuildingType.WEB_NEST,
 			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
@@ -92,6 +92,8 @@ public class AiCommander {
 		Vec3 b1 = mid.add(side.scale(-3)), b2 = mid.add(side.scale(-13));
 		match.placeWall(f, (int) Math.floor(a1.x), (int) Math.floor(a1.z), (int) Math.floor(a2.x), (int) Math.floor(a2.z));
 		match.placeWall(f, (int) Math.floor(b1.x), (int) Math.floor(b1.z), (int) Math.floor(b2.x), (int) Math.floor(b2.z));
+		Vec3 g1 = mid.add(side.scale(2)), g2 = mid.add(side.scale(-2));
+		match.placeWall(f, BuildingType.GATE, (int) Math.floor(g1.x), (int) Math.floor(g1.z), (int) Math.floor(g2.x), (int) Math.floor(g2.z));
 	}
 
 	/** Blight: switch on Greedy Roots where Hearth golems are picking at the same field, to starve them out. */
@@ -299,12 +301,14 @@ public class AiCommander {
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
-			if (!f.canTrain(t) || t.role == UnitType.Role.HARVESTER) continue;
+			if (!f.canTrain(t) || t.role == UnitType.Role.HARVESTER || t.role == UnitType.Role.TRANSPORT) continue;
+			if (t.nightOnly() && !match.night) continue;
 			int weight = switch (t) {
 				case MILITIA, ZOMBIE -> 5;
 				case CROSSBOWMAN, SKELETON, SPIDER -> 4;
 				case WOLF, SNOW_GOLEM -> 2;
-				case IRON_GOLEM, ENDERMAN, CREEPER -> 3;
+				case IRON_GOLEM, ENDERMAN, CREEPER, LANCER, PHANTOM -> 3;
+				case SIEGE_GOLEM -> 2;
 				case CLERIC, WITCH, ENGINEER -> 1;
 				case WARDEN -> 2;
 				default -> 1;
@@ -335,7 +339,7 @@ public class AiCommander {
 	// ------------------------------------------------------------ fighting
 
 	private boolean isArmy(Unit u) {
-		return u.alive() && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER;
+		return u.alive() && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER && u.type.role != UnitType.Role.TRANSPORT;
 	}
 
 	private void manageDefense() {
