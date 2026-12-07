@@ -95,34 +95,30 @@ jobs:
           CLIENT=$!
           sleep 20
           xdotool mousemove 800 450 || true
-          seen=""
-          for i in $(seq 1 2200); do
-            for name in $(grep -o "LVB SHOT [0-9A-Za-z_]*" shots/client.log | awk '{print $3}'); do
-              case " $seen " in *" $name "*) ;; *)
-                xdotool mousemove 800 450 || true
-                W=$(xdotool search --name "Minecraft" | head -1)
-                before=$(ls run-shots-client/screenshots 2>/dev/null | wc -l)
-                [ -n "$W" ] && xdotool windowfocus --sync "$W" 2>/dev/null
-                xdotool key F2 || true
-                for k in $(seq 1 20); do
-                  after=$(ls run-shots-client/screenshots 2>/dev/null | wc -l)
-                  [ "$after" -gt "$before" ] && break
-                  sleep 0.25
-                done
-                newest=$(ls -t run-shots-client/screenshots/*.png 2>/dev/null | head -1)
-                if [ -n "$newest" ] && [ "$after" -gt "$before" ]; then cp "$newest" "shots/$name.png" && echo "captured $name"; else echo "no screenshot for $name"; import -window root "shots/$name-x11.png" || true; fi
-                seen="$seen $name";;
-              esac
-            done
+          for i in $(seq 1 1100); do
             grep -q "LVB SHOTS DONE" shots/client.log && break
             kill -0 $CLIENT 2>/dev/null || break
-            sleep 0.5
+            sleep 1
           done
+          sleep 5
+          cp run-shots-client/screenshots/*.png shots/ 2>/dev/null || echo "no screenshots were saved"
+          ls shots
           cp run-shots-client/logs/latest.log shots/client-latest.log 2>/dev/null || true
           pkill -f runShotserver || true
           pkill -f java || true
           grep -E "LVB SHOT|ERROR|Exception|GL|OpenGL|Vulkan|renderer" shots/client.log | head -80
           grep -E "LVB|ERROR|Exception" shots/server.log | head -40
+      - name: Probe client API
+        if: always()
+        run: |
+          ls -la run-shots-client run-shots-client/screenshots 2>&1 | head -20
+          JAR=$(find .gradle/loom-cache -name "minecraft-clientOnly-*.jar" | head -1)
+          echo "jar: $JAR"
+          javap -p -cp "$JAR" net.minecraft.client.Screenshot > shots/api-screenshot.txt 2>&1 || true
+          javap -p -cp "$JAR" net.minecraft.client.KeyboardHandler > shots/api-keyboard.txt 2>&1 || true
+          javap -p -cp "$JAR" net.minecraft.client.Minecraft | grep -iE "render|target|screenshot|gameDirectory|window" > shots/api-minecraft.txt 2>&1 || true
+          unzip -l "$JAR" | grep -iE "screenshot|rendertarget" > shots/api-classes.txt 2>&1 || true
+          javap -c -p -cp "$JAR" net.minecraft.client.KeyboardHandler | grep -n -iE "screenshot|grab" | head -40 >> shots/api-keyboard.txt || true
       - name: Publish screenshots to the screens branch
         if: always()
         run: |

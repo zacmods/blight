@@ -82,6 +82,7 @@ public final class ClientShots {
 		if (waitTicks >= 0) {
 			if (waitTicks-- == 0) {
 				LightVsBlight.LOGGER.info("LVB SHOT {}", pendingName);
+				capture(mc, pendingName);
 				pendingName = null;
 			}
 			return;
@@ -110,6 +111,74 @@ public final class ClientShots {
 		LightVsBlight.LOGGER.info("LVB SHOTS: scene {} at {} {} height {}", s.name(), (int) CommanderCamera.focusX, (int) CommanderCamera.focusZ, (int) CommanderCamera.height);
 		pendingName = s.name();
 		waitTicks = s.settleTicks();
+	}
+
+	private static boolean apiLogged;
+
+	/**
+	 * Saves a screenshot through the game's own Screenshot class, found by reflection so this keeps working when its
+	 * signature changes between versions: any File/Path, render target or window argument is filled from the
+	 * Minecraft instance, a String gets the file name, and a Consumer swallows the chat message.
+	 */
+	private static void capture(Minecraft mc, String name) {
+		try {
+			Class<?> sc = Class.forName("net.minecraft.client.Screenshot");
+			if (!apiLogged) {
+				apiLogged = true;
+				for (java.lang.reflect.Method m : sc.getDeclaredMethods()) LightVsBlight.LOGGER.info("LVB SHOTS api: {}", m);
+			}
+			java.lang.reflect.Method best = null;
+			for (java.lang.reflect.Method m : sc.getMethods()) {
+				if (!java.lang.reflect.Modifier.isStatic(m.getModifiers()) || !m.getName().equals("grab")) continue;
+				boolean hasName = false;
+				for (Class<?> t : m.getParameterTypes()) if (t == String.class) hasName = true;
+				if (best == null || hasName) best = m;
+			}
+			if (best == null) {
+				LightVsBlight.LOGGER.warn("LVB SHOTS: no Screenshot.grab method");
+				return;
+			}
+			Class<?>[] types = best.getParameterTypes();
+			Object[] args = new Object[types.length];
+			for (int i = 0; i < types.length; i++) {
+				Class<?> t = types[i];
+				if (t == String.class) args[i] = name + ".png";
+				else if (t == java.util.function.Consumer.class) args[i] = (java.util.function.Consumer<Object>) o -> LightVsBlight.LOGGER.info("LVB SHOTS saved {}: {}", name, o);
+				else if (t == int.class) args[i] = 1;
+				else args[i] = fromMinecraft(mc, t);
+				if (args[i] == null && t.isPrimitive()) args[i] = false;
+			}
+			LightVsBlight.LOGGER.info("LVB SHOTS: calling {}", best);
+			best.invoke(null, args);
+		} catch (Throwable t) {
+			LightVsBlight.LOGGER.warn("LVB SHOTS: capture failed", t);
+		}
+	}
+
+	/** A field or no-argument method of Minecraft whose value fits the wanted type. */
+	private static Object fromMinecraft(Minecraft mc, Class<?> type) throws Exception {
+		if (type == java.io.File.class || type == java.nio.file.Path.class) {
+			for (java.lang.reflect.Field f : Minecraft.class.getDeclaredFields()) {
+				if (!f.getName().equals("gameDirectory")) continue;
+				f.setAccessible(true);
+				Object v = f.get(mc);
+				if (type == java.nio.file.Path.class && v instanceof java.io.File file) return file.toPath();
+				if (type == java.io.File.class && v instanceof java.nio.file.Path path) return path.toFile();
+				return v;
+			}
+			return type == java.io.File.class ? new java.io.File(".") : java.nio.file.Path.of(".");
+		}
+		for (java.lang.reflect.Field f : Minecraft.class.getFields()) {
+			if (type.isAssignableFrom(f.getType()) && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) return f.get(mc);
+		}
+		for (java.lang.reflect.Method m : Minecraft.class.getMethods()) {
+			if (m.getParameterCount() == 0 && !java.lang.reflect.Modifier.isStatic(m.getModifiers()) && type.isAssignableFrom(m.getReturnType())
+					&& m.getReturnType() != Object.class) {
+				return m.invoke(mc);
+			}
+		}
+		LightVsBlight.LOGGER.warn("LVB SHOTS: nothing in Minecraft fits {}", type);
+		return null;
 	}
 
 	private static void finish(Minecraft mc, String why) {
