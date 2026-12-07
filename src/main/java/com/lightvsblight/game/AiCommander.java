@@ -29,7 +29,7 @@ public class AiCommander {
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
 			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.GENERATOR, BuildingType.STABLES,
-			BuildingType.LANTERN_TOWER, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
+			BuildingType.LANTERN_TOWER, BuildingType.GHAST_DOCK, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
 			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
 
 	private static final BuildingType[] BLIGHT_ORDER = {
@@ -75,6 +75,121 @@ public class AiCommander {
 		manageSuperweapon();
 		manageWalls();
 		manageTaps();
+		manageAirRaid();
+	}
+
+	// ------------------------------------------------------------ airship raids
+
+	private Unit raidShip;
+	private int raidStage; // 0 idle, 1 boarding, 2 flying out, 3 flying home
+	private int raidStageSince;
+	private int nextRaid = 20 * 200;
+	private Vec3 raidTarget;
+	private final List<Unit> raiders = new ArrayList<>();
+	/** How many raids have reached their drop point (self-test reads this). */
+	public int raidsDropped;
+
+	/** Hearth: fly a squad over the walls and drop it on a Blight Tap far from the Heart. */
+	private void manageAirRaid() {
+		if (f.side != Side.HEARTH) return;
+		if (raidShip != null && !raidShip.alive()) {
+			raidShip = null;
+			raidStage = 0;
+			raiders.clear();
+			nextRaid = match.playTicks + 20 * 120;
+		}
+		int since = match.playTicks - raidStageSince;
+		switch (raidStage) {
+			case 0 -> {
+				if (match.playTicks < nextRaid) return;
+				Unit ship = null;
+				for (Unit u : f.units) if (u.type == UnitType.AIRSHIP && u.alive() && u.order == Unit.Order.IDLE) ship = u;
+				if (ship == null) return;
+				Vec3 target = raidTargetPick();
+				if (target == null) return;
+				List<Unit> pool = new ArrayList<>();
+				for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u) && u.type.canBeLoaded()) pool.add(u);
+				Unit s0 = ship;
+				pool.sort(java.util.Comparator.comparingDouble(u -> u.pos().distanceTo(s0.pos())));
+				raiders.clear();
+				for (Unit u : pool) {
+					if (raiders.size() >= 4) break;
+					raiders.add(u);
+				}
+				if (raiders.size() < 3) {
+					raiders.clear();
+					return;
+				}
+				raidShip = ship;
+				raidTarget = target;
+				raidStage = 1;
+				raidStageSince = match.playTicks;
+				for (Unit r : raiders) {
+					r.orderMove(ship.pos(), false);
+					attackers.add(r);
+				}
+				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: Hearth air raid boarding, {} raiders, target {} {}", raiders.size(), (int) target.x, (int) target.z);
+			}
+			case 1 -> {
+				raiders.removeIf(u -> !u.alive());
+				raidShip.loadNearby(raiders);
+				if (since % 60 == 0) {
+					for (Unit r : raiders) if (!r.mob.isPassenger()) r.orderMove(raidShip.pos(), false);
+				}
+				int aboard = raidShip.cargo.size();
+				if (aboard >= Math.min(4, raiders.size()) || (since > 20 * 30 && aboard >= 2)) {
+					raidShip.orderMove(raidTarget, false);
+					raidStage = 2;
+					raidStageSince = match.playTicks;
+					com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: Hearth air raid away with {} aboard", aboard);
+				} else if (since > 20 * 50) {
+					raidShip.unload();
+					attackers.removeAll(raiders);
+					raiders.clear();
+					raidStage = 0;
+					nextRaid = match.playTicks + 20 * 90;
+				}
+			}
+			case 2 -> {
+				double d = Math.hypot(raidShip.pos().x - raidTarget.x, raidShip.pos().z - raidTarget.z);
+				if (d < 5 || (raidShip.order == Unit.Order.IDLE && d < 12) || since > 20 * 90) {
+					raidShip.unload();
+					for (Unit r : raiders) if (r.alive()) r.orderMove(raidTarget, true);
+					raidsDropped++;
+					com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: Hearth air raid dropped {} at {} {}", raiders.size(), (int) raidTarget.x, (int) raidTarget.z);
+					Building yard = f.constructionYard();
+					raidShip.orderMove(yard != null ? yard.center() : f.basePos, false);
+					raidStage = 3;
+					raidStageSince = match.playTicks;
+				}
+			}
+			default -> {
+				if (raidShip.order == Unit.Order.IDLE || since > 20 * 90) {
+					raidStage = 0;
+					raiders.clear();
+					nextRaid = match.playTicks + 20 * 150;
+				}
+			}
+		}
+	}
+
+	/** A Tap (or else any Blight building) as far from the Heart as possible: the soft spot. */
+	private Vec3 raidTargetPick() {
+		Faction enemy = f.enemy();
+		Building heart = enemy.constructionYard();
+		Vec3 home = heart != null ? heart.center() : enemy.basePos;
+		if (home == null) return null;
+		Building best = null;
+		double bestScore = -1;
+		for (Building b : enemy.buildings) {
+			if (b.destroyed || b.type.isWall()) continue;
+			double score = b.distanceTo(home) + (b.type == BuildingType.TAP ? 40 : 0);
+			if (score > bestScore) {
+				bestScore = score;
+				best = b;
+			}
+		}
+		return best != null ? best.approachPoint(f.basePos != null ? f.basePos : best.center()) : null;
 	}
 
 	/** Hearth: once established, throw a wall across the approach from the enemy base, with a gate-gap in the middle. */
@@ -290,6 +405,7 @@ public class AiCommander {
 			int depots = f.count(BuildingType.DEPOT);
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
 			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
+			if (f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;

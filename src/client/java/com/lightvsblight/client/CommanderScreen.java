@@ -770,6 +770,10 @@ public class CommanderScreen extends Screen {
 					labels.add("Unload (U)");
 					tips.add("Set everyone down on the ground below.");
 					actions.add(() -> sendSelected("unload", 0, 0, 0, -1, -1));
+				} else if (ClientMatch.side == Side.HEARTH && counts.keySet().stream().anyMatch(UnitType::canBeLoaded)) {
+					labels.add("Board (L)");
+					tips.add("Walk to your nearest airship and climb aboard. You can also right-click an airship.");
+					actions.add(() -> sendSelected("load", 0, 0, 0, -1, -1));
 				}
 				if (counts.containsKey(UnitType.COPPER_GOLEM)) {
 					labels.add("Harvest (H)");
@@ -952,6 +956,11 @@ public class CommanderScreen extends Screen {
 		MatchView.UnitEntry ue = u >= 0 ? ClientMatch.unit(u) : null;
 		if (ue != null && !ClientMatch.mine(ue.side())) {
 			sendSelected("attack", 0, 0, 0, u, -1);
+			return;
+		}
+		if (ue != null && ue.type() == UnitType.AIRSHIP.ordinal() && !ClientMatch.selectedUnits.contains(u)) {
+			// right-click your own airship with infantry selected: walk over and climb aboard
+			sendSelected("board", 0, 0, 0, u, -1);
 			return;
 		}
 		int b = buildingAt(mx, my);

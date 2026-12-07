@@ -1585,11 +1585,50 @@ public class Match {
 				}
 			}
 			case "load" -> {
+				boolean anyShip = false;
 				for (Unit ship : selected) {
 					if (ship.type.role != UnitType.Role.TRANSPORT) continue;
+					anyShip = true;
 					int loaded = ship.loadNearby(selected);
 					announce(f, loaded > 0 ? loaded + " unit" + (loaded == 1 ? "" : "s") + " boarded" : "Nothing to load: bring infantry within 10 blocks of the airship", "");
 				}
+				if (!anyShip) {
+					// only infantry selected: send them to the nearest airship of ours
+					Unit ship = null;
+					double best = Double.MAX_VALUE;
+					for (Unit s : f.units) {
+						if (s.type.role != UnitType.Role.TRANSPORT || !s.alive() || selected.isEmpty()) continue;
+						double d = s.pos().distanceTo(selected.get(0).pos());
+						if (d < best) {
+							best = d;
+							ship = s;
+						}
+					}
+					if (ship == null) {
+						announce(f, "You have no airship to board", "");
+					} else {
+						int n = 0;
+						for (Unit u : selected) {
+							if (u.type.canBeLoaded()) {
+								u.orderBoard(ship);
+								n++;
+							}
+						}
+						announce(f, n > 0 ? n + " unit" + (n == 1 ? "" : "s") + " heading for the airship" : "Only infantry can board an airship", "");
+					}
+				}
+			}
+			case "board" -> {
+				Unit ship = unitById(a.target());
+				if (ship == null || ship.faction != f || ship.type.role != UnitType.Role.TRANSPORT) return;
+				int n = 0;
+				for (Unit u : selected) {
+					if (u.type.canBeLoaded()) {
+						u.orderBoard(ship);
+						n++;
+					}
+				}
+				if (n == 0) announce(f, "Only infantry can board an airship", "");
 			}
 			case "unload" -> {
 				for (Unit ship : selected) if (ship.type.role == UnitType.Role.TRANSPORT) ship.unload();

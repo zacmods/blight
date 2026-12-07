@@ -151,7 +151,17 @@ public class Unit {
 		stopMoving();
 	}
 
+	/** Walk to this airship and climb aboard (right-click your airship with infantry selected). */
+	public void orderBoard(Unit ship) {
+		orderMove(ship.pos(), false);
+		boardShip = ship;
+	}
+
+	/** The airship we're walking to, or null. Any new order cancels it. */
+	public Unit boardShip;
+
 	private void clearTargets() {
+		boardShip = null;
 		targetUnit = null;
 		targetBuilding = null;
 		fightUnit = null;
@@ -163,6 +173,7 @@ public class Unit {
 
 	public void tick() {
 		if (mob.isPassenger()) return; // riding in an airship: nothing to do until unloaded
+		if (boardShip != null) tickBoarding();
 		if (type.isFlyer()) tickFlight();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
@@ -770,6 +781,37 @@ public class Unit {
 		}
 		if (loaded > 0) Fx.sound(level(), pos(), SoundEvents.HAPPY_GHAST_AMBIENT, 2f, 1.2f);
 		return loaded;
+	}
+
+	/** Takes one unit aboard if there's room and it's close enough. */
+	public boolean board(Unit u) {
+		cargo.removeIf(c -> !c.alive() || !c.mob.isPassenger());
+		if (cargo.size() >= 4 || u == this || !u.alive() || !u.type.canBeLoaded() || u.mob.isPassenger()) return false;
+		if (Math.hypot(u.pos().x - pos().x, u.pos().z - pos().z) > 10) return false;
+		if (!u.mob.startRiding(mob, true, false)) return false;
+		cargo.add(u);
+		u.orderStop();
+		Fx.sound(level(), pos(), SoundEvents.HAPPY_GHAST_AMBIENT, 2f, 1.2f);
+		return true;
+	}
+
+	private void tickBoarding() {
+		Unit ship = boardShip;
+		if (!ship.alive() || order != Order.MOVE) {
+			boardShip = null;
+			return;
+		}
+		double d = Math.hypot(ship.pos().x - pos().x, ship.pos().z - pos().z);
+		if (d < 4.5) {
+			if (!ship.board(this)) {
+				boardShip = null;
+				orderStop();
+				if (ship.cargo.size() >= 4) match.announce(faction, "The airship is full (4 units)", "");
+			}
+		} else if (match.tick % 20 == 0 && ship.pos().distanceTo(dest) > 3) {
+			// the ship moved: follow it
+			orderBoard(ship);
+		}
 	}
 
 	/** Set everyone down on the ground below the ship. */

@@ -196,6 +196,9 @@ public final class MatchManager {
 			for (String p : unitProblems) problems.append(p).append("; ");
 			if (gatePlaced && m.gateToggles == 0) problems.append("the test gate never closed on an enemy; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST: gate toggles={}", m.gateToggles);
+			Faction hf = m.faction(Side.HEARTH);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: hearth air raids dropped={} dock={} airships={}", hf.ai != null ? hf.ai.raidsDropped : -1,
+					hf.count(BuildingType.GHAST_DOCK), hf.countUnits(UnitType.AIRSHIP));
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
 			int hs = score(m.faction(Side.HEARTH)), bs = score(m.faction(Side.BLIGHT));
 			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} hearth={} blight={} ratio={} winner={}", SELFTEST_SEED, hs, bs,

@@ -44,7 +44,8 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Space | Jump to your base |
 | Backspace | Jump to the last attack alert |
 | Tab | Switch sidebar between Structures and Units |
-| L / U | Airship: load nearby infantry / unload |
+| L / U | Airship selected: load nearby infantry / unload. Infantry selected: walk to the nearest airship and board |
+| Right-click your airship | Selected infantry walk over and board it |
 | V | See-through trees: only when in the way (default), all trees near the camera, or off |
 | [ / ] | Nudge the click-picking FOV correction if clicks land off-target |
 | Esc | Cancel / deselect / close the commander view (K reopens it) |
@@ -62,7 +63,7 @@ Click **Wall** in the Structures tab, click where the wall starts, then click wh
 
 - **Siege Golem** (Golem Forge): towering copper artillery. Long range, splash damage, wrecks buildings.
 - **Mounted Lancer** (Stables): fast cavalry.
-- **Ghast Airship** (Ghast Dock): carries four infantry over walls, water and cliffs. Select it, press L to load, fly, press U to unload.
+- **Ghast Airship** (Ghast Dock): carries four infantry over walls, water and cliffs. Select it and press L to load nearby infantry (or select infantry and right-click the airship), fly, press U to unload. The AI uses airships to drop squads on far-off Blight Taps.
 - **Phantom** (Coven): night-only flyer that swoops over walls. It can only be summoned at night and burns at dawn.
 - **Web Nest** (Blight defense): slows Hearth units within 10 blocks and keeps three Cave Spiders (poison bite) hatched.
 
