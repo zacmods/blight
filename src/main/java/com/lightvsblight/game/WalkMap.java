@@ -1,0 +1,113 @@
+package com.lightvsblight.game;
+
+/**
+ * A walkability survey of the battlefield, taken once when it's generated. Two neighbouring columns connect when
+ * their ground differs by at most one block (a mob can step up or down it both ways). The largest connected
+ * region is "the playable board": bases, fields and crystals are all placed inside it, so every harvester can get
+ * from its Depot to a field and back.
+ */
+public class WalkMap {
+	private final Match match;
+	private final int size;
+	private final int[] height;
+	private final int[] comp;
+	private int mainComp = -1;
+	private int mainSize;
+
+	public WalkMap(Match match) {
+		this.match = match;
+		this.size = Match.SIZE;
+		this.height = new int[size * size];
+		this.comp = new int[size * size];
+	}
+
+	private int idx(int x, int z) {
+		return (x - match.x0) * size + (z - match.z0);
+	}
+
+	public void build() {
+		for (int x = 0; x < size; x++) {
+			for (int z = 0; z < size; z++) {
+				int wx = match.x0 + x, wz = match.z0 + z;
+				// A tree trunk or boulder makes its column much higher than its neighbours, which already keeps it
+				// out of the walkable region.
+				height[x * size + z] = match.groundBlockY(wx, wz);
+			}
+		}
+		java.util.Arrays.fill(comp, -1);
+		int[] queue = new int[size * size];
+		int label = 0;
+		for (int start = 0; start < size * size; start++) {
+			if (comp[start] != -1) continue;
+			int head = 0, tail = 0, count = 0;
+			queue[tail++] = start;
+			comp[start] = label;
+			while (head < tail) {
+				int c = queue[head++];
+				count++;
+				int cx = c / size, cz = c % size;
+				for (int d = 0; d < 4; d++) {
+					int nx = cx + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = cz + (d == 2 ? 1 : d == 3 ? -1 : 0);
+					if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
+					int n = nx * size + nz;
+					if (comp[n] != -1 || Math.abs(height[n] - height[c]) > 1) continue;
+					comp[n] = label;
+					queue[tail++] = n;
+				}
+			}
+			if (count > mainSize) {
+				mainSize = count;
+				mainComp = label;
+			}
+			label++;
+		}
+	}
+
+	/** True when this column belongs to the main walkable region. */
+	public boolean reachable(int x, int z) {
+		if (!match.inArena(x, z)) return false;
+		return comp[idx(x, z)] == mainComp;
+	}
+
+	public int height(int x, int z) {
+		return height[idx(x, z)];
+	}
+
+	/** Fraction of the board in the main region (logged by the self-test). */
+	public double coverage() {
+		return mainSize / (double) (size * size);
+	}
+
+	/** Fraction of columns within radius r of (x, z) that are reachable. */
+	public double reachableShare(int x, int z, int r) {
+		int ok = 0, all = 0;
+		for (int dx = -r; dx <= r; dx++) {
+			for (int dz = -r; dz <= r; dz++) {
+				if (dx * dx + dz * dz > r * r) continue;
+				all++;
+				if (reachable(x + dx, z + dz)) ok++;
+			}
+		}
+		return all == 0 ? 0 : ok / (double) all;
+	}
+
+	/**
+	 * Nearest spot to (nx, nz) whose surroundings are mostly reachable, for a Starshard field.
+	 * Falls back to the nominal spot if nothing better turns up.
+	 */
+	public int[] goodFieldSpot(int nx, int nz) {
+		for (double need : new double[]{0.85, 0.7, 0.5}) {
+			for (int r = 0; r <= 48; r += 2) {
+				int steps = Math.max(1, r * 3);
+				for (int a = 0; a < steps; a++) {
+					double ang = a * Math.PI * 2 / steps;
+					int x = nx + (int) Math.round(Math.cos(ang) * r), z = nz + (int) Math.round(Math.sin(ang) * r);
+					if (!match.inArena(x - 10, z - 10) || !match.inArena(x + 10, z + 10)) continue;
+					if (!reachable(x, z)) continue;
+					if (reachableShare(x, z, 6) >= need) return new int[]{x, z};
+				}
+			}
+		}
+		return new int[]{nx, nz};
+	}
+}

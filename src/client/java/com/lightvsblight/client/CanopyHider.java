@@ -29,6 +29,9 @@ public final class CanopyHider {
 
 	public static Mode mode = Mode.AUTO;
 	private static final Map<Long, BlockState> hidden = new HashMap<>();
+	/** When each hidden leaf was last in the way (ms). Leaves only come back after being clear of every sight line for a while. */
+	private static final Map<Long, Long> lastWanted = new HashMap<>();
+	private static final long LINGER_MS = 3000;
 	private static final int FLAGS = 2 | 16; // tell the renderer, skip neighbour shape updates
 	private static final int MAX_CHANGES = 600;
 
@@ -79,13 +82,18 @@ public final class CanopyHider {
 			if (cursor != null) clearRay(level, eye, cursor.add(0, 0.5, 0), wanted, m);
 		}
 
-		// Put back leaves that are no longer in the way.
+		long now = System.currentTimeMillis();
+		for (long k : wanted) lastWanted.put(k, now);
+
+		// Put back leaves that have been out of the way for a few seconds (no flicker as units walk about).
 		int changes = 0;
 		Iterator<Map.Entry<Long, BlockState>> it = hidden.entrySet().iterator();
 		while (it.hasNext() && changes < MAX_CHANGES) {
 			Map.Entry<Long, BlockState> e = it.next();
-			if (wanted.contains(e.getKey())) continue;
+			Long seen = lastWanted.get(e.getKey());
+			if (seen != null && now - seen < LINGER_MS) continue;
 			restore(level, view, e.getKey(), e.getValue());
+			lastWanted.remove(e.getKey());
 			it.remove();
 			changes++;
 		}
@@ -106,7 +114,10 @@ public final class CanopyHider {
 		return level.getBlockState(p).is(BlockTags.LEAVES);
 	}
 
-	/** Collect every leaf block along the line from target to eye, plus its sideways neighbours (a hole, not a pinprick). */
+	/**
+	 * Collect the leaves along the line from target to eye: a fully cleared core one block around the line, then a
+	 * checkerboard-thinned ring around that, so the hole fades out at its edges instead of ending in a hard wall.
+	 */
 	private static void clearRay(ClientLevel level, Vec3 eye, Vec3 target, Set<Long> out, BlockPos.MutableBlockPos m) {
 		Vec3 d = eye.subtract(target);
 		double len = d.length();
@@ -118,8 +129,10 @@ public final class CanopyHider {
 			p = p.add(step);
 			if (p.y > target.y + 40) break; // canopies don't go that high above the ground
 			int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
-			for (int dx = -1; dx <= 1; dx++) {
-				for (int dz = -1; dz <= 1; dz++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					boolean core = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+					if (!core && ((x + dx + y + z + dz) & 1) != 0) continue;
 					m.set(x + dx, y, z + dz);
 					if (isLeaf(level, m)) out.add(m.asLong());
 				}
@@ -147,6 +160,7 @@ public final class CanopyHider {
 			for (Map.Entry<Long, BlockState> e : hidden.entrySet()) restore(mc.level, ClientMatch.view, e.getKey(), e.getValue());
 		}
 		hidden.clear();
+		lastWanted.clear();
 	}
 
 	public static boolean hasHidden() {
@@ -156,5 +170,6 @@ public final class CanopyHider {
 	/** Forget everything without touching the world (it's being unloaded anyway). */
 	public static void forget() {
 		hidden.clear();
+		lastWanted.clear();
 	}
 }

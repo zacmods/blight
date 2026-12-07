@@ -66,6 +66,8 @@ public class StarshardField {
 			boolean dup = false;
 			for (BlockPos q : picked) if (q.getX() == x && q.getZ() == z) dup = true;
 			if (dup) continue;
+			// only where a golem can actually walk up to it
+			if (match.walk != null && !match.walk.reachable(x, z)) continue;
 			int gy = match.groundBlockY(x, z);
 			BlockPos ground = new BlockPos(x, gy, z);
 			BlockState gs = level.getBlockState(ground);

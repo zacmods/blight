@@ -63,6 +63,8 @@ public class Match {
 	private int prepTimer;
 
 	public final Territory territory;
+	/** Walkability survey of the board, taken at setup. */
+	public WalkMap walk;
 	public final List<Building> buildings = new ArrayList<>();
 	public final List<StarshardField> fields = new ArrayList<>();
 	private final Map<Integer, Unit> unitsByEntity = new HashMap<>();
@@ -200,6 +202,9 @@ public class Match {
 	private void setupBattlefield() {
 		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
 		baseY = surfaceY(cx, cz);
+		walk = new WalkMap(this);
+		walk.build();
+		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region", Math.round(walk.coverage() * 100));
 		Vec3 hearthBase = findBaseSite(cx - 92, cz, BuildingType.TOWN_HALL);
 		Vec3 blightBase = findBaseSite(cx + 92, cz, BuildingType.HEART);
 		faction(Side.HEARTH).basePos = withSurface(hearthBase);
@@ -207,7 +212,9 @@ public class Match {
 
 		int[][] fieldOffsets = {{-70, 44}, {70, -44}, {-18, -62}, {18, 62}};
 		for (int i = 0; i < fieldOffsets.length; i++) {
-			int fx = cx + fieldOffsets[i][0], fz = cz + fieldOffsets[i][1];
+			// Move the field onto ground both armies can walk to (no fields stranded on cliffs or across ravines).
+			int[] spot = walk.goodFieldSpot(cx + fieldOffsets[i][0], cz + fieldOffsets[i][1]);
+			int fx = spot[0], fz = spot[1];
 			int gy = groundBlockY(fx, fz);
 			StarshardField field = new StarshardField(i, new BlockPos(fx, gy, fz));
 			field.generate(this, random);
@@ -265,7 +272,9 @@ public class Match {
 							}
 						}
 					}
-					if (!wet && hi - lo <= maxSteep) return new Vec3(x + 0.5, 0, z + 0.5);
+					// the yard's front door and the escort area must be on the main walkable region
+					boolean connected = walk == null || (walk.reachable(x, z + half + 2) && walk.reachableShare(x, z + half + 6, 4) > 0.6);
+					if (!wet && hi - lo <= maxSteep && connected) return new Vec3(x + 0.5, 0, z + 0.5);
 				}
 			}
 		}

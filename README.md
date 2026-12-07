@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.4)
+# Light vs. Blight (v0.5)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -85,6 +85,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 ## Changelog
 
+- **v0.5**: playable-board check: the battlefield is surveyed for walkable ground at setup, and bases, Starshard fields and every crystal are placed where units can actually walk to them (no fields stranded on cliffs or across ravines). See-through trees no longer flicker: cleared leaves stay cleared for 3 seconds, and holes fade out at the edges.
 - **v0.4**: gates; the Blight now earns Starshard from the creep it covers (shown in the sidebar), so burning back its creep hurts its economy; Siege Golem, Mounted Lancer, Ghast Airship (transport), Phantom; Web Nest defense with Cave Spiders; Stables and Ghast Dock buildings; the AI uses the new buildings and units; compact sidebar so the bigger rosters fit.
 - **v0.3**: units take initiative: idle fighters attack enemies near their post, come to the aid of attacked allies and defend buildings under attack, then return to their post; units on a move order shoot anything in range as they walk; Clerics walk to hurt allies, Engineers to damaged buildings and golems; Copper Golems run home when attacked. See-through trees in the commander view (leaves between the camera and your units fade out, client-side only); clicks pass through canopies.
 - **v0.2**: Hearth walls; Greedy Roots and field dormancy; cheaper zombies, skeletons and spiders; Blight gets 25% of a kill's cost back; the Blight AI builds its second Tap sooner; the Hearth AI walls off its approach; the self-test plays three maps and scores both sides.

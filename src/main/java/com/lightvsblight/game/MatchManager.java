@@ -162,6 +162,15 @@ public final class MatchManager {
 				if (peakBuildings[side.ordinal()] < 4) problems.append(side).append(" peaked at ").append(peakBuildings[side.ordinal()]).append(" buildings; ");
 			}
 			if (m.deliveries == 0) problems.append("no Starshard was ever delivered; ");
+			for (StarshardField field : m.fields) {
+				int reachable = 0;
+				for (net.minecraft.core.BlockPos c : field.crystals) if (m.walk.reachable(c.getX(), c.getZ())) reachable++;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: field {} has {} crystals, {} reachable", field.index, field.crystals.size(), reachable);
+				if (field.crystals.size() < 8 || reachable < field.crystals.size()) problems.append("field ").append(field.index).append(" is not fully reachable; ");
+			}
+			for (Faction f : m.factions()) {
+				if (f.basePos != null && !m.walk.reachable((int) Math.floor(f.basePos.x), (int) Math.floor(f.basePos.z) + 8)) problems.append(f.side).append(" base is off the walkable region; ");
+			}
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
