@@ -51,6 +51,10 @@ public class Unit {
 	private int fleeUntil;
 	/** Flyers: where we're heading (null = hover in place). */
 	private Vec3 flyGoal;
+	/** Ground-unit stuck recovery while walking somewhere. */
+	private Vec3 lastProgressPos;
+	private int noProgressTicks;
+	private int unstickAttempts;
 	/** Airship: units on board. */
 	public final java.util.List<Unit> cargo = new java.util.ArrayList<>();
 
@@ -623,8 +627,11 @@ public class Unit {
 		if (pos().distanceToSqr(to.x, pos().y, to.z) <= reach * reach) {
 			stopMoving();
 			pathGoal = null;
+			noProgressTicks = 0;
+			unstickAttempts = 0;
 			return true;
 		}
+		if (!type.isFlyer() && unstuck()) return false;
 		navigate(to);
 		return false;
 	}
@@ -658,6 +665,45 @@ public class Unit {
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
 			mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0);
 		}
+	}
+
+	/**
+	 * If we've been trying to walk somewhere without getting anywhere for a few seconds, sidestep; after a few
+	 * failed sidesteps, hop to the nearest open ground. Returns true while a recovery move is in progress.
+	 */
+	private boolean unstuck() {
+		Vec3 p = pos();
+		if (lastProgressPos == null || p.distanceTo(lastProgressPos) > 1.0) {
+			lastProgressPos = p;
+			noProgressTicks = 0;
+			return false;
+		}
+		if (++noProgressTicks < 80) return false;
+		noProgressTicks = 0;
+		unstickAttempts++;
+		if (unstickAttempts <= 3) {
+			double ang = match.tick * 2.39996; // golden-angle spread so each attempt tries a new direction
+			double sx = p.x + Math.cos(ang) * 4, sz = p.z + Math.sin(ang) * 4;
+			mob.getNavigation().moveTo(sx, match.surfaceY((int) Math.floor(sx), (int) Math.floor(sz)), sz, 1.0);
+			pathGoal = null;
+			repathTimer = 30;
+			return true;
+		}
+		unstickAttempts = 0;
+		for (int r = 2; r <= 6; r++) {
+			for (int a = 0; a < 8; a++) {
+				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 4) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 4) * r);
+				int y = match.surfaceY(x, z);
+				if (Math.abs(y - p.y) <= 3 && level().getBlockState(new net.minecraft.core.BlockPos(x, y, z)).isAir()
+						&& level().getBlockState(new net.minecraft.core.BlockPos(x, y + 1, z)).isAir()
+						&& level().getBlockState(new net.minecraft.core.BlockPos(x, y + 2, z)).isAir()) {
+					mob.teleportTo(x + 0.5, y, z + 0.5);
+					pathGoal = null;
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private void stopMoving() {

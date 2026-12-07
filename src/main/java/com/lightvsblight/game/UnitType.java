@@ -124,7 +124,7 @@ public enum UnitType {
 
 	/** Size multiplier (vanilla scale attribute). */
 	public double scale() {
-		return this == SIEGE_GOLEM ? 2.4 : 1.0;
+		return this == SIEGE_GOLEM ? 2.0 : 1.0;
 	}
 
 	/** Splash radius for area attacks (0 = single target). */
