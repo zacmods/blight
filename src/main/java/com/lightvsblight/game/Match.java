@@ -463,6 +463,7 @@ public class Match {
 	public Unit spawnUnit(Faction f, UnitType type, Vec3 at) {
 		Mob mob = type.entityType().create(level, EntitySpawnReason.COMMAND);
 		if (mob == null) return null;
+		if (!type.isFlyer()) at = walkableNear(at);
 		int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
 		mob.snapTo(new Vec3(at.x, surfaceY(bx, bz) + (type.isFlyer() ? Unit.cruiseHeight(type) : 0), at.z));
 		if (type.isFlyer()) mob.setNoAi(true);
@@ -490,6 +491,28 @@ public class Match {
 		if (type == UnitType.LANCER) mountRider(mob);
 		if (type.role == UnitType.Role.HARVESTER) u.orderHarvest();
 		return u;
+	}
+
+	/** Nearest point on the walkable board (so nothing spawns on a tree trunk or a cliff ledge). */
+	public Vec3 walkableNear(Vec3 at) {
+		if (walk == null) return at;
+		int x0c = (int) Math.floor(at.x), z0c = (int) Math.floor(at.z);
+		if (walk.reachable(x0c, z0c) && !isTreeColumn(x0c, z0c)) return at;
+		for (int r = 1; r <= 8; r++) {
+			for (int dx = -r; dx <= r; dx++) {
+				for (int dz = -r; dz <= r; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+					int x = x0c + dx, z = z0c + dz;
+					if (walk.reachable(x, z) && !isTreeColumn(x, z)) return new Vec3(x + 0.5, at.y, z + 0.5);
+				}
+			}
+		}
+		return at;
+	}
+
+	private boolean isTreeColumn(int x, int z) {
+		BlockState s = level.getBlockState(new BlockPos(x, surfaceY(x, z) - 1, z));
+		return s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES);
 	}
 
 	/** Cosmetic riders (the lancer on its horse), keyed by the mount's entity id. They're not units themselves. */
