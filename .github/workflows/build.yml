@@ -55,3 +55,71 @@ jobs:
         with:
           name: selftest-log-${{ matrix.seed }}
           path: selftest.log
+
+  screenshots:
+    # Runs a real client on a virtual display against a dedicated server, plays a skirmish with the AI on both
+    # sides, and grabs the screen at set moments. The pictures land on the "screens" branch.
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick xdotool mesa-utils libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      - name: Play and capture
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          DISPLAY: ':99'
+        run: |
+          chmod +x gradlew
+          ./gradlew classes --console=plain -q
+          mkdir -p shots run-shots-server run-shots-client
+          echo "eula=true" > run-shots-server/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nenforce-secure-profile=false\nspawn-protection=0\n" > run-shots-server/server.properties
+          printf "onboardAccessibility:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:10\nsimulationDistance:8\ntutorialStep:none\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\nguiScale:2\n" > run-shots-client/options.txt
+          Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
+          sleep 2
+          glxinfo -B | head -20 || true
+          (timeout -k 30 1200 ./gradlew runShotserver --console=plain --no-daemon > shots/server.log 2>&1 || true) &
+          for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
+          grep -m1 "Done (" shots/server.log || { tail -50 shots/server.log; }
+          (timeout -k 30 1100 ./gradlew runShotclient --console=plain --no-daemon > shots/client.log 2>&1 || true) &
+          CLIENT=$!
+          sleep 20
+          xdotool mousemove 800 450 || true
+          seen=""
+          for i in $(seq 1 2200); do
+            for name in $(grep -o "LVB SHOT [0-9A-Za-z_]*" shots/client.log | awk '{print $3}'); do
+              case " $seen " in *" $name "*) ;; *)
+                xdotool mousemove 800 450 || true
+                import -window root "shots/$name.png" && echo "captured $name"
+                seen="$seen $name";;
+              esac
+            done
+            grep -q "LVB SHOTS DONE" shots/client.log && break
+            kill -0 $CLIENT 2>/dev/null || break
+            sleep 0.5
+          done
+          import -window root shots/zz_last.png || true
+          pkill -f runShotserver || true
+          pkill -f java || true
+          grep -E "LVB SHOT|ERROR|Exception|GL|OpenGL|Vulkan|renderer" shots/client.log | head -80
+          grep -E "LVB|ERROR|Exception" shots/server.log | head -40
+      - name: Publish screenshots to the screens branch
+        if: always()
+        run: |
+          cd shots
+          git init -q
+          git checkout -q -b screens
+          echo "Screenshots from ${{ github.sha }} (run ${{ github.run_id }})" > README.md
+          git add -A
+          git -c user.name="lvb-ci" -c user.email="ci@users.noreply.github.com" commit -qm "Screenshots for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" screens

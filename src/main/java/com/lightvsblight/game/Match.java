@@ -233,7 +233,7 @@ public class Match {
 		command("time set 1000");
 
 		for (Faction f : factions.values()) {
-			if (f.commander == null) {
+			if (f.commander == null || MatchManager.AUTOPILOT) {
 				f.ai = new AiCommander(this, f);
 				f.ai.deployAtStart();
 			}

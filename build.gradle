@@ -23,6 +23,20 @@ loom {
 			vmArg "-Dlvb.selftest.seed=${project.findProperty('lvb.seed') ?: '42'}"
 			runDir "run-selftest"
 		}
+		shotserver {
+			server()
+			name = "Shot Server"
+			vmArg "-Dlvb.shots=hearth"
+			vmArg "-Dlvb.autopilot=true"
+			runDir "run-shots-server"
+		}
+		shotclient {
+			client()
+			name = "Shot Client"
+			vmArg "-Dlvb.clienttest=true"
+			programArgs "--quickPlayMultiplayer", "localhost:25565", "--width", "1600", "--height", "900"
+			runDir "run-shots-client"
+		}
 	}
 
 	mods {

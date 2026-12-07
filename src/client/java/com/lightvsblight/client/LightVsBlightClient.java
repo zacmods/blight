@@ -70,6 +70,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			ClientShots.tick(mc);
 			while (OPEN_COMMANDER.consumeClick()) {
 				if (ClientMatch.active && !(mc.gui.screen() instanceof CommanderScreen)) {
 					mc.gui.setScreen(new CommanderScreen());

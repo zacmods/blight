@@ -48,6 +48,12 @@ public final class MatchManager {
 	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	private static int selftestTicks;
+	/** Screenshot run (CI): -Dlvb.shots=hearth starts a skirmish for the first player to join. */
+	private static final String SHOTS = System.getProperty("lvb.shots", "");
+	/** The AI also plays the human's side, so a watcher sees a base grow (screenshot runs). */
+	public static final boolean AUTOPILOT = Boolean.getBoolean("lvb.autopilot");
+	private static ServerPlayer shotsPlayer;
+	private static int shotsDelay = -1;
 	private static final int[] peakBuildings = new int[2];
 	private static boolean sawTap;
 	private static Unit passerby;
@@ -77,7 +83,16 @@ public final class MatchManager {
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (shotsDelay > 0 && --shotsDelay == 0 && shotsPlayer != null) {
+				Side side = Side.byName(SHOTS);
+				String err = start(shotsPlayer, side != null ? side : Side.HEARTH);
+				LightVsBlight.LOGGER.info("LVB SHOTS: skirmish started {}", err == null ? "ok" : err);
+			}
 			if (current == null) return;
+			if (!SHOTS.isEmpty() && current.phase == Match.Phase.PLAYING) {
+				if (current.playTicks == 20 * 200) current.command("time set 14000");
+				if (current.playTicks == 20 * 260) current.command("time set 1000");
+			}
 			try {
 				current.tick();
 			} catch (Throwable t) {
@@ -98,6 +113,10 @@ public final class MatchManager {
 			ServerPlayer player = handler.getPlayer();
 			boolean inMatch = current != null && current.commanders.containsKey(player.getUUID());
 			if (!inMatch) restore(server, player);
+			if (!SHOTS.isEmpty() && current == null && shotsDelay < 0) {
+				shotsPlayer = player;
+				shotsDelay = 60;
+			}
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

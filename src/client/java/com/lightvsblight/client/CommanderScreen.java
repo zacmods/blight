@@ -110,7 +110,7 @@ public class CommanderScreen extends Screen {
 		if (held[2]) right -= speed;
 		if (held[3]) right += speed;
 		// edge scrolling
-		int edge = 3;
+		int edge = ClientShots.freezeEdgeScroll() ? -100 : 3;
 		if (mouseX <= edge) right -= speed;
 		if (mouseX >= this.width - edge - 1) right += speed;
 		if (mouseY <= edge) up += speed;
