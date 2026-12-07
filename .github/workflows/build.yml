@@ -83,7 +83,7 @@ jobs:
           ./gradlew classes --console=plain -q
           mkdir -p shots run-shots-server run-shots-client
           echo "eula=true" > run-shots-server/eula.txt
-          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nenforce-secure-profile=false\nspawn-protection=0\n" > run-shots-server/server.properties
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nenforce-secure-profile=false\nspawn-protection=0\nwhite-list=false\nenforce-whitelist=false\n" > run-shots-server/server.properties
           printf "onboardAccessibility:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:10\nsimulationDistance:8\ntutorialStep:none\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\nguiScale:2\n" > run-shots-client/options.txt
           Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
           sleep 2
@@ -100,7 +100,17 @@ jobs:
             for name in $(grep -o "LVB SHOT [0-9A-Za-z_]*" shots/client.log | awk '{print $3}'); do
               case " $seen " in *" $name "*) ;; *)
                 xdotool mousemove 800 450 || true
-                import -window root "shots/$name.png" && echo "captured $name"
+                W=$(xdotool search --name "Minecraft" | head -1)
+                before=$(ls run-shots-client/screenshots 2>/dev/null | wc -l)
+                [ -n "$W" ] && xdotool windowfocus --sync "$W" 2>/dev/null
+                xdotool key F2 || true
+                for k in $(seq 1 20); do
+                  after=$(ls run-shots-client/screenshots 2>/dev/null | wc -l)
+                  [ "$after" -gt "$before" ] && break
+                  sleep 0.25
+                done
+                newest=$(ls -t run-shots-client/screenshots/*.png 2>/dev/null | head -1)
+                if [ -n "$newest" ] && [ "$after" -gt "$before" ]; then cp "$newest" "shots/$name.png" && echo "captured $name"; else echo "no screenshot for $name"; import -window root "shots/$name-x11.png" || true; fi
                 seen="$seen $name";;
               esac
             done
@@ -108,7 +118,7 @@ jobs:
             kill -0 $CLIENT 2>/dev/null || break
             sleep 0.5
           done
-          import -window root shots/zz_last.png || true
+          cp run-shots-client/logs/latest.log shots/client-latest.log 2>/dev/null || true
           pkill -f runShotserver || true
           pkill -f java || true
           grep -E "LVB SHOT|ERROR|Exception|GL|OpenGL|Vulkan|renderer" shots/client.log | head -80
