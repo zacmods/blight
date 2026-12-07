@@ -1250,13 +1250,15 @@ public class Match {
 
 	public int gateToggles;
 	/** Creep cells per Starshard per second: the creep drinks from the land it covers. */
-	public static final double CREEP_PER_SHARD = 300.0;
+	public static final double CREEP_PER_SHARD = 450.0;
+	/** Most the creep can earn per second, however far it spreads. */
+	public static final double CREEP_INCOME_CAP = 5.0;
 	private double creepIncomeCarry;
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
 		if (blight.constructionYard() == null) return;
-		creepIncomeCarry += territory.creepCount() / CREEP_PER_SHARD;
+		creepIncomeCarry += Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD);
 		int whole = (int) creepIncomeCarry;
 		blight.shards += whole;
 		creepIncomeCarry -= whole;
@@ -1264,7 +1266,7 @@ public class Match {
 
 	/** Blight income from creep, per minute (shown in the sidebar). */
 	public int creepIncomePerMinute() {
-		return (int) Math.round(territory.creepCount() / CREEP_PER_SHARD * 60);
+		return (int) Math.round(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD) * 60);
 	}
 
 	private void setGate(Building b, boolean closed) {
