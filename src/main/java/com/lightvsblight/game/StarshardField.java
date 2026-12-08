@@ -130,7 +130,7 @@ public class StarshardField {
 		setBlock(match.level, i);
 		Vec3 at = Vec3.atCenterOf(crystals.get(i));
 		Fx.burst(match.level, ParticleTypes.END_ROD, at, 6, 0.3, 0.05);
-		Fx.sound(match.level, at, SoundEvents.AMETHYST_CLUSTER_BREAK, 2.0f, 1.2f);
+		Fx.sound(match.level, at, SoundEvents.AMETHYST_CLUSTER.breakSound().orElseThrow().value(), 2.0f, 1.2f);
 		return VALUE;
 	}
 

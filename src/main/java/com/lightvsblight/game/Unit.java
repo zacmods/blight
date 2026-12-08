@@ -389,7 +389,7 @@ public class Unit {
 					Fx.sound(level, eye, SoundEvents.CROSSBOW_SHOOT, 1.5f, 1.0f);
 				}
 				case SNOW_GOLEM -> {
-					Fx.line(level, ParticleTypes.ITEM_SNOWBALL, eye, aim, 0.7);
+					Fx.line(level, ParticleTypes.SNOWFLAKE, eye, aim, 0.7);
 					Fx.sound(level, eye, SoundEvents.SNOW_GOLEM_SHOOT, 1.5f, 1.0f);
 				}
 				case WITCH -> {
@@ -412,7 +412,7 @@ public class Unit {
 			ServerLevel lv = level();
 			Fx.line(lv, ParticleTypes.SMOKE, eye.add(0, 1.5, 0), aim.add(0, 4, 0), 1.0);
 			Fx.line(lv, ParticleTypes.FLAME, aim.add(0, 4, 0), aim, 0.8);
-			Fx.sound(lv, eye, SoundEvents.DISPENSER_LAUNCH, 3f, 0.6f);
+			Fx.sound(lv, eye, SoundEvents.DISPENSER_LAUNCH.value(), 3f, 0.6f);
 			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
 			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
 			double r = type.splash();

@@ -26,7 +26,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelResource;
@@ -414,7 +415,7 @@ public final class MatchManager {
 				for (int i = 0; i <= 6; i++) {
 					for (int j = 0; j <= 6; j++) {
 						int x = ox + 16 + i * 37, z = oz + 16 + j * 37;
-						int h = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+						int h = surfaceHeight(gen, x, z, level, rs);
 						samples++;
 						if (h > sea + 1) land++;
 						sum += h;
@@ -516,5 +517,14 @@ public final class MatchManager {
 		p.remove(k + ".pitch");
 		p.remove(k + ".mode");
 		storeRestore(server, p);
+	}
+
+	/** Height of the first air block above generated terrain (what WORLD_SURFACE_WG reported before 26.4 removed getBaseHeight). */
+	private static int surfaceHeight(ChunkGenerator gen, int x, int z, LevelHeightAccessor heights, RandomState rs) {
+		NoiseColumn column = gen.getBaseColumn(x, z, heights, rs);
+		for (int y = heights.getMaxY(); y >= heights.getMinY(); y--) {
+			if (!column.getBlock(y).isAir()) return y + 1;
+		}
+		return heights.getMinY();
 	}
 }
