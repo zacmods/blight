@@ -279,12 +279,14 @@ public class AiCommander {
 					if (field != lastTapTarget) {
 						lastTapTarget = field;
 						nodesAtTargetStart = f.count(BuildingType.HEART_NODE);
+						// each node carries the creep roughly 9 blocks further; allow a few spare
+						nodeBudget = (int) Math.ceil(creepGap(field) / 9.0) + 3;
 					}
 					// A Tap that found no spot means the creep only grazes the field: push another node in.
 					boolean tapBlocked = blockedUntil.getOrDefault(t, 0) > match.playTicks;
 					if (!creepReaches(field) || tapBlocked) {
 						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
-						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= 5) {
+						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= nodeBudget) {
 							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
 							if (MatchManager.DIAG) diagnoseField(field);
 							blockedUntil.remove(t);
@@ -292,7 +294,7 @@ public class AiCommander {
 							continue;
 						}
 						// let the last node's creep grow out before reaching further
-						if (f.count(BuildingType.HEART_NODE) < 14 && blockedUntil.getOrDefault(BuildingType.HEART_NODE, 0) <= match.playTicks
+						if (f.count(BuildingType.HEART_NODE) < 18 && blockedUntil.getOrDefault(BuildingType.HEART_NODE, 0) <= match.playTicks
 								&& !match.territory.stillSpreading(f)) {
 							return BuildingType.HEART_NODE;
 						}
@@ -308,6 +310,21 @@ public class AiCommander {
 			if (f.canBuild(extra) && f.shards > 1500) return extra;
 		}
 		return null;
+	}
+
+	private int nodeBudget = 5;
+
+	/** How far the nearest creep is from a field's core (blocks). */
+	private double creepGap(StarshardField field) {
+		int cx = field.core.getX(), cz = field.core.getZ();
+		double nearest = 120;
+		for (int dx = -100; dx <= 100; dx += 2) {
+			for (int dz = -100; dz <= 100; dz += 2) {
+				double d = Math.hypot(dx, dz);
+				if (d < nearest && match.territory.isCreep(cx + dx, cz + dz)) nearest = d;
+			}
+		}
+		return nearest;
 	}
 
 	/** Test runs: why the creep couldn't get to a field. */
@@ -327,8 +344,8 @@ public class AiCommander {
 				}
 			}
 		}
-		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT gives up on field {} for now; nearest creep {} blocks from the core at {} {}",
-				field.index, (int) nearest, nx, nz);
+		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT gives up on field {} for now after {} nodes; nearest creep {} blocks from the core at {} {}",
+				field.index, nodeBudget, (int) nearest, nx, nz);
 		if (nearest == Double.MAX_VALUE) return;
 		for (int step = 1; step <= 6; step++) {
 			double t = step / 6.0;
