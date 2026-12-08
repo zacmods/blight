@@ -817,6 +817,9 @@ public class Match {
 	// =================================================================== buildings
 
 	/** Returns null when the spot is fine, otherwise the reason it isn't. */
+	/** How close to a Meteor Core a Tap has to be (it can't sit on the crystals, so the ring is 8 to 12 blocks out). */
+	public static final int TAP_RANGE = 12;
+
 	public String canPlace(Faction f, BuildingType type, int cx, int cz) {
 		int minX = cx - type.sizeX / 2, minZ = cz - type.sizeZ / 2;
 		int maxX = minX + type.sizeX - 1, maxZ = minZ + type.sizeZ - 1;
@@ -858,8 +861,8 @@ public class Match {
 					if (!creepNear(cx, cz, 4)) return "Heart Nodes must touch the creep";
 				}
 				case TAP -> {
-					StarshardField field = fieldNear(cx, cz, 10);
-					if (field == null) return "A Tap must be within 10 blocks of a Meteor Core";
+					StarshardField field = fieldNear(cx, cz, TAP_RANGE);
+					if (field == null) return "A Tap must be within " + TAP_RANGE + " blocks of a Meteor Core";
 					if (tapFields.containsValue(field)) return "That field already has a Tap";
 					if (!creepNear(cx, cz, 6)) return "Spread creep to the field first (Heart Nodes)";
 				}
@@ -986,7 +989,7 @@ public class Match {
 		f.buildings.add(b);
 		b.rally = b.door().add(0, 0, 4);
 		if (type == BuildingType.TAP) {
-			StarshardField field = fieldNear(cx, cz, 10);
+			StarshardField field = fieldNear(cx, cz, TAP_RANGE);
 			if (field != null) tapFields.put(b, field);
 		}
 		Fx.sound(level, b.center(), f.side == Side.HEARTH ? SoundEvents.ANVIL_USE : SoundEvents.SCULK_BLOCK_SPREAD, 2.0f, 0.8f);

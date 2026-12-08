@@ -216,7 +216,7 @@ public class AiCommander {
 		if (f.side != Side.BLIGHT || !f.research.contains(Research.GREEDY_ROOTS)) return;
 		for (Building b : f.buildings) {
 			if (b.type != BuildingType.TAP || !b.complete) continue;
-			StarshardField field = match.fieldNear((int) b.centerX(), (int) b.centerZ(), 10);
+			StarshardField field = match.fieldNear((int) b.centerX(), (int) b.centerZ(), Match.TAP_RANGE);
 			if (field == null) continue;
 			boolean contested = false;
 			for (Unit u : f.enemy().units) {
@@ -239,10 +239,12 @@ public class AiCommander {
 							f.side, f.readyToPlace, spot[0], spot[1], tf == null ? "-" : tf.index, tf == null ? 0 : tf.core.getX(), tf == null ? 0 : tf.core.getZ(),
 							tf == null ? -1 : (int) Math.hypot(tf.core.getX() - spot[0], tf.core.getZ() - spot[1]), tf != null && creepReaches(tf));
 				}
+				if (f.readyToPlace == BuildingType.HEART_NODE && lastTapTarget != null) nodesTowardTarget++;
 				match.place(f, f.readyToPlace, spot[0], spot[1]);
 				f.readyToPlace = null;
 			} else {
 				// no room: get the money back and skip this type for a while
+				if (f.readyToPlace == BuildingType.TAP) tapMisses++;
 				if (com.lightvsblight.game.MatchManager.DIAG) com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} found no spot for {}", f.side, f.readyToPlace);
 				f.shards += f.readyToPlace.cost;
 				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 45);
@@ -278,7 +280,8 @@ public class AiCommander {
 					// Creep doesn't reach the field yet: grow a Heart Node toward it first.
 					if (field != lastTapTarget) {
 						lastTapTarget = field;
-						nodesAtTargetStart = f.count(BuildingType.HEART_NODE);
+						nodesTowardTarget = 0;
+						tapMisses = 0;
 						// each node carries the creep roughly 9 blocks further; allow a few spare
 						nodeBudget = (int) Math.ceil(creepGap(field) / 9.0) + 3;
 					}
@@ -286,7 +289,7 @@ public class AiCommander {
 					boolean tapBlocked = blockedUntil.getOrDefault(t, 0) > match.playTicks;
 					if (!creepReaches(field) || tapBlocked) {
 						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
-						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= nodeBudget) {
+						if (nodesTowardTarget >= nodeBudget || tapMisses >= 3) {
 							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
 							if (MatchManager.DIAG) diagnoseField(field);
 							blockedUntil.remove(t);
@@ -313,6 +316,8 @@ public class AiCommander {
 	}
 
 	private int nodeBudget = 5;
+	/** Heart Nodes placed while working toward the current Tap field, and Taps that found no spot there. */
+	private int nodesTowardTarget, tapMisses;
 
 	/** How far the nearest creep is from a field's core (blocks). */
 	private double creepGap(StarshardField field) {
@@ -365,7 +370,7 @@ public class AiCommander {
 			if (fieldBlockedUntil.getOrDefault(field, 0) > match.playTicks) continue;
 			boolean taken = false;
 			for (Building b : match.buildings) {
-				if (b.type == BuildingType.TAP && !b.destroyed && match.fieldNear((int) b.centerX(), (int) b.centerZ(), 10) == field) taken = true;
+				if (b.type == BuildingType.TAP && !b.destroyed && match.fieldNear((int) b.centerX(), (int) b.centerZ(), Match.TAP_RANGE) == field) taken = true;
 			}
 			if (taken) continue;
 			double d = field.distanceTo(f.basePos);
@@ -420,9 +425,9 @@ public class AiCommander {
 
 	private boolean creepReaches(StarshardField field) {
 		int cx = field.core.getX(), cz = field.core.getZ();
-		for (int dx = -10; dx <= 10; dx += 2)
-			for (int dz = -10; dz <= 10; dz += 2)
-				if (dx * dx + dz * dz <= 100 && match.creepNear(cx + dx, cz + dz, 4)) return true;
+		for (int dx = -12; dx <= 12; dx += 2)
+			for (int dz = -12; dz <= 12; dz += 2)
+				if (dx * dx + dz * dz <= 144 && match.creepNear(cx + dx, cz + dz, 4)) return true;
 		return false;
 	}
 
@@ -433,7 +438,7 @@ public class AiCommander {
 		return switch (type) {
 			case HEART -> true;
 			case HEART_NODE -> match.creepNear(cx, cz, 3);
-			case TAP -> match.fieldNear(cx, cz, 10) != null && match.creepNear(cx, cz, 5);
+			case TAP -> match.fieldNear(cx, cz, Match.TAP_RANGE) != null && match.creepNear(cx, cz, 5);
 			default -> match.territory.isCreep(cx, cz);
 		};
 	}

@@ -36,7 +36,7 @@ public enum BuildingType {
 	HEART_NODE(Side.BLIGHT, "Heart Node", 150, 6, 3, 3, 300, 0, 0, 11, 0, 0, 0, true,
 			"Spreads creep further. Must be placed on or next to creep."),
 	TAP(Side.BLIGHT, "Tap", 500, 12, 3, 3, 600, 0, 0, 8, 0, 0, 0, true,
-			"Roots into a Starshard field (place it within 10 blocks of a Meteor Core) and drinks ripe crystals sitting on creep."),
+			"Roots into a Starshard field (place it within 12 blocks of a Meteor Core) and drinks ripe crystals sitting on creep."),
 	GRAVEYARD(Side.BLIGHT, "Graveyard", 350, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,
 			"Raises Zombies and Skeletons. Researches Iron Helms."),
 	BROOD_NEST(Side.BLIGHT, "Brood Nest", 450, 12, 5, 5, 700, 0, 0, 0, 0, 0, 0, true,
