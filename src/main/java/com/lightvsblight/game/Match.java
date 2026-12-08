@@ -385,6 +385,7 @@ public class Match {
 			tickProduction(f);
 			tickSuperweapons(f);
 			if (f.ai != null && tick % 20 == 0 && phase == Phase.PLAYING) f.ai.tick();
+			if (MatchManager.DIAG && phase == Phase.PLAYING && playTicks % 600 == 300) logStatus(f);
 		}
 		tickDefenses();
 		tickStrikes();
@@ -1005,6 +1006,25 @@ public class Match {
 				u.anchor = new Vec3(out.x, y, out.z);
 			}
 		}
+	}
+
+	/** Test runs: what a faction has and what its harvesters are up to. */
+	private void logStatus(Faction f) {
+		java.util.Map<UnitType, Integer> units = new java.util.EnumMap<>(UnitType.class);
+		StringBuilder harvesters = new StringBuilder();
+		for (Unit u : f.units) {
+			if (!u.alive()) continue;
+			units.merge(u.type, 1, Integer::sum);
+			if (u.type.role == UnitType.Role.HARVESTER) {
+				harvesters.append(String.format(" [%s carry=%d field=%s crystal=%d at %d,%d,%d]", u.order, u.carry,
+						u.harvestTarget == null ? "-" : String.valueOf(u.harvestTarget.index), u.harvestIndex,
+						(int) u.pos().x, (int) u.pos().y, (int) u.pos().z));
+			}
+		}
+		java.util.Map<BuildingType, Integer> blds = new java.util.EnumMap<>(BuildingType.class);
+		for (Building b : f.buildings) if (!b.destroyed) blds.merge(b.type, 1, Integer::sum);
+		LightVsBlight.LOGGER.info("LVB STATUS t={}s {} shards={} units={} buildings={}{}", playTicks / 20, f.side, f.shards, units, blds,
+				harvesters.length() > 0 ? "\n  harvesters:" + harvesters : "");
 	}
 
 	private void onBuildingComplete(Building b) {

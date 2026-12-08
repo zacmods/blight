@@ -45,6 +45,8 @@ public final class MatchManager {
 
 	/** Headless self-test (CI): -Dlvb.selftest=true plays an AI-vs-AI match on a dedicated server, then stops it. */
 	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
+	/** Test runs log a status line every 30 seconds. */
+	public static final boolean DIAG = SELFTEST || !System.getProperty("lvb.shots", "").isEmpty();
 	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	private static int selftestTicks;
