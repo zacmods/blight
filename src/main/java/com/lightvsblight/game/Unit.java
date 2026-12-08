@@ -674,9 +674,18 @@ public class Unit {
 		if (!mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0)) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
-			mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0);
+			if (!mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
+				// The pathfinder found nothing at all (big mobs in tight spots): just walk straight at it.
+				noPathCount++;
+				Vec3 step = here.add(new Vec3(leg.x - here.x, 0, leg.z - here.z).normalize().scale(4));
+				mob.getMoveControl().setWantedPosition(step.x, match.surfaceY((int) Math.floor(step.x), (int) Math.floor(step.z)), step.z, 1.0);
+				repathTimer = 10;
+			}
 		}
 	}
+
+	/** Times the pathfinder found no path at all (diagnostics). */
+	public int noPathCount;
 
 	/**
 	 * If we've been trying to walk somewhere without getting anywhere for a few seconds, sidestep; after a few

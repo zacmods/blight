@@ -263,7 +263,7 @@ public class AiCommander {
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
 			if (f.count(t) < seen[t.ordinal()]) {
-				if (blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
+				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
@@ -273,14 +273,20 @@ public class AiCommander {
 						lastTapTarget = field;
 						nodesAtTargetStart = f.count(BuildingType.HEART_NODE);
 					}
-					if (!creepReaches(field)) {
+					// A Tap that found no spot means the creep only grazes the field: push another node in.
+					boolean tapBlocked = blockedUntil.getOrDefault(t, 0) > match.playTicks;
+					if (!creepReaches(field) || tapBlocked) {
 						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
 						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= 5) {
 							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
+							blockedUntil.remove(t);
 							lastTapTarget = null;
 							continue;
 						}
-						if (f.count(BuildingType.HEART_NODE) < 14) return BuildingType.HEART_NODE;
+						if (f.count(BuildingType.HEART_NODE) < 14 && blockedUntil.getOrDefault(BuildingType.HEART_NODE, 0) <= match.playTicks) {
+							return BuildingType.HEART_NODE;
+						}
+						continue;
 					}
 				}
 				return t;

@@ -277,7 +277,14 @@ public final class MatchManager {
 				Unit u = e.getKey();
 				double moved = Math.hypot(u.pos().x - e.getValue().x, u.pos().z - e.getValue().z);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: {} moved {} blocks (alive={}, y={})", u.type, String.format("%.1f", moved), u.alive(), (int) u.pos().y);
-				if (moved < 6 && u.alive()) unitProblems.add(u.type + " did not move when ordered");
+				if (moved < 6 && u.alive()) {
+					unitProblems.add(u.type + " did not move when ordered");
+					net.minecraft.core.BlockPos bp = u.mob.blockPosition();
+					LightVsBlight.LOGGER.info("LVB SELFTEST: {} stuck at {} order={} navDone={} noPath={} passengers={} vehicle={} feet={} head={} below={}",
+							u.type, bp.toShortString(), u.order, u.mob.getNavigation().isDone(), u.noPathCount,
+							u.mob.getPassengers().size(), u.mob.getVehicle() != null, u.mob.level().getBlockState(bp), u.mob.level().getBlockState(bp.above()),
+							u.mob.level().getBlockState(bp.below()));
+				}
 			}
 			if (testShip != null) {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: airship alive={} y={} cargo={}", testShip.alive(), (int) testShip.pos().y, testShip.cargo.size());
