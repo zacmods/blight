@@ -520,13 +520,19 @@ public final class MatchManager {
 		storeRestore(server, p);
 	}
 
-	/** Height of the first air block above generated terrain (what WORLD_SURFACE_WG reported before 26.4 removed getBaseHeight). */
+	/**
+	 * Height of the first air block above generated terrain: what getBaseHeight(WORLD_SURFACE_WG) reported
+	 * before 26.4 removed it. Since 26.4 noise settings have no default block, so the base column leaves
+	 * solid terrain as null (the surface rules fill it in later); null therefore counts as ground here.
+	 */
 	private static int surfaceHeight(ChunkGenerator gen, int x, int z, LevelHeightAccessor heights, RandomState rs) {
 		NoiseColumn column = gen.getBaseColumn(x, z, heights, rs);
-		for (int y = heights.getMaxY(); y >= heights.getMinY(); y--) {
-			BlockState state = column.getBlock(y); // null outside the generator's height range
-			if (state != null && !state.isAir()) return y + 1;
+		int bottom = Math.max(heights.getMinY(), gen.getMinY());
+		int top = Math.min(heights.getMaxY(), gen.getMinY() + gen.getGenDepth() - 1);
+		for (int y = top; y >= bottom; y--) {
+			BlockState state = column.getBlock(y);
+			if (state == null || !state.isAir()) return y + 1;
 		}
-		return heights.getMinY();
+		return bottom;
 	}
 }
