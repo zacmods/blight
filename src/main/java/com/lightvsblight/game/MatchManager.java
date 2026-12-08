@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.levelgen.NoiseColumn;
@@ -523,7 +524,8 @@ public final class MatchManager {
 	private static int surfaceHeight(ChunkGenerator gen, int x, int z, LevelHeightAccessor heights, RandomState rs) {
 		NoiseColumn column = gen.getBaseColumn(x, z, heights, rs);
 		for (int y = heights.getMaxY(); y >= heights.getMinY(); y--) {
-			if (!column.getBlock(y).isAir()) return y + 1;
+			BlockState state = column.getBlock(y); // null outside the generator's height range
+			if (state != null && !state.isAir()) return y + 1;
 		}
 		return heights.getMinY();
 	}
