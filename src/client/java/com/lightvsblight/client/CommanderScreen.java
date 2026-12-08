@@ -91,7 +91,7 @@ public class CommanderScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		// no blur, no dimming: the battlefield is the background
 	}
 
@@ -121,7 +121,10 @@ public class CommanderScreen extends Screen {
 	// =================================================================== drawing
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mx = (int) g.mouseX();
+		int my = (int) g.mouseY();
+		float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		CommanderCamera.lastPartialTick = partialTick;
 		this.mouseX = mx;
 		this.mouseY = my;
