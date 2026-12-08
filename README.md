@@ -1,21 +1,21 @@
 # Light vs. Blight (v0.5)
 
-A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
+A Command & Conquer-style RTS mode for Minecraft Java 26.4 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
 
 ## Build
 
-Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
+Requirements: **JDK 25** (Minecraft 26.4 needs Java 25).
 
 ```
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod jar ends up in `build/libs/light-vs-blight-0.1.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+The mod jar ends up in `build/libs/light-vs-blight-0.1.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.2+26.4 or newer) and Fabric Loader 0.20.1+.
 
 To test straight from the dev environment: `./gradlew runClient`.
 
-Versions live in `gradle.properties`. They match Fabric's official example mod for 26.3.
+Versions live in `gradle.properties`. They match Fabric's official example mod for 26.4.
 
 ## Play
 
