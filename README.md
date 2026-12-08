@@ -87,6 +87,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 ## Changelog
 
+- **v0.6**: infantry can board an airship by right-clicking it (or press L with infantry selected; the panel shows a Board button); the Hearth AI builds a Ghast Dock and flies squads onto far-off Blight Taps; gates can be locked shut for everyone; brighter nights in the commander view (brightness is raised to the top of the vanilla slider while the view is open and put back when you leave); wall health bars only appear on badly damaged segments; a backdrop behind the key hints; the Blight AI no longer stalls when its creep only grazes a field; units walk straight at their goal when the pathfinder finds no route.
 - **v0.5**: playable-board check: the battlefield is surveyed for walkable ground at setup, and bases, Starshard fields and every crystal are placed where units can actually walk to them (no fields stranded on cliffs or across ravines); powder snow on the battlefield is packed into solid snow so units don't sink and freeze. See-through trees no longer flicker: cleared leaves stay cleared for 3 seconds, and holes fade out at the edges.
 - **v0.4**: gates; the Blight now earns Starshard from the creep it covers (shown in the sidebar), so burning back its creep hurts its economy; Siege Golem, Mounted Lancer, Ghast Airship (transport), Phantom; Web Nest defense with Cave Spiders; Stables and Ghast Dock buildings; the AI uses the new buildings and units; compact sidebar so the bigger rosters fit.
 - **v0.3**: units take initiative: idle fighters attack enemies near their post, come to the aid of attacked allies and defend buildings under attack, then return to their post; units on a move order shoot anything in range as they walk; Clerics walk to hurt allies, Engineers to damaged buildings and golems; Copper Golems run home when attacked. See-through trees in the commander view (leaves between the camera and your units fade out, client-side only); clicks pass through canopies.
@@ -97,8 +98,10 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
+A third job, **screenshots**, starts a dedicated server and a real game client on a virtual display (software Vulkan), plays a skirmish with the AI on both sides, and has the client point the commander camera at a series of scenes (base, fields, forest canopy, night, battle, selections) and save a screenshot of each. The pictures and logs are pushed to the `screens` branch.
+
 ## Known gaps
 
-- The client side (camera, picking, sidebar) can't be exercised by the headless test. If clicks land off-target, use `[` and `]` in the commander view to correct the FOV.
+- The screenshot run checks how things look but doesn't click: if clicks land off-target, use `[` and `]` in the commander view to correct the FOV.
 - Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
-- In AI-vs-AI testing the Hearth currently tends to beat the Blight. Balance is a first pass.
+- Balance is still a first pass; AI-vs-AI scores swing with the map.
