@@ -102,7 +102,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 		if (id == null || id.isEmpty()) return;
 		try {
 			SoundEvent event = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.parse(id));
-			if (event != null) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1.0F, 1.0F));
+			if (event != null) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(event), 1.0F, 1.0F));
 		} catch (Exception ignored) {
 		}
 	}
