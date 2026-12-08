@@ -5,7 +5,7 @@ import com.lightvsblight.game.Match;
 import com.lightvsblight.game.MatchManager;
 import com.lightvsblight.game.Side;
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.context.CommandContext;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -35,12 +35,12 @@ public final class LvbCommands {
 								.then(Commands.literal("day").executes(ctx -> time(ctx, 1000)))
 								.then(Commands.literal("night").executes(ctx -> time(ctx, 14000))))
 						.then(Commands.literal("shards")
-								.then(Commands.argument("amount", IntegerArgumentType.integer(0, 1_000_000)).executes(ctx -> {
+								.then(Commands.argument("amount", IntegerArgument.integer(0, 1_000_000)).executes(ctx -> {
 									Match m = MatchManager.current();
 									ServerPlayer p = ctx.getSource().getPlayerOrException();
 									if (m == null || !m.commanders.containsKey(p.getUUID())) return 0;
 									Faction f = m.faction(m.commanders.get(p.getUUID()));
-									f.shards += IntegerArgumentType.getInteger(ctx, "amount");
+									f.shards += IntegerArgument.getInteger(ctx, "amount");
 									return Command.SINGLE_SUCCESS;
 								})))
 		));
