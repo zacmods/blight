@@ -68,23 +68,81 @@ public final class CommanderCamera {
 		height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, height + amount));
 	}
 
-	private static double groundY() {
+	private static double baseY() {
 		return ClientMatch.view != null ? ClientMatch.view.baseY : 70;
+	}
+
+	/** Ground level under the focus, eased so the camera glides over hills instead of jumping. */
+	private static double groundSmoothed = Double.NaN;
+	/** How much of the full camera arm is clear of terrain (0..1), eased the same way. */
+	private static double armSmoothed = 1.0;
+
+	private static double groundY() {
+		return Double.isNaN(groundSmoothed) ? baseY() : groundSmoothed;
+	}
+
+	/** Top of the solid ground (leaves don't count: the see-through canopy handles those). */
+	private static double terrainTop(ClientLevel level, double x, double z) {
+		int h = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+		return h <= level.getMinY() + 1 ? baseY() : h; // unloaded chunk
+	}
+
+	private static Vec3 fullEye(double ground) {
+		double back = height / Math.tan(Math.toRadians(PITCH));
+		Vec3 up = screenUp();
+		return new Vec3(focusX - up.x * back, ground + height, focusZ - up.z * back);
 	}
 
 	/** Where the eye goes for the current focus. */
 	public static Vec3 eyeTarget() {
-		double pitchRad = Math.toRadians(PITCH);
-		double back = height / Math.tan(pitchRad);
-		Vec3 up = screenUp();
-		return new Vec3(focusX - up.x * back, groundY() + height, focusZ - up.z * back);
+		double ground = groundY();
+		Vec3 focus = new Vec3(focusX, ground, focusZ);
+		return focus.add(fullEye(ground).subtract(focus).scale(armSmoothed));
+	}
+
+	/**
+	 * Follows the terrain: the camera height is measured from the ground under the focus, and if a ridge stands
+	 * between the camera and the focus the camera arm shortens (like a third-person camera) so it never ends up
+	 * inside a mountain.
+	 */
+	private static void followTerrain(ClientLevel level) {
+		double sum = 0;
+		int n = 0;
+		for (int dx = -4; dx <= 4; dx += 4) {
+			for (int dz = -4; dz <= 4; dz += 4) {
+				sum += terrainTop(level, focusX + dx, focusZ + dz);
+				n++;
+			}
+		}
+		double target = sum / n;
+		groundSmoothed = Double.isNaN(groundSmoothed) || Math.abs(target - groundSmoothed) > 60 ? target
+				: groundSmoothed + (target - groundSmoothed) * 0.2;
+
+		Vec3 focus = new Vec3(focusX, groundSmoothed, focusZ);
+		Vec3 arm = fullEye(groundSmoothed).subtract(focus);
+		double len = arm.length();
+		double allowed = 1.0;
+		for (int i = 4; i <= 20; i++) {
+			double t = i / 20.0;
+			Vec3 p = focus.add(arm.scale(t));
+			if (p.y < terrainTop(level, p.x, p.z) + 1.5) allowed = Math.min(allowed, t - 0.1);
+		}
+		allowed = Math.max(Math.min(1.0, 8.0 / Math.max(1, len)), allowed);
+		// pull in quickly when something gets in the way, ease back out slowly
+		armSmoothed += (allowed - armSmoothed) * (allowed < armSmoothed ? 0.5 : 0.1);
 	}
 
 	/** Called every client tick while the commander view is open. */
 	public static void apply(Minecraft mc) {
 		LocalPlayer player = mc.player;
 		if (player == null) return;
+		if (mc.level != null) followTerrain(mc.level);
 		Vec3 eye = eyeTarget();
+		if (mc.level != null) {
+			// never below the ground right under the camera
+			double floor = terrainTop(mc.level, eye.x, eye.z) + 2;
+			if (eye.y < floor) eye = new Vec3(eye.x, floor, eye.z);
+		}
 		double eyeHeight = player.getEyeHeight();
 		player.setPos(eye.x, eye.y - eyeHeight, eye.z);
 		player.setDeltaMovement(Vec3.ZERO);
