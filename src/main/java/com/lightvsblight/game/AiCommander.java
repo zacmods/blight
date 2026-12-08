@@ -233,10 +233,17 @@ public class AiCommander {
 			int[] spot = findSpot(f.readyToPlace);
 			if (spot != null) {
 				if (f.readyToPlace == BuildingType.PYLON) needPylon = false;
+				if (com.lightvsblight.game.MatchManager.DIAG && (f.readyToPlace == BuildingType.HEART_NODE || f.readyToPlace == BuildingType.TAP)) {
+					StarshardField tf = freeFieldForTap();
+					com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} placing {} at {} {}; target field {} core {} {} is {} blocks away, creep reaches it: {}",
+							f.side, f.readyToPlace, spot[0], spot[1], tf == null ? "-" : tf.index, tf == null ? 0 : tf.core.getX(), tf == null ? 0 : tf.core.getZ(),
+							tf == null ? -1 : (int) Math.hypot(tf.core.getX() - spot[0], tf.core.getZ() - spot[1]), tf != null && creepReaches(tf));
+				}
 				match.place(f, f.readyToPlace, spot[0], spot[1]);
 				f.readyToPlace = null;
 			} else {
 				// no room: get the money back and skip this type for a while
+				if (com.lightvsblight.game.MatchManager.DIAG) com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} found no spot for {}", f.side, f.readyToPlace);
 				f.shards += f.readyToPlace.cost;
 				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 45);
 				if (f.side == Side.HEARTH && f.readyToPlace != BuildingType.PYLON) needPylon = true;
@@ -279,6 +286,7 @@ public class AiCommander {
 						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
 						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= 5) {
 							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
+							if (MatchManager.DIAG) com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT gives up on field {} for now", field.index);
 							blockedUntil.remove(t);
 							lastTapTarget = null;
 							continue;
