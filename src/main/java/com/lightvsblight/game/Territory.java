@@ -58,6 +58,15 @@ public class Territory {
 		return creep.size();
 	}
 
+	/** True while a connected Heart Node's creep is still well short of its full size. */
+	public boolean stillSpreading(Faction f) {
+		for (CreepSource s : sources.values()) {
+			if (s.active && s.building.faction == f && s.building.type == BuildingType.HEART_NODE
+					&& s.radius < s.building.type.creepRadius * 0.75) return true;
+		}
+		return false;
+	}
+
 	public boolean isLit(double x, double z) {
 		for (LightZone l : lights) {
 			double dx = x - l.x(), dz = z - l.z();

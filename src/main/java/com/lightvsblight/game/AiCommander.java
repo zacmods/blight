@@ -286,12 +286,14 @@ public class AiCommander {
 						// Give up on a field after 5 nodes without reaching it (light in the way, cliffs, water).
 						if (f.count(BuildingType.HEART_NODE) - nodesAtTargetStart >= 5) {
 							fieldBlockedUntil.put(field, match.playTicks + 20 * 180);
-							if (MatchManager.DIAG) com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT gives up on field {} for now", field.index);
+							if (MatchManager.DIAG) diagnoseField(field);
 							blockedUntil.remove(t);
 							lastTapTarget = null;
 							continue;
 						}
-						if (f.count(BuildingType.HEART_NODE) < 14 && blockedUntil.getOrDefault(BuildingType.HEART_NODE, 0) <= match.playTicks) {
+						// let the last node's creep grow out before reaching further
+						if (f.count(BuildingType.HEART_NODE) < 14 && blockedUntil.getOrDefault(BuildingType.HEART_NODE, 0) <= match.playTicks
+								&& !match.territory.stillSpreading(f)) {
 							return BuildingType.HEART_NODE;
 						}
 						continue;
@@ -306,6 +308,37 @@ public class AiCommander {
 			if (f.canBuild(extra) && f.shards > 1500) return extra;
 		}
 		return null;
+	}
+
+	/** Test runs: why the creep couldn't get to a field. */
+	private void diagnoseField(StarshardField field) {
+		int cx = field.core.getX(), cz = field.core.getZ();
+		double nearest = Double.MAX_VALUE;
+		int nx = 0, nz = 0;
+		for (int dx = -40; dx <= 40; dx++) {
+			for (int dz = -40; dz <= 40; dz++) {
+				if (match.territory.isCreep(cx + dx, cz + dz)) {
+					double d = Math.hypot(dx, dz);
+					if (d < nearest) {
+						nearest = d;
+						nx = cx + dx;
+						nz = cz + dz;
+					}
+				}
+			}
+		}
+		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT gives up on field {} for now; nearest creep {} blocks from the core at {} {}",
+				field.index, (int) nearest, nx, nz);
+		if (nearest == Double.MAX_VALUE) return;
+		for (int step = 1; step <= 6; step++) {
+			double t = step / 6.0;
+			int x = (int) Math.round(nx + (cx - nx) * t), z = (int) Math.round(nz + (cz - nz) * t);
+			int y = match.groundBlockY(x, z);
+			net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(x, y, z);
+			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI:   {} {} ground={} y={} lit={} walk={} node: {} / tap: {}", x, z,
+					match.level.getBlockState(p).getBlock().getDescriptionId(), y, match.territory.isLit(x + 0.5, z + 0.5),
+					match.walk != null && match.walk.reachable(x, z), match.canPlace(f, BuildingType.HEART_NODE, x, z), match.canPlace(f, BuildingType.TAP, x, z));
+		}
 	}
 
 	private StarshardField freeFieldForTap() {
