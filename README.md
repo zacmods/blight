@@ -72,6 +72,16 @@ Click **Wall** in the Structures tab, click where the wall starts, then click wh
 
 Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks crystals at any stage (worth less each) and denies the field to the Hearth. Strip a field bare and it goes **dormant** for 2 minutes: nothing grows, and the creep over it withers away.
 
+### Fog of war
+
+On by default; `/lvb fog off` (or `on`) sets it for the next match.
+
+- Each side sees around its own units and buildings. Lantern Towers see 30 blocks, flyers see further, and the Blight also sees everything on its creep.
+- Ground you've never seen is dark; ground you've seen but can't see now is dimmed. Enemy units there aren't shown, on screen or on the minimap.
+- Enemy buildings stay on the map where you last saw them.
+- **Shrieker** (Blight, 250, needs a Graveyard): a watchtower that sees 44 blocks around it and screams, with an alert, when Hearth units come within 24 blocks.
+- The AI doesn't use fog: it knows where everything is, like the classic C&C AI.
+
 ### Testing helpers
 
 - `/lvb shards 5000` gives you Starshard.
@@ -87,6 +97,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 ## Changelog
 
+- **v0.7**: fog of war (see above) and the Blight Shrieker watchtower; build minutes cut so CI fits the free tier.
 - **v0.6**: infantry can board an airship by right-clicking it (or press L with infantry selected; the panel shows a Board button); the Hearth AI builds a Ghast Dock and flies squads onto far-off Blight Taps; gates can be locked shut for everyone; brighter nights in the commander view (brightness is raised to the top of the vanilla slider while the view is open and put back when you leave); wall health bars only appear on badly damaged segments; a backdrop behind the key hints; the Blight AI no longer stalls when its creep only grazes a field, lets each Heart Node's creep grow before reaching further, and gives up on a field it can't tap after a distance-based number of nodes; a Tap may now sit up to 12 blocks from a Meteor Core (was 10), which leaves a usable ring outside the crystals; units walk straight at their goal when the pathfinder finds no route.
 - **v0.5**: playable-board check: the battlefield is surveyed for walkable ground at setup, and bases, Starshard fields and every crystal are placed where units can actually walk to them (no fields stranded on cliffs or across ravines); powder snow on the battlefield is packed into solid snow so units don't sink and freeze. See-through trees no longer flicker: cleared leaves stay cleared for 3 seconds, and holes fade out at the edges.
 - **v0.4**: gates; the Blight now earns Starshard from the creep it covers (shown in the sidebar), so burning back its creep hurts its economy; Siege Golem, Mounted Lancer, Ghast Airship (transport), Phantom; Web Nest defense with Cave Spiders; Stables and Ghast Dock buildings; the AI uses the new buildings and units; compact sidebar so the bigger rosters fit.
@@ -102,6 +113,7 @@ A third job, **screenshots**, starts a dedicated server and a real game client o
 
 ## Known gaps
 
-- The screenshot run checks how things look but doesn't click: if clicks land off-target, use `[` and `]` in the commander view to correct the FOV.
+- The screenshot run checks how things look but doesn't click. In its screenshots the selection brackets line up with the mobs, so clicks should land; if they don't on your setup, `[` and `]` in the commander view correct the FOV.
+- The fog's darkening is worked out on a flat plane at the ground height under the camera, so on steep hills its edge can sit a few blocks off.
 - Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
 - Balance is still a first pass; AI-vs-AI scores swing with the map.
