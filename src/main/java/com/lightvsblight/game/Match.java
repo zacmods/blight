@@ -63,6 +63,7 @@ public class Match {
 	private int prepTimer;
 
 	public final Territory territory;
+	public final Vision vision;
 	/** Walkability survey of the board, taken at setup. */
 	public WalkMap walk;
 	public final List<Building> buildings = new ArrayList<>();
@@ -83,6 +84,7 @@ public class Match {
 		this.x0 = x0;
 		this.z0 = z0;
 		this.territory = new Territory(this);
+		this.vision = new Vision(this, MatchManager.fogOfWar);
 		for (Side s : Side.values()) factions.put(s, new Faction(this, s));
 	}
 
@@ -403,7 +405,11 @@ public class Match {
 		if (tick % 20 == 0) creepIncome();
 		if (tick % 40 == 0) purgeStrays();
 		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
-		if (tick % 10 == 0) sendViews();
+		if (tick % 10 == 0) {
+			vision.update();
+			tickShriekers();
+			sendViews();
+		}
 	}
 
 	private boolean computeNight() {
@@ -1379,6 +1385,30 @@ public class Match {
 		}
 	}
 
+	private final java.util.Map<Integer, Integer> lastShriek = new java.util.HashMap<>();
+
+	/** Shriekers scream (and point the Blight commander there) when Hearth units come close. */
+	private void tickShriekers() {
+		for (Building b : buildings) {
+			if (b.destroyed || !b.complete || b.type != BuildingType.SHRIEKER) continue;
+			Unit intruder = null;
+			for (Unit u : b.faction.enemy().units) {
+				if (u.alive() && u.pos().distanceTo(b.center()) < 24) {
+					intruder = u;
+					break;
+				}
+			}
+			if (intruder == null) continue;
+			if (tick - lastShriek.getOrDefault(b.id, -10000) < 20 * 20) continue;
+			lastShriek.put(b.id, tick);
+			Fx.sound(level, b.center(), SoundEvents.SCULK_SHRIEKER_SHRIEK, 3f, 1f);
+			level.sendParticles(ParticleTypes.SCULK_SOUL, true, true,
+					b.center().x, b.center().y + 5, b.center().z, 12, 0.4, 0.6, 0.4, 0.05);
+			announce(b.faction, "A Shrieker hears the Hearth nearby", "");
+			focusHint(b.faction, intruder.pos());
+		}
+	}
+
 	// =================================================================== messaging
 
 	public void announce(Faction f, String text, String sound) {
@@ -1444,10 +1474,12 @@ public class Match {
 		}
 		for (Faction any : factions.values()) {
 			for (Unit u : any.units) {
-				if (u.alive()) v.units.add(new MatchView.UnitEntry(u.mob.getId(), u.type.ordinal(), any.side.ordinal()));
+				if (!u.alive()) continue;
+				if (any != f && !vision.canSee(f.side, u.pos().x, u.pos().z)) continue; // in the fog
+				v.units.add(new MatchView.UnitEntry(u.mob.getId(), u.type.ordinal(), any.side.ordinal()));
 			}
 			for (Building b : any.buildings) {
-				if (b.destroyed) continue;
+				if (b.destroyed || !vision.knowsBuilding(f.side, b)) continue;
 				int status = !b.complete ? MatchView.BuildingEntry.STATUS_BUILDING : (b.active && !(b.faction.lowPower() && b.type.power < 0)) ? MatchView.BuildingEntry.STATUS_OK : MatchView.BuildingEntry.STATUS_OFFLINE;
 				float qp = b.queue.isEmpty() ? (b.researching != null ? b.researchProgress / b.researching.ticks : 0) : b.queueProgress / b.queue.peek().buildTicks;
 				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
@@ -1456,6 +1488,8 @@ public class Match {
 						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0)));
 			}
 		}
+		v.fog = vision.packed(f.side);
+		v.fogCells = vision.enabled ? vision.cells() : 0;
 		for (StarshardField field : fields) {
 			v.fields.add(new MatchView.FieldEntry(field.core.getX(), field.core.getY(), field.core.getZ(), field.ripeCount(), field.crystals.size(), field.isDormant(tick)));
 		}

@@ -256,6 +256,14 @@ public final class Structures {
 				t.fill(0, 4, 0, 6, 4, 6, Blocks.DARK_OAK_SLAB);
 				t.fill(2, 5, 2, 4, 5, 4, Blocks.STAINED_GLASS.purple());
 			}
+			case SHRIEKER -> {
+				t.floor(Blocks.DEEPSLATE);
+				t.fill(0, 1, 0, 2, 1, 2, Blocks.SCULK);
+				t.fill(1, 1, 1, 1, 4, 1, Blocks.DEEPSLATE_TILES);
+				t.set(1, 5, 1, Blocks.SCULK_SHRIEKER);
+				t.set(0, 2, 1, Blocks.SCULK_VEIN).set(2, 3, 1, Blocks.SCULK_VEIN);
+				t.set(0, 1, 0, Blocks.SCULK_SENSOR).set(2, 1, 2, Blocks.SCULK_SENSOR);
+			}
 			case DEEP_SHRIEKER -> {
 				t.floor(Blocks.DEEPSLATE_TILES);
 				t.fill(1, 1, 1, 3, 1, 3, Blocks.SCULK);

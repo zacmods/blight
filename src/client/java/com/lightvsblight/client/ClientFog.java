@@ -1,0 +1,45 @@
+package com.lightvsblight.client;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import com.lightvsblight.net.MatchView;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+
+/** Client side of the fog of war: which mobs to draw, and what to darken. */
+public final class ClientFog {
+	private ClientFog() {}
+
+	private static MatchView idsFor;
+	private static final Set<Integer> shown = new HashSet<>();
+
+	/** The fog is on for this match. */
+	public static boolean active() {
+		MatchView v = ClientMatch.view;
+		return ClientMatch.active && v != null && v.fogCells > 0 && v.fog.length > 0;
+	}
+
+	/** An enemy unit in the fog: the server left it out of our view, so don't draw it either. */
+	public static boolean hidden(Entity e) {
+		if (!active() || !(e instanceof Mob)) return false;
+		MatchView v = ClientMatch.view;
+		if (idsFor != v) {
+			shown.clear();
+			for (MatchView.UnitEntry u : v.units) shown.add(u.entityId());
+			idsFor = v;
+		}
+		if (shown.contains(e.getId())) return false;
+		// a lancer's rider goes with its horse
+		Entity vehicle = e.getVehicle();
+		if (vehicle != null && shown.contains(vehicle.getId())) return false;
+		return true;
+	}
+
+	/** 0 unexplored, 1 explored (seen before), 2 in sight. */
+	public static int at(double x, double z) {
+		MatchView v = ClientMatch.view;
+		return v == null ? 2 : v.fogAt(x, z);
+	}
+}

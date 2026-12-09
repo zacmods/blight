@@ -37,6 +37,18 @@ public class MatchView {
 	public final List<UnitEntry> units = new ArrayList<>();
 	public final List<BuildingEntry> buildings = new ArrayList<>();
 	public final List<FieldEntry> fields = new ArrayList<>();
+	/** Fog of war: fogCells x fogCells cells of 4 blocks, 2 bits each (0 unexplored, 1 explored, 2 visible). Empty = no fog. */
+	public byte[] fog = new byte[0];
+	public int fogCells;
+
+	/** Fog state at a world position: 0 unexplored, 1 explored, 2 visible (always 2 with fog off). */
+	public int fogAt(double x, double z) {
+		if (fogCells == 0 || fog.length == 0) return 2;
+		int cx = (int) Math.floor((x - arenaMinX) / 4.0), cz = (int) Math.floor((z - arenaMinZ) / 4.0);
+		if (cx < 0 || cz < 0 || cx >= fogCells || cz >= fogCells) return 0;
+		int i = cx * fogCells + cz;
+		return (fog[i >> 2] >> ((i & 3) * 2)) & 3;
+	}
 
 	/** One line per unit type being trained: how many are queued and the progress of the front one. */
 	public record QueueEntry(String unitType, int count, float progress) {}
@@ -126,6 +138,8 @@ public class MatchView {
 			buf.writeVarInt(f.total());
 			buf.writeBoolean(f.dormant());
 		}
+		buf.writeVarInt(fogCells);
+		buf.writeByteArray(fog);
 	}
 
 	public static MatchView read(RegistryFriendlyByteBuf buf) {
@@ -169,6 +183,8 @@ public class MatchView {
 		for (int i = 0; i < nf; i++) {
 			v.fields.add(new FieldEntry(buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
 		}
+		v.fogCells = buf.readVarInt();
+		v.fog = buf.readByteArray();
 		return v;
 	}
 

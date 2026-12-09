@@ -11,7 +11,10 @@
 		"main": ["com.lightvsblight.LightVsBlight"],
 		"client": ["com.lightvsblight.client.LightVsBlightClient"]
 	},
-	"mixins": ["lightvsblight.mixins.json"],
+	"mixins": [
+		"lightvsblight.mixins.json",
+		{"config": "lightvsblight.client.mixins.json", "environment": "client"}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

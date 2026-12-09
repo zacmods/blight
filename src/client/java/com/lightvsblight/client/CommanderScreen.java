@@ -134,6 +134,7 @@ public class CommanderScreen extends Screen {
 		cursorHit = overUi(mx, my) ? null : CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 
 		if (view != null) {
+			drawShroud(g, view);
 			drawWorldOverlays(g, mc, view);
 		}
 		drawDragBox(g);
@@ -616,10 +617,65 @@ public class CommanderScreen extends Screen {
 		}, () -> send(Net.ActionPayload.simple("cancel_unit", t.name())), tip));
 	}
 
+	/** Shroud colours: never seen, and seen before but out of sight now. */
+	private static final int SHROUD_DARK = 0xF00A0A0E, SHROUD_DIM = 0x66000000;
+
+	/**
+	 * Fog of war over the world: the screen is sampled on a coarse grid, each sample's ray is met with the ground
+	 * plane, and runs of samples in the same fog state are darkened together.
+	 */
+	private void drawShroud(GuiGraphicsExtractor g, MatchView view) {
+		if (!ClientFog.active() || basis == null) return;
+		final int step = 5;
+		int right = sidebarX();
+		double ground = CommanderCamera.groundLevel();
+		Vec3 eye = basis.eye();
+		for (int sy = 0; sy < this.height; sy += step) {
+			int runStart = 0, runColor = 0;
+			for (int sx = 0; sx <= right; sx += step) {
+				int color = 0;
+				if (sx < right) {
+					Vec3 dir = CommanderCamera.ray(basis, sx + step / 2.0, sy + step / 2.0, this.width, this.height);
+					if (dir.y < -0.01) {
+						double t = (eye.y - ground) / -dir.y;
+						int state = view.fogAt(eye.x + dir.x * t, eye.z + dir.z * t);
+						color = state == 0 ? SHROUD_DARK : state == 1 ? SHROUD_DIM : 0;
+					} else {
+						color = SHROUD_DARK; // looking at the horizon: beyond the arena
+					}
+				}
+				if (color != runColor) {
+					if (runColor != 0) g.fill(runStart, sy, Math.min(sx, right), Math.min(sy + step, this.height), runColor);
+					runStart = sx;
+					runColor = color;
+				}
+			}
+		}
+	}
+
 	private void drawMinimap(GuiGraphicsExtractor g, MatchView view, int x, int y, int size) {
 		g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF505860);
 		g.fill(x, y, x + size, y + size, 0xFF1C2A1C);
 		double scale = size / (double) view.arenaSize;
+		if (ClientFog.active()) {
+			// shroud on the minimap: runs down each column of cells
+			int n = view.fogCells;
+			double cell = size / (double) n;
+			for (int cx = 0; cx < n; cx++) {
+				int start = 0, prev = -1;
+				for (int cz = 0; cz <= n; cz++) {
+					int st = cz < n ? view.fogAt(view.arenaMinX + cx * 4 + 2, view.arenaMinZ + cz * 4 + 2) : -2;
+					if (st != prev) {
+						if (prev == 0 || prev == 1) {
+							g.fill(x + (int) (cx * cell), y + (int) (start * cell), x + (int) ((cx + 1) * cell), y + (int) (cz * cell),
+									prev == 0 ? 0xFF000000 : 0x70000000);
+						}
+						start = cz;
+						prev = st;
+					}
+				}
+			}
+		}
 		for (MatchView.FieldEntry f : view.fields) {
 			int fx = x + (int) ((f.x() - view.arenaMinX) * scale), fz = y + (int) ((f.z() - view.arenaMinZ) * scale);
 			g.fill(fx - 2, fz - 2, fx + 3, fz + 3, C_CRYSTAL);

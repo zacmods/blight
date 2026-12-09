@@ -31,6 +31,9 @@ public final class LvbCommands {
 							MatchManager.leave(p);
 							return Command.SINGLE_SUCCESS;
 						}))
+						.then(Commands.literal("fog")
+								.then(Commands.literal("on").executes(ctx -> fog(ctx, true)))
+								.then(Commands.literal("off").executes(ctx -> fog(ctx, false))))
 						.then(Commands.literal("time")
 								.then(Commands.literal("day").executes(ctx -> time(ctx, 1000)))
 								.then(Commands.literal("night").executes(ctx -> time(ctx, 14000))))
@@ -51,6 +54,7 @@ public final class LvbCommands {
 				"Light vs. Blight",
 				"/lvb skirmish hearth|blight - start a match against the AI",
 				"/lvb leave - end the match and go home",
+				"/lvb fog on|off - fog of war for the next match (on by default)",
 				"/lvb time day|night - (testing) change the time of day",
 				"/lvb shards <n> - (testing) give yourself Starshard",
 				"Press K in a match to reopen the commander view.")));
@@ -65,6 +69,12 @@ public final class LvbCommands {
 			return 0;
 		}
 		ctx.getSource().sendSystemMessage(Component.literal("Starting a skirmish as the " + side.displayName + "..."));
+		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int fog(CommandContext<CommandSourceStack> ctx, boolean on) {
+		MatchManager.fogOfWar = on;
+		ctx.getSource().sendSystemMessage(Component.literal("Fog of war is " + (on ? "on" : "off") + " for the next match."));
 		return Command.SINGLE_SUCCESS;
 	}
 

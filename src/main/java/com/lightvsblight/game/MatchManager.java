@@ -54,6 +54,8 @@ public final class MatchManager {
 	private static final String SHOTS = System.getProperty("lvb.shots", "");
 	/** The AI also plays the human's side, so a watcher sees a base grow (screenshot runs). */
 	public static final boolean AUTOPILOT = Boolean.getBoolean("lvb.autopilot");
+	/** Fog of war for new matches (/lvb fog on|off). */
+	public static boolean fogOfWar = !Boolean.getBoolean("lvb.nofog");
 	private static ServerPlayer shotsPlayer;
 	private static int shotsDelay = -1;
 	private static final int[] peakBuildings = new int[2];
@@ -198,6 +200,9 @@ public final class MatchManager {
 			for (String p : unitProblems) problems.append(p).append("; ");
 			if (gatePlaced && m.gateToggles == 0) problems.append("the test gate never closed on an enemy; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST: gate toggles={}", m.gateToggles);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: explored at the end hearth={}% blight={}%, shriekers={}",
+					Math.round(m.vision.exploredShare(Side.HEARTH) * 100), Math.round(m.vision.exploredShare(Side.BLIGHT) * 100),
+					m.faction(Side.BLIGHT).count(BuildingType.SHRIEKER));
 			Faction hf = m.faction(Side.HEARTH);
 			LightVsBlight.LOGGER.info("LVB SELFTEST: hearth air raids dropped={} dock={} airships={}", hf.ai != null ? hf.ai.raidsDropped : -1,
 					hf.count(BuildingType.GHAST_DOCK), hf.countUnits(UnitType.AIRSHIP));
@@ -221,6 +226,18 @@ public final class MatchManager {
 	private static void selftestNewUnits(Match m) {
 		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
 		Vec3 c = m.center();
+		if (m.playTicks == 20 * 20 && m.vision.enabled) {
+			// fog of war: the Hearth commander's view must leave out Blight units far from anything of the Hearth's
+			com.lightvsblight.net.MatchView hv = m.buildView(hearth);
+			int listed = 0;
+			for (com.lightvsblight.net.MatchView.UnitEntry e : hv.units) if (e.side() == Side.BLIGHT.ordinal()) listed++;
+			int alive = 0;
+			for (Unit u : blight.units) if (u.alive()) alive++;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: fog at 20s: Hearth view shows {} of {} Blight units, explored hearth={}% blight={}%",
+					listed, alive, Math.round(m.vision.exploredShare(Side.HEARTH) * 100), Math.round(m.vision.exploredShare(Side.BLIGHT) * 100));
+			if (alive > 0 && listed >= alive) unitProblems.add("fog of war didn't hide any Blight units at the start");
+			if (hv.fog.length == 0) unitProblems.add("fog of war sent no fog map");
+		}
 		if (m.playTicks == 120) {
 			Vec3 hb = hearth.basePos.add(0, 0, -16), bb = blight.basePos.add(0, 0, -16);
 			for (UnitType t : new UnitType[]{UnitType.SIEGE_GOLEM, UnitType.LANCER}) {

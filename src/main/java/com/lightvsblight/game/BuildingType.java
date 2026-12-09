@@ -47,6 +47,8 @@ public enum BuildingType {
 			"Defensive tower. Shoots Hearth units."),
 	COVEN(Side.BLIGHT, "Coven", 800, 18, 7, 7, 900, 0, 0, 0, 0, 0, 0, true,
 			"Summons Witches and Endermen."),
+	SHRIEKER(Side.BLIGHT, "Shrieker", 250, 10, 3, 3, 400, 0, 0, 0, 0, 0, 0, true,
+			"Watchtower. Sees 44 blocks around it through the fog, and screams when Hearth units come within 24 blocks."),
 	DEEP_SHRIEKER(Side.BLIGHT, "Deep Shrieker", 1200, 20, 5, 5, 900, 0, 0, 0, 0, 0, 0, true,
 			"Calls up a Warden from the Deep Dark (one at a time)."),
 	ECLIPSE_ALTAR(Side.BLIGHT, "Eclipse Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
@@ -102,7 +104,7 @@ public enum BuildingType {
 			case GOLEM_FORGE -> new BuildingType[]{DEPOT, MILITIA_HALL};
 			case BEACON_LANCE -> new BuildingType[]{GOLEM_FORGE};
 			case HEART_NODE, TAP, GRAVEYARD -> new BuildingType[]{HEART};
-			case BROOD_NEST, BONE_SPIRE -> new BuildingType[]{GRAVEYARD};
+			case BROOD_NEST, BONE_SPIRE, SHRIEKER -> new BuildingType[]{GRAVEYARD};
 			case COVEN -> new BuildingType[]{BROOD_NEST, TAP};
 			case DEEP_SHRIEKER, ECLIPSE_ALTAR -> new BuildingType[]{COVEN};
 			default -> new BuildingType[0];

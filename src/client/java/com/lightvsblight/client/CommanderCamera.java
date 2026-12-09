@@ -77,6 +77,11 @@ public final class CommanderCamera {
 	/** How much of the full camera arm is clear of terrain (0..1), eased the same way. */
 	private static double armSmoothed = 1.0;
 
+	/** Ground level the camera is working from (for flat-plane picking such as the fog overlay). */
+	public static double groundLevel() {
+		return groundY();
+	}
+
 	private static double groundY() {
 		return Double.isNaN(groundSmoothed) ? baseY() : groundSmoothed;
 	}

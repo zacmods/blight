@@ -35,7 +35,7 @@ public class AiCommander {
 	private static final BuildingType[] BLIGHT_ORDER = {
 			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST,
 			BuildingType.TAP, BuildingType.BONE_SPIRE, BuildingType.WEB_NEST,
-			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
+			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.SHRIEKER, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
 	public AiCommander(Match match, Faction f) {
