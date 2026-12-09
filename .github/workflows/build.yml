@@ -1,9 +1,26 @@
 name: Build
 
+# Actions minutes are limited on a private repo, so this runs lean:
+# - pushes to main/26.3 and pull requests build and self-test (docs-only changes are skipped)
+# - a newer push cancels the run still going on the same branch
+# - the screenshot run (about 13 minutes) only happens when asked: put [shots] in the commit
+#   message, or start the workflow by hand with "screenshots" ticked
 on:
   push:
+    branches: [main, '26.3']
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Also run the screenshot match
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -60,6 +77,7 @@ jobs:
     # Runs a real client on a virtual display against a dedicated server, plays a skirmish with the AI on both
     # sides, and grabs the screen at set moments. The pictures land on the "screens" branch.
     needs: build
+    if: ${{ inputs.screenshots || contains(github.event.head_commit.message, '[shots]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

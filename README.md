@@ -98,7 +98,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
-A third job, **screenshots**, starts a dedicated server and a real game client on a virtual display (software Vulkan), plays a skirmish with the AI on both sides, and has the client point the commander camera at a series of scenes (base, fields, forest canopy, night, battle, selections) and save a screenshot of each. The pictures and logs are pushed to the `screens` branch.
+A third job, **screenshots**, starts a dedicated server and a real game client on a virtual display (software Vulkan), plays a skirmish with the AI on both sides, and has the client point the commander camera at a series of scenes (base, fields, forest canopy, night, battle, selections) and save a screenshot of each. The pictures and logs are pushed to the `screens` branch. It takes about 13 minutes, so it only runs when a commit message contains `[shots]` or when the workflow is started by hand with **screenshots** ticked.
 
 ## Known gaps
 
