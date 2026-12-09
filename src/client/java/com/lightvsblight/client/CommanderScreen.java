@@ -163,7 +163,7 @@ public class CommanderScreen extends Screen {
 		// fields
 		for (MatchView.FieldEntry f : view.fields) {
 			double[] s = project(new Vec3(f.x() + 0.5, f.y() + 3.5, f.z() + 0.5));
-			if (s == null) continue;
+			if (s == null || s[0] > sidebarX() - 16) continue; // don't spill onto the sidebar
 			if (f.dormant()) {
 				g.centeredText(font, "dormant", (int) s[0], (int) s[1], C_DIM);
 			} else {
@@ -618,7 +618,6 @@ public class CommanderScreen extends Screen {
 	}
 
 	/** Shroud colours: never seen, and seen before but out of sight now. */
-	private static final int SHROUD_DARK = 0xF00A0A0E, SHROUD_DIM = 0x66000000;
 
 	/**
 	 * Fog of war over the world: the screen is sampled on a coarse grid, each sample's ray is met with the ground
@@ -628,26 +627,48 @@ public class CommanderScreen extends Screen {
 		if (!ClientFog.active() || basis == null) return;
 		final int step = 5;
 		int right = sidebarX();
+		int cols = (right + step - 1) / step, rows = (this.height + step - 1) / step;
 		double ground = CommanderCamera.groundLevel();
 		Vec3 eye = basis.eye();
-		for (int sy = 0; sy < this.height; sy += step) {
-			int runStart = 0, runColor = 0;
-			for (int sx = 0; sx <= right; sx += step) {
-				int color = 0;
-				if (sx < right) {
-					Vec3 dir = CommanderCamera.ray(basis, sx + step / 2.0, sy + step / 2.0, this.width, this.height);
-					if (dir.y < -0.01) {
-						double t = (eye.y - ground) / -dir.y;
-						int state = view.fogAt(eye.x + dir.x * t, eye.z + dir.z * t);
-						color = state == 0 ? SHROUD_DARK : state == 1 ? SHROUD_DIM : 0;
-					} else {
-						color = SHROUD_DARK; // looking at the horizon: beyond the arena
-					}
+		// darkness per sample: 0 in sight, 0.4 explored, 0.94 never seen
+		float[] dark = new float[cols * rows];
+		for (int r = 0; r < rows; r++) {
+			for (int c = 0; c < cols; c++) {
+				Vec3 dir = CommanderCamera.ray(basis, c * step + step / 2.0, r * step + step / 2.0, this.width, this.height);
+				float d = 0.94f; // above the horizon: beyond the arena
+				if (dir.y < -0.01) {
+					double t = (eye.y - ground) / -dir.y;
+					int state = view.fogAt(eye.x + dir.x * t, eye.z + dir.z * t);
+					d = state == 0 ? 0.94f : state == 1 ? 0.4f : 0f;
 				}
-				if (color != runColor) {
-					if (runColor != 0) g.fill(runStart, sy, Math.min(sx, right), Math.min(sy + step, this.height), runColor);
-					runStart = sx;
-					runColor = color;
+				dark[r * cols + c] = d;
+			}
+		}
+		// soften the edges (3x3 average), then draw runs of equal shade
+		for (int r = 0; r < rows; r++) {
+			int runStart = 0, runAlpha = 0;
+			for (int c = 0; c <= cols; c++) {
+				int alpha = 0;
+				if (c < cols) {
+					float sum = 0;
+					int n = 0;
+					for (int dr = -1; dr <= 1; dr++) {
+						for (int dc = -1; dc <= 1; dc++) {
+							int rr = r + dr, cc = c + dc;
+							if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+							sum += dark[rr * cols + cc];
+							n++;
+						}
+					}
+					alpha = Math.round(sum / n * 15) * 16; // 16 shades
+				}
+				if (alpha != runAlpha) {
+					if (runAlpha > 0) {
+						g.fill(runStart * step, r * step, Math.min(c * step, right), Math.min((r + 1) * step, this.height),
+								(Math.min(255, runAlpha) << 24) | 0x0A0A0E);
+					}
+					runStart = c;
+					runAlpha = alpha;
 				}
 			}
 		}
