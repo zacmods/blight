@@ -1,0 +1,89 @@
+# Light vs. Blight: notes for Claude
+
+A Command & Conquer-style RTS conversion of Minecraft, built as a Fabric mod. The owner (Zac) is a mod maker who
+tests hands-on and gives visual feedback. He prefers to get a build to play, then adjust. Read this file first;
+`README.md` has the player-facing rules and controls, and the design doc (a Claude Doc titled "Light vs. Blight —
+Minecraft RTS Design Doc", https://claude.ai/artifact/CfqjjHQ2ruLYaNoAFY2fVH) has the design and a per-version
+"Added in vX" decision table. Update both when you ship something.
+
+## Target
+
+- **Minecraft Java 26.3 only.** A 26.4 port was tried and dropped on purpose; don't port unless asked.
+- Fabric Loader 0.20.1, Fabric API 0.169.0+26.3, Loom 1.19-SNAPSHOT (plugin id `net.fabricmc.fabric-loom`),
+  Gradle 9.8.2, Java 25. Dependencies use `implementation`, not `modImplementation`. Unobfuscated Mojang names.
+- Loom `splitEnvironmentSourceSets`: server/common code in `src/main`, client code in `src/client`.
+- Mixin configs: `lightvsblight.mixins.json` (common: EntityAccessor, MobAccessor) and
+  `lightvsblight.client.mixins.json` (client: EntityRenderDispatcherMixin for fog of war).
+
+## How you build and test (important)
+
+The Claude workspace can't reach Mojang, Fabric or Maven servers, so **you can't compile locally**. Every
+compile and test runs in GitHub Actions on `zacmods/blight` (public repo, so minutes are free; it was made public
+after a private-repo billing limit stopped jobs). Push to `main`, then watch with
+`gh run list -R zacmods/blight` / `gh run view <id> -R zacmods/blight --json jobs` and read logs with
+`gh run view <id> --log` or `gh api repos/zacmods/blight/actions/jobs/<job id>/logs`. Artifact downloads are blocked
+from the workspace. GraphQL is blocked: use `gh api` REST. Branch deletes and repo settings changes are blocked: ask Zac.
+
+Workflow `.github/workflows/build.yml`:
+- **build**: `./gradlew build`, uploads the jar as `light-vs-blight` (that's what Zac downloads), and prints a few
+  client API signatures via `javap` (handy when you need an exact 26.3 method signature: add classes there).
+- **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
+  in a fresh random world. Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
+  `LVB STATUS` (every 30 s per faction) and `LVB AI:` diagnostic lines. The checks live in `MatchManager`.
+- **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
+  server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
+  steers the camera through ~20 scenes and saves PNGs via `Screenshot.grab(Minecraft, boolean)`. Results are
+  force-pushed to the `screens` branch: `git clone --depth 1 -b screens https://github.com/zacmods/blight.git`,
+  then view the PNGs with Read. Use this to check anything visual yourself before reporting.
+- Concurrency cancels a superseded run on the same branch; docs-only (`*.md`) pushes don't build.
+- A run takes ~11 min (build ~4, selftests ~10 in parallel, screenshots ~13).
+
+## 26.3 API names that bit us
+
+`Identifier`, `EntityTypes`, `GuiGraphicsExtractor` + `extractRenderState`/`extractBackground`,
+`minecraft.gui.setScreen()/screen()`, `PayloadTypeRegistry.serverboundPlay()/clientboundPlay()`, `KeyMappingHelper`
+with `SDLScancode` and `KeyMapping.Category.MISC`, `MouseButtonEvent`/`KeyEvent`, `level.dimension().identifier()`,
+`swing(hand, SwingAnimation)` (see `Fx.swing`), colour collections (`Blocks.WOOL.white()`,
+`Blocks.STAINED_GLASS.purple()`, `Items.HARNESS.white()`, `Blocks.COPPER_BLOCK.weathering().unaffected()`),
+`startRiding(entity, true, false)`, private `invulnerableTime` (EntityAccessor), world clocks
+(`level.dimensionType().defaultClock()` + `level.clockManager()`), `hurtServer(ServerLevel, DamageSource, float)`,
+`sendParticles(p, true, true, x, y, z, count, dx, dy, dz, speed)`, `level.getMinY()`, some `SoundEvents` are holders
+(`.value()`), `EntityRenderDispatcher.shouldRender(E, Frustum, double, double, double, float)`.
+The game options file uses `preferredGraphicsBackend`; the CI client runs on Vulkan (OpenGL has no GLX visual on Xvfb).
+
+## Architecture (server is authoritative)
+
+- `game/MatchManager`: match lifecycle, `/lvb` session, restore of the player's state, self-test, screenshot autostart.
+- `game/Match`: one skirmish in the `lightvsblight:arena` dimension (a 256x256 region at a far random offset,
+  forceloaded). Setup builds `WalkMap` (playable-board survey), picks base sites and Starshard fields, then ticks
+  factions, units, buildings, territory, vision, and sends a `MatchView` to the commander every 10 ticks.
+- Units are vanilla mobs with AI stripped (MobAccessor goal/target selectors + `brain.removeAllBehaviors()`),
+  driven by `Unit` (orders, idle initiative, harvesting, flight for flyers, stuck recovery). Flyers are NoAI and moved
+  by `setPos`.
+- `AiCommander`: build orders, production, attack waves, walls, Taps/Heart Nodes for the Blight, airship raids for
+  the Hearth. It ignores fog of war.
+- `Territory`: Blight creep (sculk, originals recorded and restored), light zones, dark zones.
+- `Vision`: fog of war, 4-block cells; `MatchView.fog` carries 2-bit cells; client `ClientFog` + mixin hide units.
+- `StarshardField`: crystals with a ripeness cycle, dormancy; `WalkMap.goodFieldSpot` keeps fields reachable.
+- Client: `CommanderScreen` (all UI, picking, orders), `CommanderCamera` (projection, terrain-following arm),
+  `CanopyHider` (client-side leaf hiding with 3 s linger), `NightSight` (gamma while the view is open), `ClientShots`.
+- `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
+
+## State at handoff (v0.7, Dec 2026)
+
+Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
+Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
+Shrieker watchtower, terrain-following camera, brighter nights. All three self-test seeds pass.
+
+Open / next candidates (ask Zac which he wants):
+- Balance: Hearth tends to lead (recent ratios 0.78 to 2.39).
+- Camels (last missing unit idea), tiers in the tech tree, hero mode, doctrines, the Nether as a third faction.
+- Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
+- Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).
+
+## Conventions
+
+- Commit to `main` with a descriptive message; end commits with the attribution lines the session provides.
+- Report to Zac in plain language: what changed, what to try, the run link for the jar. He tests in batches.
+- When the self-test fails on a new map, add diagnostics first (the `LVB AI:` / `LVB STATUS` style), read the
+  logs, then fix the cause; world seeds differ per run, so map-specific bugs show up as one failing seed.
