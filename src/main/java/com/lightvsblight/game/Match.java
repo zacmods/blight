@@ -510,17 +510,29 @@ public class Match {
 	public Vec3 walkableNear(Vec3 at) {
 		if (walk == null) return at;
 		int x0c = (int) Math.floor(at.x), z0c = (int) Math.floor(at.z);
-		if (walk.roomy(x0c, z0c) && !isTreeColumn(x0c, z0c)) return at;
-		for (int r = 1; r <= 8; r++) {
+		if (walk.roomy(x0c, z0c) && !isTreeColumn(x0c, z0c) && headroom(x0c, z0c, 4)) return at;
+		for (int r = 1; r <= 14; r++) {
 			for (int dx = -r; dx <= r; dx++) {
 				for (int dz = -r; dz <= r; dz++) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
 					int x = x0c + dx, z = z0c + dz;
-					if (walk.roomy(x, z) && !isTreeColumn(x, z)) return new Vec3(x + 0.5, at.y, z + 0.5);
+					if (walk.roomy(x, z) && !isTreeColumn(x, z) && headroom(x, z, 4)) return new Vec3(x + 0.5, at.y, z + 0.5);
 				}
 			}
 		}
 		return at;
+	}
+
+	/** Nothing to bump into for {@code blocks} blocks above the ground (tree canopies count: big units wedge under them). */
+	public boolean headroom(int x, int z, int blocks) {
+		int y = surfaceY(x, z);
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		for (int i = 0; i < blocks; i++) {
+			m.set(x, y + i, z);
+			BlockState s = level.getBlockState(m);
+			if (s.is(net.minecraft.tags.BlockTags.LEAVES) || !s.getCollisionShape(level, m).isEmpty()) return false;
+		}
+		return true;
 	}
 
 	private boolean isTreeColumn(int x, int z) {

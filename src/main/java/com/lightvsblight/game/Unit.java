@@ -710,13 +710,13 @@ public class Unit {
 			return true;
 		}
 		unstickAttempts = 0;
-		for (int r = 2; r <= 6; r++) {
-			for (int a = 0; a < 8; a++) {
-				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 4) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 4) * r);
+		// hop to the nearest open, walkable spot with room overhead for this unit (and its rider)
+		int need = Math.min(6, (int) Math.ceil(mob.getBbHeight()) + (mob.isVehicle() ? 2 : 0) + 1);
+		for (int r = 2; r <= 10; r++) {
+			for (int a = 0; a < 16; a++) {
+				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 8) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 8) * r);
 				int y = match.surfaceY(x, z);
-				if (Math.abs(y - p.y) <= 3 && level().getBlockState(new net.minecraft.core.BlockPos(x, y, z)).isAir()
-						&& level().getBlockState(new net.minecraft.core.BlockPos(x, y + 1, z)).isAir()
-						&& level().getBlockState(new net.minecraft.core.BlockPos(x, y + 2, z)).isAir()) {
+				if (Math.abs(y - p.y) <= 3 && match.headroom(x, z, need) && (match.walk == null || match.walk.reachable(x, z))) {
 					mob.teleportTo(x + 0.5, y, z + 0.5);
 					pathGoal = null;
 					return true;
