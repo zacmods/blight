@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.5)
+# Light vs. Blight (v0.8)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -85,18 +85,19 @@ On by default; `/lvb fog off` (or `on`) sets it for the next match.
 ### Testing helpers
 
 - `/lvb shards 5000` gives you Starshard.
-- `/lvb time day` / `/lvb time night` flips the clock. The arena shares the overworld's clock, so this changes your world's time too.
+- `/lvb time day` / `/lvb time night` flips the clock. The arena shares the overworld's clock, so your world's time moves during a match; it's put back when the match ends.
 
 ## How the rules work (v0.1)
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
 - **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap slowly drinks every ripe cluster sitting on creep in its field.
-- **Day/night:** undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
+- **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
 
+- **v0.8**: night always turns back into day (the match drives the clock itself, so a paused clock or the daylight cycle being off no longer leaves it stuck at night, and the Eclipse renews the night instead of jumping the clock); your world's time is restored after the match. The Ghast Airship is silent apart from its own sounds: a bell and creaking rigging when units board, creaks on unloading, sails flapping under way, splintering hull hits and a crash when it goes down (all with subtitles).
 - **v0.7**: fog of war (see above) and the Blight Shrieker watchtower; build minutes cut so CI fits the free tier.
 - **v0.6**: infantry can board an airship by right-clicking it (or press L with infantry selected; the panel shows a Board button); the Hearth AI builds a Ghast Dock and flies squads onto far-off Blight Taps; gates can be locked shut for everyone; brighter nights in the commander view (brightness is raised to the top of the vanilla slider while the view is open and put back when you leave); wall health bars only appear on badly damaged segments; a backdrop behind the key hints; the Blight AI no longer stalls when its creep only grazes a field, lets each Heart Node's creep grow before reaching further, and gives up on a field it can't tap after a distance-based number of nodes; a Tap may now sit up to 12 blocks from a Meteor Core (was 10), which leaves a usable ring outside the crystals; units walk straight at their goal when the pathfinder finds no route.
 - **v0.5**: playable-board check: the battlefield is surveyed for walkable ground at setup, and bases, Starshard fields and every crystal are placed where units can actually walk to them (no fields stranded on cliffs or across ravines); powder snow on the battlefield is packed into solid snow so units don't sink and freeze. See-through trees no longer flicker: cleared leaves stay cleared for 3 seconds, and holes fade out at the edges.

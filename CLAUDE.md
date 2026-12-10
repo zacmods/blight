@@ -46,7 +46,8 @@ with `SDLScancode` and `KeyMapping.Category.MISC`, `MouseButtonEvent`/`KeyEvent`
 `swing(hand, SwingAnimation)` (see `Fx.swing`), colour collections (`Blocks.WOOL.white()`,
 `Blocks.STAINED_GLASS.purple()`, `Items.HARNESS.white()`, `Blocks.COPPER_BLOCK.weathering().unaffected()`),
 `startRiding(entity, true, false)`, private `invulnerableTime` (EntityAccessor), world clocks
-(`level.dimensionType().defaultClock()` + `level.clockManager()`), `hurtServer(ServerLevel, DamageSource, float)`,
+(`level.dimensionType().defaultClock()` + `level.clockManager()`; `/time` sets a clock's *total* ticks and has
+`pause`/`resume`; `ServerClockManager` has `setTotalTicks/setPaused/setRate`; gamerule `GameRules.ADVANCE_TIME`), `hurtServer(ServerLevel, DamageSource, float)`,
 `sendParticles(p, true, true, x, y, z, count, dx, dy, dz, speed)`, `level.getMinY()`, some `SoundEvents` are holders
 (`.value()`), `EntityRenderDispatcher.shouldRender(E, Frustum, double, double, double, float)`.
 The game options file uses `preferredGraphicsBackend`; the CI client runs on Vulkan (OpenGL has no GLX visual on Xvfb).
@@ -62,6 +63,11 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   by `setPos`.
 - `AiCommander`: build orders, production, attack waves, walls, Taps/Heart Nodes for the Blight, airship raids for
   the Hearth. It ignores fog of war.
+- Time of day: `Match.matchTime` is the source of truth; `syncClock()` holds the world clock to it every tick
+  (so a paused clock or advance_time=false can't freeze the match at night). Use `Match.setTimeOfDay()`, never a raw
+  `/time set`. The world clock is restored at cleanup. Self-test checks this with the clock paused.
+- Sounds: `game/Sounds` registers `lightvsblight:*` sound events; `assets/lightvsblight/sounds.json` maps them to
+  vanilla events (`"type": "event"`, so pitch/volume come from the code). The airship mob is `setSilent(true)`.
 - `Territory`: Blight creep (sculk, originals recorded and restored), light zones, dark zones.
 - `Vision`: fog of war, 4-block cells; `MatchView.fog` carries 2-bit cells; client `ClientFog` + mixin hide units.
 - `StarshardField`: crystals with a ripeness cycle, dormancy; `WalkMap.goodFieldSpot` keeps fields reachable.
@@ -69,11 +75,11 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   `CanopyHider` (client-side leaf hiding with 3 s linger), `NightSight` (gamma while the view is open), `ClientShots`.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.7, Dec 2026)
+## State at handoff (v0.8, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
-Shrieker watchtower, terrain-following camera, brighter nights. All three self-test seeds pass.
+Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds. All three self-test seeds pass.
 
 Open / next candidates (ask Zac which he wants):
 - Balance: Hearth tends to lead (recent ratios 0.78 to 2.39).
