@@ -33,9 +33,12 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 
 ## Track status (Zac's picks, Dec 2026)
 
-Keepers: Sculkwake (+ calm layer + drive layers A/B/C), Ironworks (needs the bounce removed), Copper Groove,
-Night Watch, Briefing, Supply Line (without the record scratches), Breach, Last Stand, Dust Roads, Foundry,
-Lantern Line, Dead Reckoning, Hollow Heart, Countdown, Victory / Defeat / Match start stingers.
+Keepers: Sculkwake (+ calm layer + drive layers A/B/C), Ironworks, Copper Groove, Night Watch, Briefing,
+Supply Line, Breach, Last Stand, Dust Roads, Foundry, Lantern Line, Dead Reckoning, Hollow Heart, Countdown,
+Victory / Defeat / Match start stingers.
+
+The first nine of those now have full-length versions in `remaster.py` (R1-R9): Ironworks without the bounce,
+Supply Line without the record scratches, Sculkwake without the bells. Use those, not the batch-1/2 sketches.
 
 Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),
 Starfall Drift (fast airy breakbeat), Overgrowth (sounds like an adventure game), Signal Fire (too upbeat),
