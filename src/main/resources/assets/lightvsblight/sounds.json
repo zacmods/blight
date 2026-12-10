@@ -1,0 +1,29 @@
+{
+  "airship.bell": {
+    "subtitle": "subtitles.lightvsblight.airship.bell",
+    "sounds": [{ "name": "minecraft:block.bell.use", "type": "event" }]
+  },
+  "airship.creak": {
+    "subtitle": "subtitles.lightvsblight.airship.creak",
+    "sounds": [
+      { "name": "minecraft:block.wooden_door.open", "type": "event" },
+      { "name": "minecraft:block.barrel.open", "type": "event" },
+      { "name": "minecraft:block.wooden_trapdoor.close", "type": "event" }
+    ]
+  },
+  "airship.sails": {
+    "subtitle": "subtitles.lightvsblight.airship.sails",
+    "sounds": [{ "name": "minecraft:entity.ender_dragon.flap", "type": "event" }]
+  },
+  "airship.hurt": {
+    "subtitle": "subtitles.lightvsblight.airship.hurt",
+    "sounds": [
+      { "name": "minecraft:entity.zombie.attack_wooden_door", "type": "event" },
+      { "name": "minecraft:block.wood.break", "type": "event" }
+    ]
+  },
+  "airship.down": {
+    "subtitle": "subtitles.lightvsblight.airship.down",
+    "sounds": [{ "name": "minecraft:entity.zombie.break_wooden_door", "type": "event" }]
+  }
+}

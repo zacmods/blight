@@ -1,3 +1,8 @@
 {
-  "key.lightvsblight.commander": "Open Commander View"
+  "key.lightvsblight.commander": "Open Commander View",
+  "subtitles.lightvsblight.airship.bell": "Airship bell rings",
+  "subtitles.lightvsblight.airship.creak": "Airship creaks",
+  "subtitles.lightvsblight.airship.sails": "Airship sails flap",
+  "subtitles.lightvsblight.airship.hurt": "Airship hull splinters",
+  "subtitles.lightvsblight.airship.down": "Airship goes down"
 }

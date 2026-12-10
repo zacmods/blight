@@ -172,6 +172,7 @@ public class Unit {
 	// ------------------------------------------------------------ main loop
 
 	public void tick() {
+		if (type == UnitType.AIRSHIP) tickAirshipSounds();
 		if (mob.isPassenger()) return; // riding in an airship: nothing to do until unloaded
 		if (boardShip != null) tickBoarding();
 		if (type.isFlyer()) tickFlight();
@@ -769,6 +770,30 @@ public class Unit {
 
 	// ------------------------------------------------------------ airship
 
+	private float airshipLastHp = -1;
+	private int airshipHurtCooldown, airshipSailTimer = 100;
+
+	private void boardingSound() {
+		Fx.sound(level(), pos(), Sounds.AIRSHIP_BELL, 1.5f, 1.5f);
+		Fx.sound(level(), pos(), Sounds.AIRSHIP_CREAK, 1.5f, 0.7f);
+	}
+
+	/** The airship is a silent mob; its voice is the game's own: hull hits, and sails while it's under way. */
+	private void tickAirshipSounds() {
+		float hp = mob.getHealth();
+		if (airshipHurtCooldown > 0) airshipHurtCooldown--;
+		if (airshipLastHp >= 0 && hp < airshipLastHp - 0.5f && airshipHurtCooldown == 0) {
+			Fx.sound(level(), pos(), Sounds.AIRSHIP_HURT, 2f, 0.9f + mob.getRandom().nextFloat() * 0.3f);
+			airshipHurtCooldown = 10;
+		}
+		airshipLastHp = hp;
+		boolean underWay = order == Order.MOVE || order == Order.ATTACK_MOVE;
+		if (underWay && --airshipSailTimer <= 0) {
+			Fx.sound(level(), pos(), Sounds.AIRSHIP_SAILS, 1.2f, 1.4f + mob.getRandom().nextFloat() * 0.3f);
+			airshipSailTimer = 120 + mob.getRandom().nextInt(100);
+		}
+	}
+
 	/** Board up to four loadable units: preferably those selected with the ship, otherwise the nearest. */
 	public int loadNearby(java.util.List<Unit> preferred) {
 		cargo.removeIf(c -> !c.alive() || !c.mob.isPassenger());
@@ -788,7 +813,7 @@ public class Unit {
 				loaded++;
 			}
 		}
-		if (loaded > 0) Fx.sound(level(), pos(), SoundEvents.HAPPY_GHAST_AMBIENT, 2f, 1.2f);
+		if (loaded > 0) boardingSound();
 		return loaded;
 	}
 
@@ -800,7 +825,7 @@ public class Unit {
 		if (!u.mob.startRiding(mob, true, false)) return false;
 		cargo.add(u);
 		u.orderStop();
-		Fx.sound(level(), pos(), SoundEvents.HAPPY_GHAST_AMBIENT, 2f, 1.2f);
+		boardingSound();
 		return true;
 	}
 
@@ -826,6 +851,7 @@ public class Unit {
 	/** Set everyone down on the ground below the ship. */
 	public void unload() {
 		Vec3 p = pos();
+		if (!cargo.isEmpty()) Fx.sound(level(), p, Sounds.AIRSHIP_CREAK, 2f, 0.75f);
 		int i = 0;
 		for (Unit u : cargo) {
 			if (!u.alive()) continue;

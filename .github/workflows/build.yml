@@ -46,20 +46,6 @@ jobs:
             echo "== $c"; javap -p -cp "$JAR" $c | grep -iE "shouldRender|render\(|submit|extract" | head -20
           done
           unzip -l "$JAR" | grep -E "/Frustum.class" || true
-          for c in net.minecraft.client.sounds.SoundManager net.minecraft.client.sounds.SoundEngine; do
-            echo "== $c"; javap -p -cp "$JAR" $c | grep -iE " play|PlayResult" | head -20
-          done
-          echo "== SoundInstance"; javap -p -cp "$JAR" net.minecraft.client.resources.sounds.SoundInstance | grep -iE "getIdentifier|getLocation|Identifier" | head
-          CJAR=$(find .gradle/loom-cache ~/.gradle/caches -name "minecraft-common-*.jar" 2>/dev/null | head -1)
-          [ -z "$CJAR" ] && CJAR=$(find .gradle ~/.gradle -name "minecraft-*common*.jar" -o -name "minecraft-merged*.jar" 2>/dev/null | head -1)
-          echo "common jar: $CJAR"
-          unzip -l "$CJAR" | grep -iE "clock|HappyGhast" | head -20 || true
-          HG=$(unzip -l "$CJAR" | grep -oE "net/minecraft/world/entity/animal/[a-z/]*HappyGhast.class" | head -1 | sed 's/\.class$//; s#/#.#g')
-          echo "== $HG"; javap -c -p -cp "$CJAR" "$HG" | grep -nE "addPassenger|removePassenger|playSound|SoundEvents|isSilent" | head -30
-          for c in $(unzip -l "$CJAR" | grep -oE "net/minecraft/world/clock/[A-Za-z]*\.class|net/minecraft/[a-z/]*ClockManager\.class" | sed 's/\.class$//; s#/#.#g'); do
-            echo "== $c"; javap -p -cp "$CJAR" $c | head -40
-          done
-          echo "== GameRules"; javap -p -cp "$CJAR" net.minecraft.world.level.gamerules.GameRules 2>/dev/null | grep -iE "TIME|DAYLIGHT" | head; javap -p -cp "$CJAR" net.minecraft.world.level.GameRules 2>/dev/null | grep -iE "TIME|DAYLIGHT" | head
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:

@@ -62,6 +62,7 @@ public final class MatchManager {
 	private static boolean sawTap;
 	private static Unit passerby;
 	private static Boolean initiativeOk;
+	private static Boolean dayNightOk;
 	private static final java.util.Map<Unit, Vec3> movers = new java.util.LinkedHashMap<>();
 	private static Unit testShip;
 	private static final java.util.List<Unit> testPassengers = new java.util.ArrayList<>();
@@ -94,8 +95,8 @@ public final class MatchManager {
 			}
 			if (current == null) return;
 			if (!SHOTS.isEmpty() && current.phase == Match.Phase.PLAYING) {
-				if (current.playTicks == 20 * 200) current.command("time set 14000");
-				if (current.playTicks == 20 * 260) current.command("time set 1000");
+				if (current.playTicks == 20 * 200) current.setTimeOfDay(14000);
+				if (current.playTicks == 20 * 260) current.setTimeOfDay(1000);
 			}
 			try {
 				current.tick();
@@ -179,6 +180,23 @@ public final class MatchManager {
 			LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check {} (zombie alive={}, attacked={})",
 					initiativeOk ? "passed" : "FAILED", passerby.alive(), passerby.lastAttacker != null);
 		}
+		// Day/night check: pause the world clock (as in a world with the daylight cycle off), fall into a late night,
+		// and make sure the day still comes back and the world clock is carried along with the match.
+		if (m.playTicks == 20 * 50) {
+			m.command("execute in " + m.level.dimension().identifier() + " run time pause");
+			LightVsBlight.LOGGER.info("LVB SELFTEST: day/night check, world clock paused at {}", m.worldClock());
+		}
+		if (m.playTicks == 20 * 60) m.setTimeOfDay(21500);
+		if (m.playTicks == 20 * 65 || m.playTicks == 20 * 150) {
+			long clock = m.worldClock();
+			long clockTod = clock == Long.MIN_VALUE ? -1 : Math.floorMod(clock, Match.DAY_TICKS);
+			boolean wantNight = m.playTicks == 20 * 65;
+			boolean ok = m.night == wantNight && (clock == Long.MIN_VALUE || Math.abs(clockTod - m.timeOfDay()) < 40);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: day/night check at {}s: night={} (want {}), match time {}, world clock {} ({}) {}",
+					m.playTicks / 20, m.night, wantNight, m.timeOfDay(), clockTod, clock, ok ? "ok" : "FAILED");
+			if (!ok) dayNightOk = false;
+			else if (dayNightOk == null && !wantNight) dayNightOk = true;
+		}
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
 			for (Side side : Side.values()) {
@@ -197,6 +215,7 @@ public final class MatchManager {
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
+			if (!Boolean.TRUE.equals(dayNightOk)) problems.append("night didn't turn back into day with the world clock paused; ");
 			for (String p : unitProblems) problems.append(p).append("; ");
 			if (gatePlaced && m.gateToggles == 0) problems.append("the test gate never closed on an enemy; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST: gate toggles={}", m.gateToggles);

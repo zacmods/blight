@@ -1,6 +1,7 @@
 package com.lightvsblight;
 
 import com.lightvsblight.game.MatchManager;
+import com.lightvsblight.game.Sounds;
 import com.lightvsblight.net.Net;
 
 import net.fabricmc.api.ModInitializer;
@@ -20,6 +21,7 @@ public class LightVsBlight implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Sounds.init();
 		Net.registerCommon();
 		LvbCommands.register();
 		MatchManager.registerEvents();

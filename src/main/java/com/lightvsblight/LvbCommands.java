@@ -81,7 +81,7 @@ public final class LvbCommands {
 	private static int time(CommandContext<CommandSourceStack> ctx, int t) {
 		Match m = MatchManager.current();
 		if (m == null) return 0;
-		m.command("time set " + t);
+		m.setTimeOfDay(t);
 		return Command.SINGLE_SUCCESS;
 	}
 }

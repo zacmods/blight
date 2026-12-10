@@ -58,6 +58,15 @@ public class Match {
 	public int tick;
 	public int playTicks;
 	public boolean night;
+	/**
+	 * The match keeps its own time of day (vanilla clock ticks, 24000 per day) and holds the world clock to it, so day
+	 * and night keep cycling even in a world whose clock is paused or whose daylight cycle is switched off.
+	 */
+	private long matchTime = 1000;
+	/** The world clock when the match began, put back at cleanup. */
+	private long clockAtStart = Long.MIN_VALUE;
+	public static final long DAY_TICKS = 24000;
+	public static final long NIGHT_START = 13000, NIGHT_END = 23000;
 	public Side winner;
 	private int endTimer;
 	private int prepTimer;
@@ -232,7 +241,7 @@ public class Match {
 
 		spawnStartingForces(faction(Side.HEARTH));
 		spawnStartingForces(faction(Side.BLIGHT));
-		command("time set 1000");
+		startClock();
 
 		for (Faction f : factions.values()) {
 			if (f.commander == null || MatchManager.AUTOPILOT) {
@@ -331,6 +340,7 @@ public class Match {
 	/** Removes every unit and releases the chunks. Terrain is left as the battle left it. */
 	public void cleanup() {
 		if (restoreDifficulty != null) command("difficulty " + restoreDifficulty);
+		if (clockAtStart != Long.MIN_VALUE) setClock(clockAtStart);
 		for (Faction f : factions.values()) {
 			for (Unit u : f.units) {
 				if (u.mob != null && !u.mob.isRemoved()) u.mob.discard();
@@ -348,6 +358,8 @@ public class Match {
 
 	private void tickPlaying() {
 		playTicks++;
+		matchTime++;
+		syncClock();
 		if (tick % 20 == 0) night = computeNight();
 
 		// units
@@ -355,6 +367,10 @@ public class Match {
 		for (Faction f : factions.values()) {
 			for (Unit u : new ArrayList<>(f.units)) {
 				if (!u.alive()) {
+					if (u.type == UnitType.AIRSHIP) {
+						Fx.sound(level, u.pos(), Sounds.AIRSHIP_DOWN, 3f, 0.6f);
+						Fx.sound(level, u.pos(), Sounds.AIRSHIP_CREAK, 3f, 0.5f);
+					}
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -413,15 +429,64 @@ public class Match {
 	}
 
 	private boolean computeNight() {
+		long t = timeOfDay();
+		return t >= NIGHT_START && t < NIGHT_END;
+	}
+
+	// =================================================================== time of day
+
+	/** Ticks into the current day, 0..23999 (1000 is morning, 13000 dusk, 23000 dawn). */
+	public long timeOfDay() {
+		return Math.floorMod(matchTime, DAY_TICKS);
+	}
+
+	/** The arena's world clock in total ticks, or Long.MIN_VALUE if it can't be read. */
+	public long worldClock() {
 		try {
 			var clock = level.dimensionType().defaultClock();
-			if (clock.isPresent()) {
-				long t = level.clockManager().getInstance(clock.get()).totalTicks() % 24000L;
-				return t >= 13000 && t < 23000;
-			}
+			if (clock.isPresent()) return level.clockManager().getInstance(clock.get()).totalTicks();
 		} catch (Throwable ignored) {
 		}
-		return false;
+		return Long.MIN_VALUE;
+	}
+
+	private void setClock(long ticks) {
+		command("execute in " + level.dimension().identifier() + " run time set " + ticks);
+	}
+
+	/** Match start: remember the world's time, then begin on the next morning. */
+	private void startClock() {
+		clockAtStart = worldClock();
+		long base = clockAtStart == Long.MIN_VALUE ? 0 : Math.floorDiv(clockAtStart, DAY_TICKS) * DAY_TICKS + DAY_TICKS;
+		matchTime = base + 1000;
+		setClock(matchTime);
+		night = computeNight();
+	}
+
+	/**
+	 * Holds the world clock to the match's time. A running clock keeps pace by itself and is left alone; a paused or
+	 * frozen one (daylight cycle off) gets nudged forward every half second, too small a step to see in the sky.
+	 */
+	private void syncClock() {
+		long actual = worldClock();
+		if (actual == Long.MIN_VALUE) {
+			if (tick % 10 == 0) setClock(matchTime);
+		} else if (Math.abs(actual - matchTime) >= 10) {
+			setClock(matchTime);
+		}
+	}
+
+	/**
+	 * Moves the match to the given time of day: forward within the day, or back to the start of this same night
+	 * when it's already night (the Eclipse renews the dark rather than skipping a whole day). Day still follows.
+	 */
+	public void setTimeOfDay(long tod) {
+		long cur = timeOfDay();
+		long dayStart = matchTime - cur;
+		if (tod < cur && cur >= NIGHT_END) dayStart += DAY_TICKS; // already dawn: aim for tomorrow
+		matchTime = dayStart + tod;
+		setClock(matchTime);
+		night = computeNight();
 	}
 
 	/** Natural mobs, dropped items and XP have no place on the battlefield. */
@@ -480,7 +545,10 @@ public class Match {
 		int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
 		mob.snapTo(new Vec3(at.x, surfaceY(bx, bz) + (type.isFlyer() ? Unit.cruiseHeight(type) : 0), at.z));
 		if (type.isFlyer()) mob.setNoAi(true);
-		if (type == UnitType.AIRSHIP) mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.HARNESS.white()));
+		if (type == UnitType.AIRSHIP) {
+			mob.setSilent(true); // no happy-ghast coos, goggles or harness sounds: the airship has its own (see Sounds)
+			mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.HARNESS.white()));
+		}
 		mob.setPersistenceRequired();
 		if (mob.isBaby()) mob.setBaby(false);
 		if (type.profession != null && mob instanceof Villager villager) {
@@ -1286,7 +1354,7 @@ public class Match {
 
 	private void eclipse(Strike s) {
 		Vec3 at = s.at();
-		command("time set 14000");
+		setTimeOfDay(14000);
 		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * 90));
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
