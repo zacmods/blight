@@ -1,0 +1,52 @@
+# Light vs. Blight music
+
+The game's score, written as code: every instrument is synthesised in Python (numpy/scipy), so any track can be
+re-rendered, remixed or rearranged. The style brief is Command & Conquer sounds and drive (Frank Klepacki) with a
+C418 feel: felt piano, warm pads, tape warmth. Serious and minor-key; no chimes or bells, nothing bouncy or cheerful.
+
+## Rendering
+
+Needs Python 3 with numpy and scipy, plus ffmpeg (with libvorbis and libmp3lame). Run everything from this folder;
+renders go to `out/` (ignored by git).
+
+```sh
+python3 tracks3.py 13            # renders out/trk13.wav
+./encode.sh out/trk13.wav "13 Foundry"   # -> out/13 Foundry.ogg (for the game) and .mp3 (to listen)
+```
+
+Minecraft needs `.ogg` (Vorbis). `encode.sh` sets every track to -14 LUFS with a linear gain, so the quiet and loud
+parts keep their shape; the in-game level is meant to be set per sound in `sounds.json`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `synth.py` | The instrument kit and mixing tools: felt piano, pads, drums, distorted guitar, brass, reese bass, electric piano, plucked strings, textures, reverb, sidechain, tape warmth, `automix` (sets each part to a target level) |
+| `tracks.py` | Batch 1 (tracks 1-6) and `finish()`, the shared mix/master step |
+| `tracks2.py` | Batch 2 (tracks 7-12) |
+| `tracks3.py` | Batch 3 (tracks 13-18) and the three stingers |
+| `remaster.py` | Full-length remasters of the early keepers |
+| `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
+| `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
+| `lanternlight.py`, `hearth.py` | Lanternlight and Hearthlight (both superseded, kept for reference) |
+| `mixdown.py`, `export.py`, `meter.py` | Older helpers for the stem-based tracks (`mixdown.py` balances stems, `meter.py` prints per-section levels) |
+
+## Track status (Zac's picks, Dec 2026)
+
+Keepers: Sculkwake (+ calm layer + drive layers A/B/C), Ironworks (needs the bounce removed), Copper Groove,
+Night Watch, Briefing, Supply Line (without the record scratches), Breach, Last Stand, Dust Roads, Foundry,
+Lantern Line, Dead Reckoning, Hollow Heart, Countdown, Victory / Defeat / Match start stingers.
+
+Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),
+Starfall Drift (fast airy breakbeat), Overgrowth (sounds like an adventure game), Signal Fire (too upbeat),
+Hearthstone, Ore Run.
+
+## Soundtrack plan (draft)
+
+Matches run about 20-30 minutes with continuous music, so roughly 8-10 tracks play per match; the target is
+25-30 pieces in all. General tracks 2:30-4:30, night and opening tracks 2-3 min, battle layers 1-2 min loops,
+the superweapon cue exactly 4:00 (the charge time, final hit on 4:00), stingers under 20 s.
+Pools: shared, Hearth, Blight, opening, night, battle (fades in over the current track), superweapon, stingers.
+Whether the player's faction picks the pool is still open.
+
+Most tracks are in keys that sit well next to each other so they can shuffle freely. Melodies are all original.
