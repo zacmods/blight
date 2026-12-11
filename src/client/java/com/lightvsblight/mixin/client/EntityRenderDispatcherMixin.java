@@ -23,7 +23,7 @@ public class EntityRenderDispatcherMixin {
 		if (ClientFog.hidden(entity)) {
 			cir.setReturnValue(false);
 		} else if (ClientFog.isMatchUnit(entity)) {
-			cir.setReturnValue(frustum.isVisible(entity.getBoundingBoxForCulling()));
+			cir.setReturnValue(frustum.isVisible(entity.getBoundingBox().inflate(0.5, 1.0, 0.5)));
 		}
 	}
 }
