@@ -92,11 +92,13 @@ In the commander view press **O** (or click the ⚙) to choose what plays during
 
 - **Light vs. Blight soundtrack** (default, needs the music download): tracks shuffle with no repeats; night has its
   own pool; some tracks bring in a battle layer when fighting breaks out near your units; each side's first
-  superweapon charge gets a 4-minute countdown that ends when it's ready; short cues mark the start and the end.
+  superweapon charge gets a 4-minute countdown that ends when it's ready; short cues (the music dips under them)
+  mark the start and the end, nightfall and daybreak, a superweapon coming ready, the enemy's superweapon, and your
+  base coming under attack.
 - **Minecraft's music**: whatever Minecraft would normally play.
 - **No music.**
 
-Battle music and the start/end cues can each be turned off there. The volume follows Minecraft's own Music slider.
+Battle music and the music cues can each be turned off there. The volume follows Minecraft's own Music slider.
 Settings are saved on your computer in `config/lightvsblight-client.properties`. Outside a match the mod never
 changes the music.
 
@@ -115,7 +117,7 @@ changes the music.
 
 ## Changelog
 
-- **v0.9**: music player for the optional soundtrack download (shuffled day and night pools, battle layers, superweapon countdown, start/victory/defeat cues); an options panel in the commander view (O): soundtrack, Minecraft's music or no music, battle music and cues on or off.
+- **v0.9**: music player for the optional soundtrack download (shuffled day and night pools, battle layers, superweapon countdown, start/victory/defeat stingers, and cues for nightfall, daybreak, superweapons and attacks); an options panel in the commander view (O): soundtrack, Minecraft's music or no music, battle music and cues on or off.
 - **v0.8**: night always turns back into day (the match drives the clock itself, so a paused clock or the daylight cycle being off no longer leaves it stuck at night, and the Eclipse renews the night instead of jumping the clock); your world's time is restored after the match. The Ghast Airship is silent apart from its own sounds: a bell and creaking rigging when units board, creaks on unloading, sails flapping under way, splintering hull hits and a crash when it goes down (all with subtitles).
 - **v0.7**: fog of war (see above) and the Blight Shrieker watchtower; build minutes cut so CI fits the free tier.
 - **v0.6**: infantry can board an airship by right-clicking it (or press L with infantry selected; the panel shows a Board button); the Hearth AI builds a Ghast Dock and flies squads onto far-off Blight Taps; gates can be locked shut for everyone; brighter nights in the commander view (brightness is raised to the top of the vanilla slider while the view is open and put back when you leave); wall health bars only appear on badly damaged segments; a backdrop behind the key hints; the Blight AI no longer stalls when its creep only grazes a field, lets each Heart Node's creep grow before reaching further, and gives up on a field it can't tap after a distance-based number of nodes; a Tap may now sit up to 12 blocks from a Meteor Core (was 10), which leaves a usable ring outside the crystals; units walk straight at their goal when the pathfinder finds no route.

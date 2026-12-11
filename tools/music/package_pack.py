@@ -28,7 +28,17 @@ TRACKS = {
     'watchfire': ('trk19', None), 'plowshare': ('trk20', None), 'gatehouse': ('trk21', None),
     'rot_engine': ('trk22', None), 'creeping': ('trk23', None), 'deep_dark': ('trk24', None), 'lamplight': ('trk25', None),
     'stinger_start': ('trkstart', None), 'stinger_victory': ('trkvic', None), 'stinger_defeat': ('trkdef', None),
+    # batch 5
+    'embers': ('trk26', None), 'hollow_moon': ('trk27', None), 'sentry': ('trk28', None), 'ashfall': ('trk29', None),
+    'kiln': ('trk30_calm', 'trk30'), 'kiln_battle': ('trk30_battle', 'trk30'),
+    'mycelium': ('trk31_calm', 'trk31'), 'mycelium_battle': ('trk31_battle', 'trk31'),
+    'iron_rain': ('trk32', None), 'cold_front': ('trk33', None),
 }
+# cues play on top of the (ducked) music, so they sit a little lower
+CUES = {'cue_nightfall': 'trkcue_nightfall', 'cue_daybreak': 'trkcue_daybreak',
+        'cue_superweapon_ready': 'trkcue_superweapon_ready', 'cue_enemy_superweapon': 'trkcue_enemy_superweapon',
+        'cue_under_attack': 'trkcue_under_attack'}
+CUE_LUFS = -18.0
 # Countdown: the full 4:00 plus tails that start 1, 2 and 3 minutes in (for a charge already under way)
 COUNTDOWN = {'countdown_240': 0, 'countdown_180': 60, 'countdown_120': 120, 'countdown_60': 180}
 
@@ -62,6 +72,11 @@ def main():
         encode(f'out/{src}.wav', f'{stage}/assets/lightvsblight/sounds/music/{event}.ogg', gains[ref])
         sounds[f'music.{event}'] = {'sounds': [{'name': f'lightvsblight:music/{event}', 'stream': True}]}
         print(f'{event:18s} {gains[ref]:+.1f} dB')
+    for event, src in CUES.items():
+        gc = CUE_LUFS - lufs(f'out/{src}.wav')
+        encode(f'out/{src}.wav', f'{stage}/assets/lightvsblight/sounds/music/{event}.ogg', gc)
+        sounds[f'music.{event}'] = {'sounds': [{'name': f'lightvsblight:music/{event}', 'stream': False}]}
+        print(f'{event:18s} {gc:+.1f} dB')
     g = TARGET_LUFS - lufs('out/trk18.wav')
     for event, start in COUNTDOWN.items():
         encode('out/trk18.wav', f'{stage}/assets/lightvsblight/sounds/music/{event}.ogg', g, start)

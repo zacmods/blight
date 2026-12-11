@@ -35,7 +35,7 @@ public final class Settings {
 	public static Music music = Music.SOUNDTRACK;
 	/** The battle layer of the layered tracks fades in when fighting breaks out near your units. */
 	public static boolean battleMusic = true;
-	/** Short pieces for match start, victory and defeat. */
+	/** Short music cues: match start, victory, defeat, nightfall, daybreak, superweapons, base under attack. */
 	public static boolean stingers = true;
 
 	private static Path file() {

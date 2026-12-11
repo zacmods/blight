@@ -221,6 +221,8 @@ public class Match {
 		Vec3 blightBase = findBaseSite(cx + 92, cz, BuildingType.HEART);
 		faction(Side.HEARTH).basePos = withSurface(hearthBase);
 		faction(Side.BLIGHT).basePos = withSurface(blightBase);
+		LightVsBlight.LOGGER.info("LVB AI: base sites (arena coords) hearth={},{} blight={},{}", (int) hearthBase.x - x0,
+				(int) hearthBase.z - z0, (int) blightBase.x - x0, (int) blightBase.z - z0);
 
 		int[][] fieldOffsets = {{-70, 44}, {70, -44}, {-18, -62}, {18, 62}};
 		for (int i = 0; i < fieldOffsets.length; i++) {
@@ -296,6 +298,7 @@ public class Match {
 				}
 			}
 		}
+		LightVsBlight.LOGGER.info("LVB AI: no good {} site within 48 blocks of {},{}; using the nominal spot", yard, nx - x0, nz - z0);
 		return new Vec3(nx + 0.5, 0, nz + 0.5);
 	}
 

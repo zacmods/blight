@@ -451,9 +451,9 @@ public class CommanderScreen extends Screen {
 				() -> { Settings.battleMusic = !Settings.battleMusic; Settings.save(); }, null,
 				"Layered tracks bring in their battle layer when fighting breaks out near your units.");
 		ry += 16;
-		optionRow(g, x + 8, ry, w - 16, "Start and end stingers", Settings.stingers ? "On" : "Off",
+		optionRow(g, x + 8, ry, w - 16, "Music cues", Settings.stingers ? "On" : "Off",
 				() -> { Settings.stingers = !Settings.stingers; Settings.save(); }, null,
-				"Short music cues when a match starts and for victory or defeat.");
+				"Short music cues: match start, victory and defeat, nightfall and daybreak, superweapons, base under attack.");
 		ry += 22;
 		int bw = 60, bx = cx - bw / 2;
 		boolean hover = mouseX >= bx && mouseX < bx + bw && mouseY >= ry && mouseY < ry + 14;

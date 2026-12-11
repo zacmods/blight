@@ -27,7 +27,8 @@ import net.minecraft.world.phys.Vec3;
  * Rules: tracks shuffle with no repeats until the pool is used up; at nightfall and daybreak the current track
  * finishes and the next one comes from the night or day pool. Layered tracks fade their battle layer in when fighting
  * breaks out near your units. The first charge of each side's superweapon gets Countdown, timed so its last hit lands
- * when the weapon is ready. Stingers mark the start and the end of a match.
+ * when the weapon is ready. Stingers mark the start and the end of a match, and short cues (nightfall, daybreak,
+ * superweapon ready, enemy superweapon, base under attack) play on top of the music, which dips under them.
  */
 public final class MusicDirector {
 	private MusicDirector() {}
@@ -37,6 +38,8 @@ public final class MusicDirector {
 
 	private static final List<Track> DAY = List.of(
 			new Track("sculkwake", "sculkwake_battle"),
+			new Track("kiln", "kiln_battle"), new Track("mycelium", "mycelium_battle"),
+			new Track("iron_rain", null), new Track("cold_front", null),
 			new Track("ironworks", null), new Track("foundry", null), new Track("lantern_line", null),
 			new Track("watchfire", null), new Track("plowshare", null), new Track("gatehouse", null),
 			new Track("hollow_heart", null), new Track("dust_roads", null), new Track("rot_engine", null),
@@ -44,7 +47,8 @@ public final class MusicDirector {
 			new Track("copper_groove", null), new Track("briefing", null), new Track("supply_line", null),
 			new Track("breach", null), new Track("dead_reckoning", null), new Track("last_stand", null));
 	private static final List<Track> NIGHT = List.of(
-			new Track("night_watch", null), new Track("deep_dark", null), new Track("lamplight", null));
+			new Track("night_watch", null), new Track("deep_dark", null), new Track("lamplight", null),
+			new Track("embers", null), new Track("hollow_moon", null), new Track("sentry", null), new Track("ashfall", null));
 	/** The first track of a match comes from here. */
 	private static final List<String> OPENING = List.of("briefing", "dead_reckoning");
 	/** Countdown comes as a full 4-minute version and shorter tails, for when a charge is already under way. */
@@ -59,6 +63,13 @@ public final class MusicDirector {
 	private static MusicInstance battle;
 	private static MusicInstance countdown;
 	private static MusicInstance stinger;
+	private static MusicInstance cue;
+	private static int lastAttackCue = -100000;
+	private static Boolean lastNight;
+	private static int lastSuperCharge = -1;
+	private static int lastEnemyLeft = -1;
+	private static boolean enemySeen;
+	private static final int[] countdownEndedAt = {-100000, -100000};
 	private static String pendingStinger;
 	private static int pendingStingerAt;
 	private static int nextStartAt = -1;
@@ -140,6 +151,37 @@ public final class MusicDirector {
 
 	public static void onAlert() {
 		battleUntil = Math.max(battleUntil, tick + 20 * 30);
+		if (!ended && tick - lastAttackCue > 20 * 30) {
+			lastAttackCue = tick;
+			playCue("under_attack");
+		}
+	}
+
+	/** A short cue on top of the music (the music dips under it). Skipped if one is already playing. */
+	private static void playCue(String name) {
+		if (!soundtrackOn() || !Settings.stingers || ended) return;
+		if (alive(Minecraft.getInstance(), cue)) return;
+		cue = play("cue_" + name, 1f);
+	}
+
+	/** Nightfall, daybreak and the superweapon moments, read off the match view. */
+	private static void watchMoments(MatchView v) {
+		if (lastNight != null && v.night != lastNight) playCue(v.night ? "nightfall" : "daybreak");
+		lastNight = v.night;
+		// your superweapon became ready (the Countdown's own final hit covers the first time)
+		if (lastSuperCharge >= 0 && lastSuperCharge < 100 && v.superCharge >= 100 && tick - countdownEndedAt[0] > 200) {
+			playCue("superweapon_ready");
+		}
+		lastSuperCharge = v.superCharge;
+		// the enemy's superweapon: when it's first known to be charging, and when it comes ready
+		int e = v.enemySuperTicksLeft;
+		if (e >= 0 && !enemySeen) {
+			enemySeen = true;
+			playCue("enemy_superweapon");
+		} else if (lastEnemyLeft >= 0 && lastEnemyLeft <= 60 && e < 0 && tick - countdownEndedAt[1] > 200) {
+			playCue("enemy_superweapon");
+		}
+		lastEnemyLeft = e;
 	}
 
 	public static void onClosed() {
@@ -157,6 +199,12 @@ public final class MusicDirector {
 		cdSide = -1;
 		countdownDone[0] = false;
 		countdownDone[1] = false;
+		lastNight = null;
+		lastSuperCharge = -1;
+		lastEnemyLeft = -1;
+		enemySeen = false;
+		countdownEndedAt[0] = -100000;
+		countdownEndedAt[1] = -100000;
 	}
 
 	// ------------------------------------------------------------------ every client tick (not while paused)
@@ -164,7 +212,7 @@ public final class MusicDirector {
 	public static void tick(Minecraft mc) {
 		tick++;
 		if (!soundtrackOn()) {
-			if (track != null || battle != null || countdown != null || stinger != null) stopAll(40);
+			if (track != null || battle != null || countdown != null || stinger != null || cue != null) stopAll(40);
 			return;
 		}
 		if (!loggedMode) {
@@ -178,6 +226,12 @@ public final class MusicDirector {
 		if (ended) return;
 		MatchView v = ClientMatch.view;
 		if (v == null) return;
+
+		watchMoments(v);
+		boolean ducked = alive(mc, cue);
+		for (MusicInstance m : new MusicInstance[]{track, battle, countdown}) {
+			if (m != null) m.duck(ducked);
+		}
 
 		if (tick % 20 == 0 && fighting(mc, v)) battleUntil = Math.max(battleUntil, tick + 20 * 8);
 		boolean fight = Settings.battleMusic && tick < battleUntil;
@@ -256,7 +310,10 @@ public final class MusicDirector {
 				return false;
 			}
 			if (!alive(mc, countdown)) {
-				if (nearEnd) countdownDone[cdSide] = true;
+				if (nearEnd) {
+					countdownDone[cdSide] = true;
+					countdownEndedAt[cdSide] = tick;
+				}
 				countdown = null;
 				cdSide = -1;
 				nextStartAt = tick + 60;
@@ -350,6 +407,8 @@ public final class MusicDirector {
 		fade(battle, ticks);
 		fade(countdown, ticks);
 		fade(stinger, ticks);
+		fade(cue, ticks);
+		cue = null;
 		track = null;
 		battle = null;
 		countdown = null;

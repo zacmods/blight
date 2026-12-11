@@ -210,7 +210,13 @@ public final class MatchManager {
 				if (field.crystals.size() < 8 || reachable < field.crystals.size()) problems.append("field ").append(field.index).append(" is not fully reachable; ");
 			}
 			for (Faction f : m.factions()) {
-				if (f.basePos != null && !m.walk.reachable((int) Math.floor(f.basePos.x), (int) Math.floor(f.basePos.z) + 8)) problems.append(f.side).append(" base is off the walkable region; ");
+				if (f.basePos != null && !m.walk.reachable((int) Math.floor(f.basePos.x), (int) Math.floor(f.basePos.z) + 8)) {
+					int bx = (int) Math.floor(f.basePos.x), bz = (int) Math.floor(f.basePos.z);
+					LightVsBlight.LOGGER.info("LVB AI: {} base check: base {},{} (arena coords), reachable at z+6 {} z+7 {} z+8 {} z+10 {}, share around z+8 {}",
+							f.side, bx - m.x0, bz - m.z0, m.walk.reachable(bx, bz + 6), m.walk.reachable(bx, bz + 7),
+							m.walk.reachable(bx, bz + 8), m.walk.reachable(bx, bz + 10), m.walk.reachableShare(bx, bz + 8, 4));
+					problems.append(f.side).append(" base is off the walkable region; ");
+				}
 			}
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");

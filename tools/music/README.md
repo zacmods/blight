@@ -36,7 +36,8 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 
 ## Track status (Zac's picks, Dec 2026)
 
-Keepers: Sculkwake (+ calm layer + drive layers A/B/C), Ironworks, Copper Groove, Night Watch, Briefing,
+Keepers (all in music download 1.1.0): batch 5 (Embers, Hollow Moon, Sentry, Ashfall, Kiln, Mycelium, Iron Rain,
+Cold Front, the five cues), Sculkwake (+ calm layer + drive layers A/B/C), Ironworks, Copper Groove, Night Watch, Briefing,
 Supply Line, Breach, Last Stand, Dust Roads, Foundry, Lantern Line, Dead Reckoning, Hollow Heart, Countdown,
 Victory / Defeat / Match start stingers.
 
