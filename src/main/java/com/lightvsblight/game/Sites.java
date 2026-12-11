@@ -445,6 +445,14 @@ public class Sites {
 		}
 	}
 
+	/** Self-test only: the outpost's guards are sent away and the side takes it, as if it had fought for it. */
+	void forceTake(Site s, Side side) {
+		for (Unit g : s.guards) if (g.alive()) g.mob.discard();
+		s.guards.clear();
+		s.cleared = true;
+		capture(s, side);
+	}
+
 	private void capture(Site s, Side side) {
 		Side before = s.owner;
 		s.owner = side;

@@ -164,7 +164,7 @@ public class AiCommander {
 	/** Holding an outpost and flush with Starshard: hire a band. */
 	private void manageMercenaries() {
 		if (!difficulty.tricks || match.playTicks < nextHire || match.sites.outpostOf(f.side) == null) return;
-		Sites.Band band = f.shards > 2400 ? Sites.Band.RAVAGER : f.shards > 1000 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
+		Sites.Band band = f.shards > 1500 ? Sites.Band.RAVAGER : f.shards > 550 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
 		if (band == null) return;
 		if (match.sites.hire(f, band) == null) {
 			nextHire = match.playTicks + 20 * 150;

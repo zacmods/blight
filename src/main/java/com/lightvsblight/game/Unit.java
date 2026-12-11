@@ -425,7 +425,7 @@ public class Unit {
 			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
 			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
 			double r = type.splash();
-			for (Unit u : match.foesOf(faction)) {
+			for (Unit u : match.foesOf(this)) {
 				double d = u.pos().distanceTo(aim);
 				if (d <= r) match.damageUnit(u, dmg * (float) (1 - 0.5 * d / r), this);
 			}

@@ -73,6 +73,7 @@ public final class MatchManager {
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
 	private static Sites.Site testVillageH, testVillageB, testDen;
+	private static final java.util.List<Unit> testMercs = new java.util.ArrayList<>();
 
 	public static Match current() {
 		return current;
@@ -165,6 +166,7 @@ public final class MatchManager {
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
 		selftestNewUnits(m);
 		selftestSites(m);
+		selftestMercenaries(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
 			double x = 0, z = 0;
@@ -290,6 +292,35 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} owner={} cleared={} Hearth wolves={}", testDen.index, testDen.owner, testDen.cleared, wolves);
 				if (testDen.owner != Side.HEARTH && !testDen.cleared) unitProblems.add("Hearth militia holding a wolf den didn't tame the wolves");
 			}
+		}
+	}
+
+	/**
+	 * Map 42 only (it changes the match): each side is handed its own outpost at 70 s and hires a band there; the
+	 * bands must turn up on the right side and leave when their contract runs out.
+	 */
+	private static void selftestMercenaries(Match m) {
+		if (SELFTEST_SEED != 42L) return;
+		if (m.playTicks == 20 * 70) {
+			for (Side side : Side.PLAYERS) {
+				Faction f = m.faction(side);
+				Sites.Site outpost = nearestSite(m, Sites.Kind.OUTPOST, f.basePos);
+				if (outpost == null || outpost.owner != null && outpost.owner != side) continue;
+				if (outpost.owner == null) m.sites.forceTake(outpost, side);
+				f.shards += 400;
+				java.util.Set<Unit> before = new java.util.HashSet<>(f.units);
+				String err = m.sites.hire(f, side == Side.HEARTH ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS);
+				for (Unit u : f.units) if (!before.contains(u) && u.expiresAt > 0) testMercs.add(u);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, {} hired at outpost {}: {}", side, outpost.index, err == null ? "ok" : err);
+				if (err != null) unitProblems.add(side + " couldn't hire mercenaries: " + err);
+			}
+			if (testMercs.isEmpty()) unitProblems.add("no mercenaries turned up");
+		}
+		if (m.playTicks == 20 * (70 + Sites.MERC_SECONDS + 5)) {
+			int left = 0;
+			for (Unit u : testMercs) if (u.alive()) left++;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, {} of {} hired raiders still around after their contract", left, testMercs.size());
+			if (left > 0) unitProblems.add("mercenaries didn't leave when their contract ran out");
 		}
 	}
 

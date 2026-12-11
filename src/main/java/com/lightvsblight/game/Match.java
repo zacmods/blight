@@ -121,26 +121,25 @@ public class Match {
 	}
 
 	/**
-	 * Whether a unit of faction {@code a} treats unit {@code b} as a foe. The two sides always fight; outpost guards
-	 * fight everyone; wild wolves only fight the Blight (they hunt the undead, as in vanilla) unless provoked.
+	 * Whether units {@code a} and {@code b} are foes (it works both ways). The two sides always fight; outpost guards
+	 * fight everyone; wild wolves and the Blight fight (wolves hunt the undead, as in vanilla), but wild wolves and the
+	 * Hearth leave each other alone unless one attacks the other (then it hits back on its own).
 	 */
-	public boolean hostile(Faction a, Unit b) {
-		if (b.faction == a) return false;
-		if (a == neutral) return b.faction.side == Side.BLIGHT || !isWildWolf(b.type);
-		if (b.faction == neutral) return a.side == Side.BLIGHT || !isWildWolf(b.type);
+	public boolean hostile(Unit a, Unit b) {
+		if (a.faction == b.faction) return false;
+		Unit wild = a.faction == neutral ? a : b.faction == neutral ? b : null;
+		if (wild == null) return true;
+		Unit other = wild == a ? b : a;
+		if (wild.type == UnitType.WOLF) return other.faction.side == Side.BLIGHT;
 		return true;
 	}
 
-	private static boolean isWildWolf(UnitType t) {
-		return t == UnitType.WOLF;
-	}
-
-	/** Every unit that faction {@code f} could fight (live or not; callers check). */
-	public List<Unit> foesOf(Faction f) {
+	/** Every unit that {@code from} could fight (live or not; callers check). */
+	public List<Unit> foesOf(Unit from) {
 		List<Unit> out = new ArrayList<>();
 		for (Faction o : unitOwners()) {
-			if (o == f) continue;
-			for (Unit u : o.units) if (hostile(f, u)) out.add(u);
+			if (o == from.faction) continue;
+			for (Unit u : o.units) if (hostile(from, u)) out.add(u);
 		}
 		return out;
 	}
@@ -783,7 +782,7 @@ public class Match {
 	public Unit nearestEnemyUnit(Unit from, double radius, java.util.Set<Unit> ignore) {
 		Unit best = null;
 		double bestD = radius * radius;
-		for (Unit u : foesOf(from.faction)) {
+		for (Unit u : foesOf(from)) {
 			if (!u.alive() || ignore.contains(u)) continue;
 			double d = u.pos().distanceToSqr(from.pos());
 			if (d <= bestD) {
