@@ -22,8 +22,13 @@ public class Faction {
 
 	/** C&C sidebar: one structure builds at a time, then waits to be placed. */
 	public BuildingType building;
-	public int buildingProgress;
+	public float buildingProgress;
 	public BuildingType readyToPlace;
+
+	/** Difficulty handicap/bonus for an AI side: multiplies income, and build/train/research speed. 1 for players. */
+	public float incomeMult = 1f;
+	public float speedMult = 1f;
+	private double earnCarry;
 
 	public int powerMade;
 	public int powerUsed;
@@ -37,6 +42,15 @@ public class Faction {
 	public Faction(Match match, Side side) {
 		this.match = match;
 		this.side = side;
+	}
+
+	/** Income (harvest, Taps, creep, bounties), scaled by the difficulty multiplier; fractions carry over. */
+	public void earn(double amount) {
+		if (amount <= 0) return;
+		earnCarry += amount * incomeMult;
+		int whole = (int) earnCarry;
+		shards += whole;
+		earnCarry -= whole;
 	}
 
 	public boolean lowPower() {

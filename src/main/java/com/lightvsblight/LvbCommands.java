@@ -4,6 +4,7 @@ import com.lightvsblight.game.Faction;
 import com.lightvsblight.game.Match;
 import com.lightvsblight.game.MatchManager;
 import com.lightvsblight.game.Side;
+import com.lightvsblight.net.Net;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -24,6 +25,7 @@ public final class LvbCommands {
 						.executes(LvbCommands::help)
 						.then(Commands.literal("help").executes(LvbCommands::help))
 						.then(Commands.literal("skirmish")
+								.executes(LvbCommands::setup)
 								.then(Commands.literal("hearth").executes(ctx -> skirmish(ctx, Side.HEARTH)))
 								.then(Commands.literal("blight").executes(ctx -> skirmish(ctx, Side.BLIGHT))))
 						.then(Commands.literal("leave").executes(ctx -> {
@@ -52,12 +54,13 @@ public final class LvbCommands {
 	private static int help(CommandContext<CommandSourceStack> ctx) {
 		ctx.getSource().sendSystemMessage(Component.literal(String.join("\n",
 				"Light vs. Blight",
-				"/lvb skirmish hearth|blight - start a match against the AI",
+				"/lvb skirmish - open the skirmish setup (side, AI difficulty, day length, ...); K does the same",
+				"/lvb skirmish hearth|blight - start a match against a Normal AI right away",
 				"/lvb leave - end the match and go home",
 				"/lvb fog on|off - fog of war for the next match (on by default)",
 				"/lvb time day|night - (testing) change the time of day",
 				"/lvb shards <n> - (testing) give yourself Starshard",
-				"Press K in a match to reopen the commander view.")));
+				"K: skirmish setup outside a match; in a match it reopens the commander view.")));
 		return Command.SINGLE_SUCCESS;
 	}
 
@@ -69,6 +72,16 @@ public final class LvbCommands {
 			return 0;
 		}
 		ctx.getSource().sendSystemMessage(Component.literal("Starting a skirmish as the " + side.displayName + "..."));
+		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int setup(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		ServerPlayer p = ctx.getSource().getPlayerOrException();
+		if (MatchManager.current() != null) {
+			ctx.getSource().sendSystemMessage(Component.literal("A match is already running. Use /lvb leave to end it."));
+			return 0;
+		}
+		Net.send(p, new Net.EventPayload("setup", "", "", 0, 0));
 		return Command.SINGLE_SUCCESS;
 	}
 

@@ -14,8 +14,9 @@ public class AiCommander {
 	private final Match match;
 	private final Faction f;
 	private final RandomSource random = RandomSource.create();
+	private final MatchSettings.Difficulty difficulty;
 	private int wave;
-	private int nextWaveCheck = 20 * 150;
+	private int nextWaveCheck;
 	private final List<Unit> attackers = new ArrayList<>();
 	/** Building types that recently couldn't be placed, and when we may try them again. */
 	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
@@ -41,6 +42,8 @@ public class AiCommander {
 	public AiCommander(Match match, Faction f) {
 		this.match = match;
 		this.f = f;
+		this.difficulty = match.settings.difficulty();
+		this.nextWaveCheck = 20 * difficulty.firstWaveSeconds;
 	}
 
 	public void deployAtStart() {
@@ -91,7 +94,7 @@ public class AiCommander {
 
 	/** Hearth: fly a squad over the walls and drop it on a Blight Tap far from the Heart. */
 	private void manageAirRaid() {
-		if (f.side != Side.HEARTH) return;
+		if (f.side != Side.HEARTH || !difficulty.tricks) return;
 		if (raidShip != null && !raidShip.alive()) {
 			raidShip = null;
 			raidStage = 0;
@@ -213,7 +216,7 @@ public class AiCommander {
 
 	/** Blight: switch on Greedy Roots where Hearth golems are picking at the same field, to starve them out. */
 	private void manageTaps() {
-		if (f.side != Side.BLIGHT || !f.research.contains(Research.GREEDY_ROOTS)) return;
+		if (f.side != Side.BLIGHT || !difficulty.tricks || !f.research.contains(Research.GREEDY_ROOTS)) return;
 		for (Building b : f.buildings) {
 			if (b.type != BuildingType.TAP || !b.complete) continue;
 			StarshardField field = match.fieldNear((int) b.centerX(), (int) b.centerZ(), Match.TAP_RANGE);
@@ -272,6 +275,8 @@ public class AiCommander {
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
 			if (f.count(t) < seen[t.ordinal()]) {
+				if (t.isSuperweapon() && !difficulty.superweapon) continue;
+				if (t == BuildingType.GHAST_DOCK && !difficulty.tricks) continue; // no airship raids on Easy
 				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
@@ -474,7 +479,7 @@ public class AiCommander {
 			int depots = f.count(BuildingType.DEPOT);
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
 			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
-			if (f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
+			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
@@ -561,7 +566,7 @@ public class AiCommander {
 		if (match.playTicks < nextWaveCheck) return;
 		List<Unit> home = new ArrayList<>();
 		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u)) home.add(u);
-		int waveSize = Math.min(24, 7 + wave * 3);
+		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : match.night;
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
 		if (!go) return;
@@ -575,7 +580,7 @@ public class AiCommander {
 			attackers.add(u);
 		}
 		wave++;
-		nextWaveCheck = match.playTicks + 20 * 60;
+		nextWaveCheck = match.playTicks + 20 * difficulty.waveGapSeconds;
 		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : "The Blight is coming", "");
 	}
 

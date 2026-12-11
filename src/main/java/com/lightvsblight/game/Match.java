@@ -87,14 +87,24 @@ public class Match {
 
 	private record Strike(BuildingType weapon, Faction owner, Vec3 at, int fireTick) {}
 
-	public Match(MinecraftServer server, ServerLevel level, int x0, int z0) {
+	/** Side, difficulty, day length, starting Starshard and fog, as set up before the match. */
+	public final MatchSettings settings;
+	/** Fractional clock ticks still owed (day length other than Normal). */
+	private double clockCarry;
+
+	public Match(MinecraftServer server, ServerLevel level, int x0, int z0, MatchSettings settings) {
 		this.server = server;
 		this.level = level;
 		this.x0 = x0;
 		this.z0 = z0;
+		this.settings = settings;
 		this.territory = new Territory(this);
-		this.vision = new Vision(this, MatchManager.fogOfWar);
-		for (Side s : Side.values()) factions.put(s, new Faction(this, s));
+		this.vision = new Vision(this, settings.fog());
+		for (Side s : Side.values()) {
+			Faction f = new Faction(this, s);
+			f.shards = settings.startShards();
+			factions.put(s, f);
+		}
 	}
 
 	public Faction faction(Side side) {
@@ -248,13 +258,17 @@ public class Match {
 		for (Faction f : factions.values()) {
 			if (f.commander == null || MatchManager.AUTOPILOT) {
 				f.ai = new AiCommander(this, f);
+				f.incomeMult = settings.difficulty().income;
+				f.speedMult = settings.difficulty().speed;
 				f.ai.deployAtStart();
 			}
 		}
 		phase = Phase.PLAYING;
 		if (restoreDifficulty != null) {
-			for (Side s : commanders.values()) announce(faction(s), "Difficulty set to Easy for the match (the Blight can't exist in Peaceful)", "");
+			for (Side s : commanders.values()) announce(faction(s), "Minecraft's difficulty is on Easy during the match (mobs can't exist in Peaceful); it goes back afterwards", "");
 		}
+		LightVsBlight.LOGGER.info("Light vs. Blight: skirmish settings: {}", settings.summary());
+		for (Side s : commanders.values()) announce(faction(s), "Skirmish: " + settings.summary(), "");
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
 			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 			Faction f = faction(e.getValue());
@@ -361,7 +375,10 @@ public class Match {
 
 	private void tickPlaying() {
 		playTicks++;
-		matchTime++;
+		clockCarry += settings.dayLength().rate;
+		long step = (long) clockCarry;
+		matchTime += step;
+		clockCarry -= step;
 		syncClock();
 		if (tick % 20 == 0) night = computeNight();
 
@@ -418,7 +435,7 @@ public class Match {
 			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
-				tap.faction.shards += e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS));
+				tap.faction.earn(e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)));
 			}
 		}
 		if (tick % 20 == 0) creepIncome();
@@ -857,7 +874,7 @@ public class Match {
 
 	private void onKill(Faction killer, Unit victim) {
 		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
-			killer.shards += Math.round(victim.type.cost * 0.25f);
+			killer.earn(victim.type.cost * 0.25);
 		}
 	}
 
@@ -1232,7 +1249,7 @@ public class Match {
 	private void tickSidebar(Faction f) {
 		if (f.building == null) return;
 		if (!f.prereqsMet(f.building)) return; // paused until prerequisites return
-		f.buildingProgress += f.lowPower() ? 1 : 2;
+		f.buildingProgress += (f.lowPower() ? 1 : 2) * f.speedMult;
 		if (f.buildingProgress >= f.building.buildTicks * 2) {
 			f.readyToPlace = f.building;
 			f.building = null;
@@ -1248,7 +1265,7 @@ public class Match {
 			if (!b.complete || b.destroyed || !b.active) continue;
 			// research
 			if (b.researching != null) {
-				b.researchProgress += f.lowPower() ? 0.5f : 1f;
+				b.researchProgress += (f.lowPower() ? 0.5f : 1f) * f.speedMult;
 				if (b.researchProgress >= b.researching.ticks) {
 					f.research.add(b.researching);
 					announce(f, b.researching.displayName + " researched", "entity.player.levelup");
@@ -1270,6 +1287,7 @@ public class Match {
 			if (alivePop + front.pop > Faction.POP_CAP) continue;
 			float speed = 1f;
 			if (f.lowPower()) speed *= 0.5f;
+			speed *= f.speedMult;
 			if (f.side == Side.HEARTH && night && front.isVillager() && !f.research.contains(Research.NIGHT_WATCH)) speed *= 0.65f;
 			b.queueProgress += speed;
 			if (b.queueProgress >= front.buildTicks) {
@@ -1384,15 +1402,11 @@ public class Match {
 	public static final double CREEP_PER_SHARD = 450.0;
 	/** Most the creep can earn per second, however far it spreads. */
 	public static final double CREEP_INCOME_CAP = 5.0;
-	private double creepIncomeCarry;
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
 		if (blight.constructionYard() == null) return;
-		creepIncomeCarry += Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD);
-		int whole = (int) creepIncomeCarry;
-		blight.shards += whole;
-		creepIncomeCarry -= whole;
+		blight.earn(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD));
 	}
 
 	/** Blight income from creep, per minute (shown in the sidebar). */
@@ -1555,7 +1569,7 @@ public class Match {
 		v.enemySuperTicksLeft = superTicksLeft(f.enemy());
 		v.readyBuilding = f.readyToPlace == null ? "" : f.readyToPlace.name();
 		v.buildingInProgress = f.building == null ? "" : f.building.name();
-		v.buildingProgress = f.building == null ? 0 : f.buildingProgress / (float) (f.building.buildTicks * 2);
+		v.buildingProgress = f.building == null ? 0 : Math.min(1f, f.buildingProgress / (float) (f.building.buildTicks * 2));
 		for (Research r : f.research) v.research.add(r.name());
 		for (Building b : f.buildings) if (b.researching != null) v.researching.add(b.researching.name());
 		for (BuildingType t : BuildingType.values()) if (f.canBuild(t)) v.availableBuildings.add(t.name());

@@ -77,6 +77,14 @@ public final class ClientShots {
 			CommanderScreen.optionsOpen = false;
 			return true;
 		}, 10));
+		SCENES.add(new Scene(302, "17_skirmish_setup", (mc, v) -> {
+			mc.gui.setScreen(new SkirmishScreen());
+			return true;
+		}, 20));
+		SCENES.add(new Scene(306, "18_back_to_commander", (mc, v) -> {
+			mc.gui.setScreen(new CommanderScreen());
+			return true;
+		}, 10));
 	}
 
 	public static void tick(Minecraft mc) {
@@ -97,7 +105,9 @@ public final class ClientShots {
 		}
 		MatchView v = ClientMatch.view;
 		if (v == null) return;
-		if (!(mc.gui.screen() instanceof CommanderScreen) && ClientMatch.active) mc.gui.setScreen(new CommanderScreen());
+		if (!(mc.gui.screen() instanceof CommanderScreen) && !(mc.gui.screen() instanceof SkirmishScreen) && ClientMatch.active) {
+			mc.gui.setScreen(new CommanderScreen());
+		}
 
 		if (waitTicks >= 0) {
 			if (waitTicks-- == 0) {

@@ -49,6 +49,9 @@ public class LightVsBlightClient implements ClientModInitializer {
 					mc.gui.setScreen(new CommanderScreen());
 					MusicDirector.onMatchStart();
 				}
+				case "setup" -> {
+					if (!ClientMatch.active) mc.gui.setScreen(new SkirmishScreen());
+				}
 				case "focus" -> {
 					CommanderCamera.focus(payload.x(), payload.z());
 					CommanderCamera.height = 30;
@@ -83,6 +86,8 @@ public class LightVsBlightClient implements ClientModInitializer {
 			while (OPEN_COMMANDER.consumeClick()) {
 				if (ClientMatch.active && !(mc.gui.screen() instanceof CommanderScreen)) {
 					mc.gui.setScreen(new CommanderScreen());
+				} else if (!ClientMatch.active && mc.gui.screen() == null && mc.player != null) {
+					mc.gui.setScreen(new SkirmishScreen()); // outside a match, K sets up a skirmish
 				}
 			}
 			if (mc.gui.screen() instanceof CommanderScreen) NightSight.apply(mc);

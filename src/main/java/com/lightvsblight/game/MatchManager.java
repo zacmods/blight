@@ -49,6 +49,10 @@ public final class MatchManager {
 	public static final boolean DIAG = SELFTEST || !System.getProperty("lvb.shots", "").isEmpty();
 	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
+	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
+	private static final MatchSettings SELFTEST_SETTINGS = SELFTEST_SEED == 1234L
+			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true)
+			: MatchSettings.defaults(Side.HEARTH);
 	private static int selftestTicks;
 	/** Screenshot run (CI): -Dlvb.shots=hearth starts a skirmish for the first player to join. */
 	private static final String SHOTS = System.getProperty("lvb.shots", "");
@@ -82,8 +86,10 @@ public final class MatchManager {
 				return;
 			}
 			int[] origin = findArenaOrigin(arena, RandomSource.create(SELFTEST_SEED));
-			LightVsBlight.LOGGER.info("LVB SELFTEST: starting AI vs AI match at {} {}", origin[0], origin[1]);
-			current = new Match(server, arena, origin[0], origin[1]);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: starting AI vs AI match at {} {} ({})", origin[0], origin[1], SELFTEST_SETTINGS.summary());
+			MatchSettings ts = MatchSettings.decode(SELFTEST_SETTINGS.encode()); // round-trips the wire format
+			if (!ts.equals(SELFTEST_SETTINGS)) LightVsBlight.LOGGER.warn("LVB SELFTEST: settings didn't survive encoding: {} vs {}", ts, SELFTEST_SETTINGS);
+			current = new Match(server, arena, origin[0], origin[1], ts);
 			current.beginPreparing();
 		});
 
@@ -376,7 +382,14 @@ public final class MatchManager {
 
 	// ------------------------------------------------------------ starting and ending
 
+	/** /lvb skirmish hearth|blight: the defaults, with the fog as set by /lvb fog. */
 	public static String start(ServerPlayer player, Side side) {
+		MatchSettings d = MatchSettings.defaults(side);
+		return start(player, new MatchSettings(side, d.difficulty(), d.dayLength(), d.startShards(), fogOfWar));
+	}
+
+	public static String start(ServerPlayer player, MatchSettings settings) {
+		Side side = settings.side();
 		MinecraftServer server = player.level().getServer();
 		if (current != null) return "A match is already running. Use /lvb leave to end it.";
 		ServerLevel arena = server.getLevel(ARENA);
@@ -384,7 +397,7 @@ public final class MatchManager {
 		if (player.level().dimension().equals(ARENA)) return "You're already in the arena. Use /lvb leave first.";
 
 		int[] origin = findArenaOrigin(arena, RandomSource.create());
-		Match match = new Match(server, arena, origin[0], origin[1]);
+		Match match = new Match(server, arena, origin[0], origin[1], settings);
 		match.commanders.put(player.getUUID(), side);
 		match.faction(side).commander = player.getUUID();
 		current = match;
@@ -426,6 +439,14 @@ public final class MatchManager {
 	}
 
 	public static void handleAction(ServerPlayer player, Net.ActionPayload payload) {
+		if (payload.action().equals("skirmish")) {
+			// from the setup screen
+			MatchSettings settings = MatchSettings.decode(payload.arg());
+			String err = start(player, settings);
+			player.sendSystemMessage(net.minecraft.network.chat.Component.literal(err != null ? err
+					: "Starting a skirmish as the " + settings.side().displayName + " (" + settings.summary() + ")..."));
+			return;
+		}
 		Match m = current;
 		if (m == null) return;
 		Side side = m.commanders.get(player.getUUID());

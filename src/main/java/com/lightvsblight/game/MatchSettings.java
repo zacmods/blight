@@ -1,0 +1,124 @@
+package com.lightvsblight.game;
+
+/**
+ * How a skirmish is set up: chosen on the client's setup screen (or by /lvb skirmish) and fixed for the match.
+ * Travels to the server as a short "key=value;..." string.
+ */
+public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog) {
+
+	/**
+	 * What the AI gets at each level. Income and speed multiply what the AI side earns and how fast it builds, trains
+	 * and researches (the human side is never changed). Waves: the first attack, the size of the first wave, how much
+	 * each later wave grows, the cap, and the pause between waves.
+	 */
+	public enum Difficulty {
+		EASY("Easy", 0.7f, 0.75f, 300, 5, 2, 14, 120, false, false),
+		NORMAL("Normal", 1f, 1f, 150, 7, 3, 24, 60, true, true),
+		HARD("Hard", 1.3f, 1.25f, 120, 8, 4, 32, 45, true, true);
+
+		public final String label;
+		public final float income;
+		public final float speed;
+		public final int firstWaveSeconds;
+		public final int waveBase;
+		public final int waveGrowth;
+		public final int waveCap;
+		public final int waveGapSeconds;
+		/** Builds a superweapon. */
+		public final boolean superweapon;
+		/** Uses the tricks: airship raids (Hearth) and Greedy Roots on contested fields (Blight). */
+		public final boolean tricks;
+
+		Difficulty(String label, float income, float speed, int firstWaveSeconds, int waveBase, int waveGrowth, int waveCap,
+				int waveGapSeconds, boolean superweapon, boolean tricks) {
+			this.label = label;
+			this.income = income;
+			this.speed = speed;
+			this.firstWaveSeconds = firstWaveSeconds;
+			this.waveBase = waveBase;
+			this.waveGrowth = waveGrowth;
+			this.waveCap = waveCap;
+			this.waveGapSeconds = waveGapSeconds;
+			this.superweapon = superweapon;
+			this.tricks = tricks;
+		}
+
+		public String describe() {
+			return switch (this) {
+				case EASY -> "The AI earns 30% less, builds 25% slower, attacks first after 5 minutes with small waves every 2 minutes, "
+						+ "and never builds a superweapon, flies airship raids or uses Greedy Roots.";
+				case NORMAL -> "The AI plays by the same rules as you. First attack after about 2.5 minutes, then a wave every minute that grows each time.";
+				case HARD -> "The AI earns 30% more and builds 25% faster. First attack after 2 minutes, then bigger waves every 45 seconds.";
+			};
+		}
+	}
+
+	/** How fast the match's day/night clock runs (vanilla is about 10 minutes of day and 8 of night). */
+	public enum DayLength {
+		SHORT("Short", 2.0, "About 5 minutes of day and 4 of night."),
+		NORMAL("Normal", 1.0, "About 10 minutes of day and 8 of night, as in vanilla."),
+		LONG("Long", 2.0 / 3.0, "About 15 minutes of day and 12 of night.");
+
+		public final String label;
+		/** Clock ticks per game tick. */
+		public final double rate;
+		public final String description;
+
+		DayLength(String label, double rate, String description) {
+			this.label = label;
+			this.rate = rate;
+			this.description = description;
+		}
+	}
+
+	public static final int[] SHARD_CHOICES = {1000, 2000, 5000};
+
+	public static MatchSettings defaults(Side side) {
+		return new MatchSettings(side, Difficulty.NORMAL, DayLength.NORMAL, 2000, true);
+	}
+
+	public MatchSettings withSide(Side s) {
+		return new MatchSettings(s, difficulty, dayLength, startShards, fog);
+	}
+
+	public String encode() {
+		return "side=" + side.name() + ";difficulty=" + difficulty.name() + ";day=" + dayLength.name() + ";shards=" + startShards
+				+ ";fog=" + fog;
+	}
+
+	/** Reads an encoded string; anything missing or unknown keeps its default. */
+	public static MatchSettings decode(String s) {
+		MatchSettings d = defaults(Side.HEARTH);
+		Side side = d.side;
+		Difficulty diff = d.difficulty;
+		DayLength day = d.dayLength;
+		int shards = d.startShards;
+		boolean fog = d.fog;
+		for (String part : s.split(";")) {
+			int eq = part.indexOf('=');
+			if (eq < 0) continue;
+			String k = part.substring(0, eq).trim(), v = part.substring(eq + 1).trim();
+			try {
+				switch (k) {
+					case "side" -> {
+						Side found = Side.byName(v);
+						if (found != null) side = found;
+					}
+					case "difficulty" -> diff = Difficulty.valueOf(v.toUpperCase(java.util.Locale.ROOT));
+					case "day" -> day = DayLength.valueOf(v.toUpperCase(java.util.Locale.ROOT));
+					case "shards" -> shards = Math.max(0, Math.min(100_000, Integer.parseInt(v)));
+					case "fog" -> fog = Boolean.parseBoolean(v);
+					default -> {}
+				}
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
+		return new MatchSettings(side, diff, day, shards, fog);
+	}
+
+	/** One line for logs and the start announcement. */
+	public String summary() {
+		return difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "
+				+ (fog ? "on" : "off");
+	}
+}
