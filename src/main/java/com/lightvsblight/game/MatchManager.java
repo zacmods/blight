@@ -232,7 +232,8 @@ public final class MatchManager {
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
 			if (m.sites.list.size() < 6) problems.append("only ").append(m.sites.list.size()).append(" of 6 sites were placed; ");
 			for (Sites.Site s : m.sites.list) {
-				boolean reach = m.walk.reachable(s.center.getX(), s.center.getZ() + 3) || m.walk.reachable(s.center.getX() + 3, s.center.getZ());
+				// units hold a site from anywhere in its ring, so the ring must be mostly walkable ground
+				boolean reach = m.walk.reachableShare(s.center.getX(), s.center.getZ(), (int) s.kind.radius) > 0.25;
 				LightVsBlight.LOGGER.info("LVB SELFTEST: site {} {} at {},{} owner={} cleared={} guards={} reachable={}", s.index, s.kind,
 						s.center.getX() - m.x0, s.center.getZ() - m.z0, s.owner, s.cleared, s.guards.size(), reach);
 				if (!reach) problems.append("site ").append(s.index).append(" (").append(s.kind).append(") is off the walkable region; ");

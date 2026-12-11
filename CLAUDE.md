@@ -78,6 +78,13 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   `foesOf(Unit)`; use those, not `faction.enemy().units`, for anything that picks targets. `Faction.enemy()` is null for
   the neutral faction. Map layout (bases, sites, then a re-survey, then 5 fields) is in `Match.setupBattlefield`, spaced
   with `taken`/`spotFor`. Site structures are protected from creep and buildings (`Sites.protects/overlaps`).
+- Client cost (v0.12): the screenshot run logs `LVB FPS ... commander view X ms/frame, see-through trees Y ms/update`
+  in `client-latest.log` on the screens branch (software Vulkan: compare runs, not absolute FPS). Keep the commander
+  view under a few ms: every `g.fill` is an object the GUI sorts; `line()` clips and draws runs, `circle()` skips
+  off-screen rings, the fog shroud is cached (`computeShroud`). Before this, frames cost 10-20 ms with 0.1-3.3 s spikes.
+- Match start (v0.12): the commander stays in their own world while the arena is prepared (action-bar progress);
+  `MatchManager.enterArena` teleports them and sends `start` once `setupBattlefield` is done, so the client never
+  watches setup's mass block changes (tree felling) relight and rebuild.
 - Forests (v0.12): `Forestry` fells trees at setup per `MatchSettings.Forests` (Thinned default: ~65% felled, low
   leaves pruned, trees around bases/sites/fields cleared, then a re-survey). `CanopyHider` (client) is expensive by
   nature: every leaf it changes costs a relight and a section rebuild, which caused Zac's stutters/freezes in v0.11.
@@ -115,6 +122,10 @@ neutral sites (villages, pillager outposts with mercenaries, wolf dens) claimed 
 mirrored field layout (home fields, village fields, a central Motherlode), and (v0.12) Zac's first-playtest fixes:
 lag from the see-through trees, a Forests setting, wide routes for big units, queue cancelling, later first attacks.
 All three self-test seeds pass.
+
+Zac's second try (v0.12 first build): much laggier in a snowy taiga, golems jumping, barely able to quit. Causes found:
+felling ran while he was in the arena (fixed: enterArena), and the commander view's drawing (fixed: clipped run lines,
+cached shroud). Needs his confirmation.
 
 Zac's first hands-on (v0.11, ~10 min): sites liked. Reported: lag/freezes and flickering leaves (fixed in v0.12, needs
 his confirmation on his machine), units stuck on trees (Thinned forests + wide routes), cancel restarting the build
