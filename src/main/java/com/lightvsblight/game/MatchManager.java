@@ -73,6 +73,8 @@ public final class MatchManager {
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
 	private static Sites.Site testVillageH, testVillageB, testDen;
+	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
+	private static Vec3 marchGoal;
 	private static final java.util.List<Unit> testMercs = new java.util.ArrayList<>();
 
 	public static Match current() {
@@ -166,6 +168,7 @@ public final class MatchManager {
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
 		selftestNewUnits(m);
 		selftestSites(m);
+		selftestMarch(m);
 		selftestMercenaries(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
@@ -323,6 +326,41 @@ public final class MatchManager {
 			for (Unit u : testMercs) if (u.alive()) left++;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, {} of {} hired raiders still around after their contract", left, testMercs.size());
 			if (left > 0) unitProblems.add("mercenaries didn't leave when their contract ran out");
+		}
+	}
+
+	/**
+	 * Big units cross the map: at 90 s two Mounted Lancers and a Siege Golem leave the Hearth base for the middle
+	 * of the map (about 90 blocks); by 180 s they must be well on their way. The AI keeps its hands off them.
+	 */
+	private static void selftestMarch(Match m) {
+		Faction hearth = m.faction(Side.HEARTH);
+		if (m.playTicks == 20 * 90 && hearth.basePos != null) {
+			marchGoal = m.center();
+			UnitType[] kinds = {UnitType.LANCER, UnitType.LANCER, UnitType.SIEGE_GOLEM};
+			for (int i = 0; i < kinds.length; i++) {
+				Unit u = m.spawnUnit(hearth, kinds[i], hearth.basePos.add(6 + i * 3, 0, 10));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				u.orderMove(marchGoal.add(i * 3 - 3, 0, 0), false);
+				testMarchers.put(u, u.pos());
+			}
+			LightVsBlight.LOGGER.info("LVB SELFTEST: march check, {} big units sent {} blocks to the middle", testMarchers.size(),
+					Math.round(hearth.basePos.distanceTo(marchGoal)));
+		}
+		if (m.playTicks == 20 * 180 && marchGoal != null) {
+			for (java.util.Map.Entry<Unit, Vec3> e : testMarchers.entrySet()) {
+				Unit u = e.getKey();
+				if (!u.alive()) {
+					LightVsBlight.LOGGER.info("LVB SELFTEST: march check, {} died on the way", u.type);
+					continue;
+				}
+				double start = Math.hypot(e.getValue().x - marchGoal.x, e.getValue().z - marchGoal.z);
+				double left = Math.hypot(u.pos().x - marchGoal.x, u.pos().z - marchGoal.z);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: march check, {} covered {} of {} blocks ({} left) {}", u.type, Math.round(start - left),
+						Math.round(start), Math.round(left), u.pathDiag());
+				if (left > Math.max(25, start * 0.4)) unitProblems.add(u.type + " got stuck crossing the map (" + Math.round(left) + " blocks short)");
+			}
 		}
 	}
 

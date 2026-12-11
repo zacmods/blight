@@ -705,6 +705,10 @@ public class Unit {
 		return unstickAttempts;
 	}
 
+	private int lastWalkTick = -10;
+	/** Set after a stuck episode: take a planned route next time even where the straight line looks clear. */
+	private boolean forceRoute;
+
 	/** Where navigate() last sent the pathfinder (diagnostics). */
 	public Vec3 lastLeg;
 
@@ -738,8 +742,9 @@ public class Unit {
 			route = null;
 			Vec3 probe = to;
 			if (d > 36) probe = here.add(new Vec3(to.x - here.x, 0, to.z - here.z).normalize().scale(36));
-			if (walk.straightWalk(here.x, here.z, probe.x, probe.z, wide())) return null;
+			if (!forceRoute && walk.straightWalk(here.x, here.z, probe.x, probe.z, wide())) return null;
 			if (match.tick < routeRetryTick || !walk.takeRouteBudget()) return null;
+			forceRoute = false;
 			routeMadeTick = match.tick;
 			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10, wide());
 			routeGoal = to;
@@ -801,7 +806,11 @@ public class Unit {
 	 */
 	private boolean unstuck() {
 		Vec3 p = pos();
-		if (lastProgressPos == null || p.distanceTo(lastProgressPos) > 1.0) {
+		// Only count ticks we've spent trying to walk: a unit that stood still to fight (or wait) isn't stuck, and
+		// counting those ticks made units "unstick" themselves with random sidesteps right after a fight (spinning).
+		boolean walkingLastTick = lastWalkTick == match.tick - 1;
+		lastWalkTick = match.tick;
+		if (!walkingLastTick || lastProgressPos == null || p.distanceTo(lastProgressPos) > 1.0) {
 			lastProgressPos = p;
 			noProgressTicks = 0;
 			return false;
@@ -810,6 +819,14 @@ public class Unit {
 		noProgressTicks = 0;
 		unstickAttempts++;
 		match.noteStuck(this);
+		if (unstickAttempts == 1) {
+			// first, plan again: a fresh route over the board survey, even if the straight line looks clear
+			route = null;
+			routeRetryTick = 0;
+			forceRoute = true;
+			pathGoal = null;
+			return false;
+		}
 		if (unstickAttempts <= 3) {
 			double ang = match.tick * 2.39996; // golden-angle spread so each attempt tries a new direction
 			double sx = p.x + Math.cos(ang) * 4, sz = p.z + Math.sin(ang) * 4;
