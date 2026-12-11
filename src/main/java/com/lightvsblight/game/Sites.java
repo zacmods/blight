@@ -344,7 +344,6 @@ public class Sites {
 			double x = s.center.getX() + 0.5 + p[0], z = s.center.getZ() + 0.5 + p[1];
 			m.snapTo(new Vec3(x, match.surfaceY((int) Math.floor(x), (int) Math.floor(z)), z), (float) (Math.random() * 360), 0);
 			m.setNoAi(true);
-			m.setInvulnerable(true);
 			m.setPersistenceRequired();
 			m.setSilent(true);
 			if (m.isBaby()) m.setBaby(false);
