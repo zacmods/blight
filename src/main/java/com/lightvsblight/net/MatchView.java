@@ -45,6 +45,8 @@ public class MatchView {
 	public final List<SiteEntry> sites = new ArrayList<>();
 	/** You hold a pillager outpost: mercenaries can be hired. */
 	public boolean mercs;
+	/** Eclipse circles: where the Hearth's lights are out (and the dark drains its units), and for how long. */
+	public final List<DarkZoneEntry> darkZones = new ArrayList<>();
 	/** Fog of war: fogCells x fogCells cells of 4 blocks, 2 bits each (0 unexplored, 1 explored, 2 visible). Empty = no fog. */
 	public byte[] fog = new byte[0];
 	public int fogCells;
@@ -87,6 +89,8 @@ public class MatchView {
 	 * A neutral site. kind = Sites.Kind ordinal; owner and capturing = Side ordinal or -1; progress 0..1 toward the
 	 * capturing side taking it; guards = outpost guards or den wolves left; radius = how close units must be to hold it.
 	 */
+	public record DarkZoneEntry(float x, float z, float radius, int secondsLeft) {}
+
 	public record SiteEntry(int kind, int x, int y, int z, int owner, int capturing, float progress, boolean contested, int guards, float radius) {}
 
 	public void write(RegistryFriendlyByteBuf buf) {
@@ -168,6 +172,13 @@ public class MatchView {
 			buf.writeFloat(s.radius());
 		}
 		buf.writeBoolean(mercs);
+		buf.writeVarInt(darkZones.size());
+		for (DarkZoneEntry d : darkZones) {
+			buf.writeFloat(d.x());
+			buf.writeFloat(d.z());
+			buf.writeFloat(d.radius());
+			buf.writeVarInt(d.secondsLeft());
+		}
 		buf.writeVarInt(fogCells);
 		buf.writeByteArray(fog);
 	}
@@ -221,6 +232,8 @@ public class MatchView {
 					buf.readBoolean(), buf.readVarInt(), buf.readFloat()));
 		}
 		v.mercs = buf.readBoolean();
+		int nd = buf.readVarInt();
+		for (int i = 0; i < nd; i++) v.darkZones.add(new DarkZoneEntry(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt()));
 		v.fogCells = buf.readVarInt();
 		v.fog = buf.readByteArray();
 		return v;

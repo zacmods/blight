@@ -25,15 +25,32 @@ public final class ClientFog {
 		return ClientMatch.active && v != null && v.fogCells > 0 && v.fog.length > 0;
 	}
 
-	/** An enemy unit in the fog: the server left it out of our view, so don't draw it either. */
-	public static boolean hidden(Entity e) {
-		if (!active() || !(e instanceof Mob)) return false;
-		MatchView v = ClientMatch.view;
+	private static void refresh(MatchView v) {
 		if (idsFor != v) {
 			shown.clear();
 			for (MatchView.UnitEntry u : v.units) shown.add(u.entityId());
 			idsFor = v;
 		}
+	}
+
+	/**
+	 * A unit in the match view (or a lancer's rider): drawn at any distance while the commander view is open, since
+	 * Minecraft stops drawing small mobs past about 64 blocks and the commander camera is often further out than that.
+	 */
+	public static boolean isMatchUnit(Entity e) {
+		MatchView v = ClientMatch.view;
+		if (!ClientMatch.active || v == null || !(e instanceof Mob)) return false;
+		refresh(v);
+		if (shown.contains(e.getId())) return true;
+		Entity vehicle = e.getVehicle();
+		return vehicle != null && shown.contains(vehicle.getId());
+	}
+
+	/** An enemy unit in the fog: the server left it out of our view, so don't draw it either. */
+	public static boolean hidden(Entity e) {
+		if (!active() || !(e instanceof Mob)) return false;
+		MatchView v = ClientMatch.view;
+		refresh(v);
 		if (shown.contains(e.getId())) return false;
 		// a lancer's rider goes with its horse
 		Entity vehicle = e.getVehicle();

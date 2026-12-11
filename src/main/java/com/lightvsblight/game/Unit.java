@@ -801,6 +801,7 @@ public class Unit {
 		if (++noProgressTicks < 80) return false;
 		noProgressTicks = 0;
 		unstickAttempts++;
+		match.noteStuck(this);
 		if (unstickAttempts <= 3) {
 			double ang = match.tick * 2.39996; // golden-angle spread so each attempt tries a new direction
 			double sx = p.x + Math.cos(ang) * 4, sz = p.z + Math.sin(ang) * 4;
@@ -983,7 +984,11 @@ public class Unit {
 		boolean dark = match.territory.isDarkened(p.x, p.z);
 		if (faction.side == Side.HEARTH) {
 			if (onCreep) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
-			if (dark && match.tick % 20 == 0) mob.hurtServer(level, level.damageSources().magic(), 3);
+			// the Eclipse's dark drains Hearth units: slowly, and visibly, so they can be pulled out of the circle
+			if (dark && match.tick % 20 == 0) {
+				mob.hurtServer(level, level.damageSources().magic(), 1);
+				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
+			}
 		} else if (faction.side == Side.BLIGHT) {
 			if (onCreep && !lit) {
 				mob.heal(1.0f);

@@ -238,6 +238,7 @@ public final class MatchManager {
 						s.center.getX() - m.x0, s.center.getZ() - m.z0, s.owner, s.cleared, s.guards.size(), reach);
 				if (!reach) problems.append("site ").append(s.index).append(" (").append(s.kind).append(") is off the walkable region; ");
 			}
+			LightVsBlight.LOGGER.info("LVB STUCK totals: {}", m.stuckCounts);
 			LightVsBlight.LOGGER.info("LVB SELFTEST: sites changed hands {} times, mercenary bands hired {}, AI site squads hearth={} blight={}",
 					m.sites.captures, m.sites.hires, m.faction(Side.HEARTH).ai == null ? -1 : m.faction(Side.HEARTH).ai.siteSquadsSent,
 					m.faction(Side.BLIGHT).ai == null ? -1 : m.faction(Side.BLIGHT).ai.siteSquadsSent);

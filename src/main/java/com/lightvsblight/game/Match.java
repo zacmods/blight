@@ -1027,6 +1027,40 @@ public class Match {
 		if (victim.faction == neutral) sites.onNeutralKilled(victim, killer);
 	}
 
+	/** Stuck episodes per unit type (each time a unit had to sidestep or hop free). */
+	public final java.util.EnumMap<UnitType, Integer> stuckCounts = new java.util.EnumMap<>(UnitType.class);
+	private final java.util.EnumMap<UnitType, Integer> stuckSamples = new java.util.EnumMap<>(UnitType.class);
+
+	/**
+	 * A unit is stuck. Counted always; in test runs, the first few per unit type also log every solid block around
+	 * it (feet up to 4 blocks over its head), its order and its route, so we can see what it's caught on.
+	 */
+	public void noteStuck(Unit u) {
+		stuckCounts.merge(u.type, 1, Integer::sum);
+		if (!MatchManager.DIAG || stuckSamples.merge(u.type, 1, Integer::sum) > 5) return;
+		BlockPos feet = u.mob.blockPosition();
+		int top = (int) Math.ceil(u.mob.getBbHeight()) + (u.mob.isVehicle() ? 2 : 0) + 1;
+		java.util.Map<String, Integer> around = new java.util.TreeMap<>();
+		StringBuilder near = new StringBuilder();
+		for (int dy = 0; dy <= top; dy++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					BlockPos p = feet.offset(dx, dy, dz);
+					net.minecraft.world.level.block.state.BlockState s = level.getBlockState(p);
+					if (s.isAir() || s.getCollisionShape(level, p).isEmpty()) continue;
+					String name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+					around.merge(name, 1, Integer::sum);
+					if (near.length() < 300) near.append(' ').append(dx).append(',').append(dy).append(',').append(dz).append('=').append(name);
+				}
+			}
+		}
+		Building inside = null;
+		for (Building b : buildings) if (b.distanceTo(u.pos()) < 1) inside = b;
+		LightVsBlight.LOGGER.info("LVB STUCK {} {} at {},{},{} order={} goal={} wide={} rider={} inBuilding={} walkable={} blocks={} |{}",
+				u.faction.side, u.type, feet.getX() - x0, feet.getY(), feet.getZ() - z0, u.order, u.pathDiag(), u.mob.getBbWidth() > 1.1f,
+				u.mob.isVehicle(), inside == null ? "-" : inside.type, walk == null || walk.reachable(feet.getX(), feet.getZ()), around, near);
+	}
+
 	/** Hands a unit (the same mob) to another faction: tamed wolves. Returns the new unit, or null. */
 	public Unit changeOwner(Unit u, Faction to) {
 		if (!u.alive()) return null;
@@ -1555,7 +1589,7 @@ public class Match {
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
 		announce(s.owner(), "The Eclipse falls. Hearth lights are out in the target area for 90 seconds.", "");
-		announce(s.owner().enemy(), "Eclipse! Our lights have gone out!", "entity.elder_guardian.curse");
+		announce(s.owner().enemy(), "Eclipse! Our lights are out, and the dark drains our units: move them out of the circle", "entity.elder_guardian.curse");
 	}
 
 	public int gateToggles;
@@ -1770,6 +1804,9 @@ public class Match {
 					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius));
 		}
 		v.mercs = sites.outpostOf(f.side) != null;
+		for (Territory.DarkZone d : territory.darkZones) {
+			v.darkZones.add(new MatchView.DarkZoneEntry((float) d.x(), (float) d.z(), (float) d.radius(), Math.max(0, (d.untilTick() - tick) / 20)));
+		}
 		v.fog = vision.packed(f.side);
 		v.fogCells = vision.enabled ? vision.cells() : 0;
 		for (StarshardField field : fields) {

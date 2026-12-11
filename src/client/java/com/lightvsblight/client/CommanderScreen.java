@@ -203,6 +203,7 @@ public class CommanderScreen extends Screen {
 			}
 		}
 		drawSites(g, view);
+		drawEclipses(g, view);
 		// light zones: faint rings so you can see where the creep can't go
 		for (MatchView.BuildingEntry b : view.buildings) {
 			BuildingType bt = BuildingType.values()[b.type()];
@@ -814,6 +815,22 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	/** Eclipse circles: a dark ring and a countdown, so the Hearth can see where to pull its units out of. */
+	private void drawEclipses(GuiGraphicsExtractor g, MatchView view) {
+		for (MatchView.DarkZoneEntry d : view.darkZones) {
+			double y = CommanderCamera.groundLevel() + 1;
+			circle(g, d.x(), y, d.z(), d.radius(), 0xD0602090);
+			circle(g, d.x(), y, d.z(), d.radius() - 0.6, 0x80602090);
+			double[] p = project(new Vec3(d.x(), y + 3, d.z()));
+			if (p == null || p[0] > sidebarX() - 30) continue;
+			String text = "Eclipse " + d.secondsLeft() / 60 + ":" + String.format("%02d", d.secondsLeft() % 60)
+					+ (ClientMatch.side == Side.HEARTH ? ": lights out, the dark drains our units" : "");
+			int w = font.width(text);
+			g.fill((int) p[0] - w / 2 - 2, (int) p[1] - 2, (int) p[0] + w / 2 + 2, (int) p[1] + 9, 0xB0100818);
+			g.centeredText(font, text, (int) p[0], (int) p[1], 0xFFC890F0);
+		}
+	}
+
 	private String siteTip(MatchView.SiteEntry s) {
 		return switch (s.kind()) {
 			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
@@ -930,6 +947,15 @@ public class CommanderScreen extends Screen {
 		for (MatchView.FieldEntry f : view.fields) {
 			int fx = x + (int) ((f.x() - view.arenaMinX) * scale), fz = y + (int) ((f.z() - view.arenaMinZ) * scale);
 			g.fill(fx - 2, fz - 2, fx + 3, fz + 3, C_CRYSTAL);
+		}
+		for (MatchView.DarkZoneEntry d : view.darkZones) {
+			// the Eclipse circle on the minimap: a ring of dots
+			for (int i = 0; i < 24; i++) {
+				double a = i * Math.PI / 12;
+				int dx = x + (int) ((d.x() + Math.cos(a) * d.radius() - view.arenaMinX) * scale);
+				int dz = y + (int) ((d.z() + Math.sin(a) * d.radius() - view.arenaMinZ) * scale);
+				g.fill(dx, dz, dx + 1, dz + 1, 0xFFB070E0);
+			}
 		}
 		for (MatchView.SiteEntry s : view.sites) {
 			int sx = x + (int) ((s.x() - view.arenaMinX) * scale), sz = y + (int) ((s.z() - view.arenaMinZ) * scale);
