@@ -3,7 +3,8 @@
 	"package": "com.lightvsblight.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"EntityRenderDispatcherMixin"
+		"EntityRenderDispatcherMixin",
+		"MusicManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

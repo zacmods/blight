@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.lightvsblight.game.BuildingType;
 import com.lightvsblight.game.Research;
+import com.lightvsblight.client.music.MusicDirector;
 import com.lightvsblight.game.Side;
 import com.lightvsblight.game.UnitType;
 import com.lightvsblight.net.MatchView;
@@ -49,6 +50,9 @@ public class CommanderScreen extends Screen {
 			return mx >= x && mx < x + w && my >= y && my < y + h;
 		}
 	}
+
+	/** The options panel (O, or the gear at the top of the sidebar). */
+	public static boolean optionsOpen;
 
 	private final List<Btn> buttons = new ArrayList<>();
 	private Mode mode = Mode.NONE;
@@ -149,6 +153,7 @@ public class CommanderScreen extends Screen {
 		}
 		drawCursorHint(g);
 		drawEnd(g);
+		drawOptions(g);
 		for (Btn b : buttons) {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
 		}
@@ -423,6 +428,48 @@ public class CommanderScreen extends Screen {
 		g.centeredText(font, "Returning home shortly...", cx, cy + 14, C_DIM);
 	}
 
+	private void drawOptions(GuiGraphicsExtractor g) {
+		if (!optionsOpen) return;
+		boolean missing = Settings.music == Settings.Music.SOUNDTRACK && !MusicDirector.installed();
+		int w = 230, h = 100 + (missing ? 22 : 0);
+		int cx = (this.width - SIDEBAR_W) / 2, x = cx - w / 2, y = Math.max(4, this.height / 2 - h / 2 - 20);
+		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
+		g.fill(x, y, x + w, y + h, 0xF0101418);
+		g.centeredText(font, "Options", cx, y + 6, C_TEXT);
+		int ry = y + 22;
+		optionRow(g, x + 8, ry, w - 16, "Music", Settings.music.label,
+				() -> { Settings.music = Settings.music.next(1); Settings.save(); },
+				() -> { Settings.music = Settings.music.next(-1); Settings.save(); },
+				"What plays during a match. Left-click for the next choice, right-click for the previous one.");
+		ry += 16;
+		if (missing) {
+			g.text(font, "The soundtrack download isn't installed,", x + 10, ry, C_WARN);
+			g.text(font, "so Minecraft's music plays instead.", x + 10, ry + 10, C_WARN);
+			ry += 22;
+		}
+		optionRow(g, x + 8, ry, w - 16, "Battle music", Settings.battleMusic ? "On" : "Off",
+				() -> { Settings.battleMusic = !Settings.battleMusic; Settings.save(); }, null,
+				"Layered tracks bring in their battle layer when fighting breaks out near your units.");
+		ry += 16;
+		optionRow(g, x + 8, ry, w - 16, "Start and end stingers", Settings.stingers ? "On" : "Off",
+				() -> { Settings.stingers = !Settings.stingers; Settings.save(); }, null,
+				"Short music cues when a match starts and for victory or defeat.");
+		ry += 22;
+		int bw = 60, bx = cx - bw / 2;
+		boolean hover = mouseX >= bx && mouseX < bx + bw && mouseY >= ry && mouseY < ry + 14;
+		g.fill(bx, ry, bx + bw, ry + 14, hover ? C_PANEL_LIGHT : 0xFF1A2026);
+		g.centeredText(font, "Done", cx, ry + 3, C_TEXT);
+		buttons.add(new Btn(bx, ry, bw, 14, () -> optionsOpen = false, null, ""));
+	}
+
+	private void optionRow(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, Runnable left, Runnable right, String tip) {
+		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 13;
+		g.fill(x, y, x + w, y + 13, hover ? C_PANEL_LIGHT : 0xFF1A2026);
+		g.text(font, label, x + 4, y + 3, C_DIM);
+		g.text(font, value, x + w - 4 - font.width(value), y + 3, C_TEXT);
+		buttons.add(new Btn(x, y, w, 13, left, right, tip));
+	}
+
 	private void drawTooltip(GuiGraphicsExtractor g, String text, int mx, int my) {
 		List<String> lines = wrap(text, 180);
 		int w = 0;
@@ -459,6 +506,10 @@ public class CommanderScreen extends Screen {
 		int y = 4;
 		Side side = ClientMatch.side;
 		g.text(font, side.displayName, x + 4, y, side.color);
+		int gx = x + 8 + font.width(side.displayName);
+		boolean gearHover = mouseX >= gx - 2 && mouseX < gx + 10 && mouseY >= y - 2 && mouseY < y + 9;
+		g.text(font, "⚙", gx, y, gearHover || optionsOpen ? C_SELECT : C_DIM);
+		buttons.add(new Btn(gx - 2, y - 2, 12, 11, () -> optionsOpen = !optionsOpen, null, "Options (O)"));
 		String clock = (view.night ? "Night " : "Day ") + view.timeSeconds / 60 + ":" + String.format("%02d", view.timeSeconds % 60);
 		g.text(font, clock, this.width - 4 - font.width(clock), y, view.night ? 0xFF8FA8FF : 0xFFFFE08A);
 		y += 11;
@@ -968,6 +1019,7 @@ public class CommanderScreen extends Screen {
 				return true;
 			}
 		}
+		if (optionsOpen) return true; // the options panel is modal
 		if (overUi(mx, my)) return true;
 		Minecraft mc = Minecraft.getInstance();
 		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -1168,7 +1220,9 @@ public class CommanderScreen extends Screen {
 		if (key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL) ctrl = true;
 
 		if (key == InputConstants.KEY_ESCAPE) {
-			if (mode != Mode.NONE) {
+			if (optionsOpen) {
+				optionsOpen = false;
+			} else if (mode != Mode.NONE) {
 				mode = Mode.NONE;
 			} else if (!ClientMatch.selectedUnits.isEmpty() || ClientMatch.selectedBuilding >= 0) {
 				ClientMatch.selectedUnits.clear();
@@ -1176,6 +1230,10 @@ public class CommanderScreen extends Screen {
 			} else {
 				onClose();
 			}
+			return true;
+		}
+		if (key == InputConstants.KEY_O) {
+			optionsOpen = !optionsOpen;
 			return true;
 		}
 		if (key == InputConstants.KEY_Q) CommanderCamera.rotate(-1);

@@ -1,5 +1,6 @@
 package com.lightvsblight.client;
 
+import com.lightvsblight.client.music.MusicDirector;
 import com.lightvsblight.game.Side;
 import com.lightvsblight.net.Net;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -26,6 +27,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		Settings.load();
 		ClientPlayNetworking.registerGlobalReceiver(Net.StatePayload.TYPE, (payload, context) -> {
 			ClientMatch.view = payload.view();
 			ClientMatch.side = Side.values()[payload.view().side];
@@ -45,12 +47,16 @@ public class LightVsBlightClient implements ClientModInitializer {
 					CommanderCamera.yawIndex = 0;
 					ClientMatch.announce("Starting a skirmish as the " + ClientMatch.side.displayName);
 					mc.gui.setScreen(new CommanderScreen());
+					MusicDirector.onMatchStart();
 				}
 				case "focus" -> {
 					CommanderCamera.focus(payload.x(), payload.z());
 					CommanderCamera.height = 30;
 				}
-				case "alert" -> ClientMatch.lastAlert = new Vec3(payload.x(), 0, payload.z());
+				case "alert" -> {
+					ClientMatch.lastAlert = new Vec3(payload.x(), 0, payload.z());
+					MusicDirector.onAlert();
+				}
 				case "announce" -> {
 					ClientMatch.announce(payload.text());
 					playSound(payload.sound());
@@ -58,9 +64,11 @@ public class LightVsBlightClient implements ClientModInitializer {
 				case "end" -> {
 					ClientMatch.endText = payload.text();
 					ClientMatch.endShownAt = System.currentTimeMillis();
-					playSound(payload.sound());
+					// the soundtrack's victory/defeat stinger replaces the plain end sound
+					if (!MusicDirector.onEnd("VICTORY".equals(payload.text()))) playSound(payload.sound());
 				}
 				case "closed" -> {
+					MusicDirector.onClosed();
 					CanopyHider.restoreAll();
 					ClientMatch.reset();
 					if (mc.gui.screen() instanceof CommanderScreen) mc.gui.setScreen(null);
@@ -71,6 +79,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			ClientShots.tick(mc);
+			if (!mc.isPaused()) MusicDirector.tick(mc);
 			while (OPEN_COMMANDER.consumeClick()) {
 				if (ClientMatch.active && !(mc.gui.screen() instanceof CommanderScreen)) {
 					mc.gui.setScreen(new CommanderScreen());
@@ -93,6 +102,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			NightSight.restore(client);
+			MusicDirector.onClosed();
 			CanopyHider.forget();
 			ClientMatch.reset();
 		});

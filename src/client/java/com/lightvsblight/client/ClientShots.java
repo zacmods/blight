@@ -69,6 +69,14 @@ public final class ClientShots {
 		SCENES.add(new Scene(240, "12_rotated", (mc, v) -> base(v, true, 34, 1), 60));
 		SCENES.add(new Scene(275, "13_final_base", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(285, "14_final_battle", (mc, v) -> battle(mc, v, 24), 40));
+		SCENES.add(new Scene(292, "15_options_panel", (mc, v) -> {
+			CommanderScreen.optionsOpen = true;
+			return base(v, true, 40, 0);
+		}, 30));
+		SCENES.add(new Scene(298, "16_options_closed", (mc, v) -> {
+			CommanderScreen.optionsOpen = false;
+			return true;
+		}, 10));
 	}
 
 	public static void tick(Minecraft mc) {

@@ -1299,6 +1299,19 @@ public class Match {
 		}
 	}
 
+	/** Ticks until the faction's first charging superweapon is ready, or -1 (none, offline, or already ready). */
+	private static int superTicksLeft(Faction f) {
+		if (f == null) return -1;
+		int best = -1;
+		for (Building b : f.buildings) {
+			if (!b.type.isSuperweapon() || !b.complete || b.destroyed || !b.active) continue;
+			if (b.charge >= Building.SUPER_CHARGE_TICKS) continue;
+			int left = Building.SUPER_CHARGE_TICKS - b.charge;
+			if (best < 0 || left < best) best = left;
+		}
+		return best;
+	}
+
 	public boolean fireSuperweapon(Faction f, Vec3 at) {
 		for (Building b : f.buildings) {
 			if (b.type.isSuperweapon() && b.complete && !b.destroyed && b.charge >= Building.SUPER_CHARGE_TICKS) {
@@ -1535,6 +1548,8 @@ public class Match {
 			if (b.type.isSuperweapon() && b.complete) charge = Math.max(charge, b.charge * 100 / Building.SUPER_CHARGE_TICKS);
 		}
 		v.superCharge = charge;
+		v.superTicksLeft = superTicksLeft(f);
+		v.enemySuperTicksLeft = superTicksLeft(f.enemy());
 		v.readyBuilding = f.readyToPlace == null ? "" : f.readyToPlace.name();
 		v.buildingInProgress = f.building == null ? "" : f.building.name();
 		v.buildingProgress = f.building == null ? 0 : f.buildingProgress / (float) (f.building.buildTicks * 2);

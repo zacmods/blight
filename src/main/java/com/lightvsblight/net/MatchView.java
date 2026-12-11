@@ -26,6 +26,10 @@ public class MatchView {
 	public int popCap;
 	/** 0..100 superweapon charge; -1 when you have no superweapon. */
 	public int superCharge = -1;
+	/** Ticks until your charging superweapon is ready; -1 when none is charging (none built, offline, or ready). */
+	public int superTicksLeft = -1;
+	/** The same for the enemy's superweapon (used by the music, which announces it like C&C does). */
+	public int enemySuperTicksLeft = -1;
 	public String readyBuilding = "";
 	public String buildingInProgress = "";
 	public float buildingProgress;
@@ -90,6 +94,8 @@ public class MatchView {
 		buf.writeVarInt(popUsed);
 		buf.writeVarInt(popCap);
 		buf.writeInt(superCharge);
+		buf.writeInt(superTicksLeft);
+		buf.writeInt(enemySuperTicksLeft);
 		buf.writeUtf(readyBuilding);
 		buf.writeUtf(buildingInProgress);
 		buf.writeFloat(buildingProgress);
@@ -158,6 +164,8 @@ public class MatchView {
 		v.popUsed = buf.readVarInt();
 		v.popCap = buf.readVarInt();
 		v.superCharge = buf.readInt();
+		v.superTicksLeft = buf.readInt();
+		v.enemySuperTicksLeft = buf.readInt();
 		v.readyBuilding = buf.readUtf();
 		v.buildingInProgress = buf.readUtf();
 		v.buildingProgress = buf.readFloat();
