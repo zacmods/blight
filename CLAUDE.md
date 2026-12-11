@@ -28,7 +28,8 @@ Workflow `.github/workflows/build.yml`:
 - **build**: `./gradlew build`, uploads the jar as `light-vs-blight` (that's what Zac downloads), and prints a few
   client API signatures via `javap` (handy when you need an exact 26.3 method signature: add classes there).
 - **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
-  in a fresh random world. Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
+  in a fresh random world (seed 1234 plays on Hard AI with short days; the others on Normal).
+  The status lines include each Copper Golem's walking state (`goal=`, `route=`, `stuck=`, `noPath=`). Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
   `LVB STATUS` (every 30 s per faction) and `LVB AI:` diagnostic lines. The checks live in `MatchManager`.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
@@ -62,7 +63,14 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   driven by `Unit` (orders, idle initiative, harvesting, flight for flyers, stuck recovery). Flyers are NoAI and moved
   by `setPos`.
 - `AiCommander`: build orders, production, attack waves, walls, Taps/Heart Nodes for the Blight, airship raids for
-  the Hearth. It ignores fog of war.
+  the Hearth. It ignores fog of war. Its wave timing and tricks come from `MatchSettings.Difficulty`.
+- `MatchSettings` (v0.10): side, AI difficulty, day length, starting Starshard, fog. Chosen on the client's
+  `SkirmishScreen` (K outside a match, or `/lvb skirmish` which sends a `setup` event), sent as the `skirmish` action with
+  a `key=value;...` string. Difficulty sets the AI faction's `Faction.incomeMult` / `speedMult`: all income goes through
+  `Faction.earn()`, and build/train/research progress is multiplied. Day length is `Match.clockCarry` (clock rate).
+- Walking: `Unit.navigate` uses plain 32-block legs on open ground; when `WalkMap.straightWalk` says the straight line
+  crosses a cliff, tree or gap, it follows `WalkMap.route()` (breadth-first over the survey, waypoints every 10 columns,
+  at most 6 searches per tick). `stuck()` measures progress along the route.
 - Time of day: `Match.matchTime` is the source of truth; `syncClock()` holds the world clock to it every tick
   (so a paused clock or advance_time=false can't freeze the match at night). Use `Match.setTimeOfDay()`, never a raw
   `/time set`. The world clock is restored at cleanup. Self-test checks this with the clock paused.
@@ -82,11 +90,13 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.9, Dec 2026)
+## State at handoff (v0.10, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
-Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel. All three self-test seeds pass.
+Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel, and (v0.10) a skirmish
+setup screen with AI difficulty and day length, and route-following for long walks over rough ground. All three
+self-test seeds pass.
 
 Music status (Dec 2026): Zac has music download **1.1.0** (83 MB jar, not in git: rebuild with
 `tools/music/render_all.sh`): 21 day tracks (3 layered: Sculkwake, Kiln, Mycelium), 7 night, Countdown, 3 stingers,
@@ -97,10 +107,18 @@ cheerful/bouncy/adventure-like). Possible next music work: custom sound effects 
 airship's are vanilla sounds behind our own events), an own-faction-only music option, a smaller download (q3 Vorbis).
 
 Open / next candidates (ask Zac which he wants):
+- Next up (Zac's pick): neutral sites (villages to recruit or infect, pillager outposts, wild wolves), together with a
+  new Starshard field layout. Today every match has 4 equal fields (18 crystals) at fixed offsets in `setupBattlefield`:
+  a home field about 50 blocks from each base and two flank fields between the bases. Fields should become choices:
+  where to expand, what to defend.
+- Harvest stalls: before v0.10 some worlds had golems that never delivered (field in a valley, straight legs couldn't
+  get there). Routing fixed the cases seen; if `deliveries` is low on a map again, read the golem `goal/route/stuck` diag.
+- Self-test flake: a test Lancer once spawned a block above the ground (`below=air`) and never moved (seed 1234, one
+  world). Not reproduced yet.
 - Self-test flake: seed 42 once failed "HEARTH base is off the walkable region" on one random world (passed on the
   next). Diagnostics are in (`LVB AI: base sites`, `no good ... site`, `... base check:` lines); read them when it
   fails again, then fix base-site selection (`Match.findBaseSite`) or the check in `MatchManager`.
-- Balance: Hearth tends to lead (recent ratios 0.78 to 2.39).
+- Balance: recent ratios 0.61 to 1.43 (Hearth/Blight); closer than before.
 - Camels (last missing unit idea), tiers in the tech tree, hero mode, doctrines, the Nether as a third faction.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
 - Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).
