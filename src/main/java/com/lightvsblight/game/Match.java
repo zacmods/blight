@@ -1037,7 +1037,8 @@ public class Match {
 	 */
 	public void noteStuck(Unit u) {
 		stuckCounts.merge(u.type, 1, Integer::sum);
-		if (!MatchManager.DIAG || stuckSamples.merge(u.type, 1, Integer::sum) > 5) return;
+		// sample different units (each one's first stuck episode), up to 6 per type
+		if (!MatchManager.DIAG || u.unstickAttemptsNow() != 1 || stuckSamples.merge(u.type, 1, Integer::sum) > 6) return;
 		BlockPos feet = u.mob.blockPosition();
 		int top = (int) Math.ceil(u.mob.getBbHeight()) + (u.mob.isVehicle() ? 2 : 0) + 1;
 		java.util.Map<String, Integer> around = new java.util.TreeMap<>();
@@ -1056,6 +1057,22 @@ public class Match {
 		}
 		Building inside = null;
 		for (Building b : buildings) if (b.distanceTo(u.pos()) < 1) inside = b;
+		// what the pathfinder makes of the leg it was last given, from here
+		String pathTry = "-";
+		if (u.lastLeg != null) {
+			BlockPos legPos = BlockPos.containing(u.lastLeg);
+			net.minecraft.world.level.pathfinder.Path path = u.mob.getNavigation().createPath(legPos, 0);
+			pathTry = "leg " + (legPos.getX() - x0) + "," + legPos.getY() + "," + (legPos.getZ() - z0) + " (" + Math.round(u.lastLeg.distanceTo(u.pos()))
+					+ " away, legBlock=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(legPos).getBlock()).getPath()
+					+ ", legBelow=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(legPos.below()).getBlock()).getPath()
+					+ "): " + (path == null ? "no path" : "path of " + path.getNodeCount() + " nodes, reaches=" + path.canReach());
+		}
+		String body = "below=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(feet.below()).getBlock()).getPath()
+				+ " feetBlock=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(feet).getBlock()).getPath()
+				+ " onGround=" + u.mob.onGround() + " inWater=" + u.mob.isInWater() + " y=" + String.format("%.2f", u.mob.getY())
+				+ " speed=" + String.format("%.3f", u.mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED))
+				+ " navDone=" + u.mob.getNavigation().isDone() + " noAi=" + u.mob.isNoAi() + " effects=" + u.mob.getActiveEffects().size();
+		LightVsBlight.LOGGER.info("LVB STUCK-PATH {} {}: {} | {}", u.faction.side, u.type, body, pathTry);
 		LightVsBlight.LOGGER.info("LVB STUCK {} {} at {},{},{} order={} goal={} wide={} rider={} inBuilding={} walkable={} blocks={} |{}",
 				u.faction.side, u.type, feet.getX() - x0, feet.getY(), feet.getZ() - z0, u.order, u.pathDiag(), u.mob.getBbWidth() > 1.1f,
 				u.mob.isVehicle(), inside == null ? "-" : inside.type, walk == null || walk.reachable(feet.getX(), feet.getZ()), around, near);

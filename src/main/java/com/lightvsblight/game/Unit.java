@@ -684,6 +684,7 @@ public class Unit {
 			double lx = here.x + dir.x * 32, lz = here.z + dir.z * 32;
 			leg = new Vec3(lx, match.surfaceY((int) Math.floor(lx), (int) Math.floor(lz)), lz);
 		}
+		lastLeg = leg;
 		if (!mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0)) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
@@ -699,6 +700,13 @@ public class Unit {
 
 	/** Times the pathfinder found no path at all (diagnostics). */
 	public int noPathCount;
+
+	public int unstickAttemptsNow() {
+		return unstickAttempts;
+	}
+
+	/** Where navigate() last sent the pathfinder (diagnostics). */
+	public Vec3 lastLeg;
 
 	/** Self-test units the AI must not give orders to (it would spoil the check). */
 	public boolean aiIgnore;
