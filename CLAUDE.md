@@ -31,7 +31,8 @@ Workflow `.github/workflows/build.yml`:
   in a fresh random world (seed 1234 plays on Hard AI with short days; the others on Normal). Every map checks the
   sites (placed and reachable; test squads recruit/infect a village and tame a den at 32-65 s); map 42 also hands each
   side its outpost at 70 s, hires a band and checks it leaves when the contract ends. The job ends with a
-  `=== verdict` block (PASS/FAIL, score, site lines): read that first.
+  `=== verdict` block (PASS/FAIL, score, site lines, `LVB PERF` server tick timing every 30 s): read that first.
+  Seed 1234 also keeps Natural forests (the others use the default Thinned).
   The status lines include each Copper Golem's walking state (`goal=`, `route=`, `stuck=`, `noPath=`). Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
   `LVB STATUS` (every 30 s per faction) and `LVB AI:` diagnostic lines. The checks live in `MatchManager`.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
@@ -77,9 +78,14 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   `foesOf(Unit)`; use those, not `faction.enemy().units`, for anything that picks targets. `Faction.enemy()` is null for
   the neutral faction. Map layout (bases, sites, then a re-survey, then 5 fields) is in `Match.setupBattlefield`, spaced
   with `taken`/`spotFor`. Site structures are protected from creep and buildings (`Sites.protects/overlaps`).
+- Forests (v0.12): `Forestry` fells trees at setup per `MatchSettings.Forests` (Thinned default: ~65% felled, low
+  leaves pruned, trees around bases/sites/fields cleared, then a re-survey). `CanopyHider` (client) is expensive by
+  nature: every leaf it changes costs a relight and a section rebuild, which caused Zac's stutters/freezes in v0.11.
+  Keep its change budget small (MAX_CHANGES, MAX_HIDDEN, own units only, camera-direction rays).
 - Walking: `Unit.navigate` uses plain 32-block legs on open ground; when `WalkMap.straightWalk` says the straight line
   crosses a cliff, tree or gap, it follows `WalkMap.route()` (breadth-first over the survey, waypoints every 10 columns,
-  at most 6 searches per tick). `stuck()` measures progress along the route.
+  at most 6 searches per tick). `stuck()` measures progress along the route. Units wider than 1.1 blocks use wide
+  routes (`WalkMap.open`: 3x3 room).
 - Time of day: `Match.matchTime` is the source of truth; `syncClock()` holds the world clock to it every tick
   (so a paused clock or advance_time=false can't freeze the match at night). Use `Match.setTimeOfDay()`, never a raw
   `/time set`. The world clock is restored at cleanup. Self-test checks this with the clock paused.
@@ -99,14 +105,20 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.11, Dec 2026)
+## State at handoff (v0.12, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
 Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel, and (v0.10) a skirmish
 setup screen with AI difficulty and day length, and route-following for long walks over rough ground, and (v0.11)
 neutral sites (villages, pillager outposts with mercenaries, wolf dens) claimed by holding the ground, with a new
-mirrored field layout (home fields, village fields, a central Motherlode). All three self-test seeds pass.
+mirrored field layout (home fields, village fields, a central Motherlode), and (v0.12) Zac's first-playtest fixes:
+lag from the see-through trees, a Forests setting, wide routes for big units, queue cancelling, later first attacks.
+All three self-test seeds pass.
+
+Zac's first hands-on (v0.11, ~10 min): sites liked. Reported: lag/freezes and flickering leaves (fixed in v0.12, needs
+his confirmation on his machine), units stuck on trees (Thinned forests + wide routes), cancel restarting the build
+bar (fixed), Normal first attack too early (now 5:00).
 
 Music status (Dec 2026): Zac has music download **1.1.0** (83 MB jar, not in git: rebuild with
 `tools/music/render_all.sh`): 21 day tracks (3 layered: Sculkwake, Kiln, Mycelium), 7 night, Countdown, 3 stingers,
