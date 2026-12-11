@@ -620,7 +620,7 @@ public class AiCommander {
 	// ------------------------------------------------------------ fighting
 
 	private boolean isArmy(Unit u) {
-		return u.alive() && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER && u.type.role != UnitType.Role.TRANSPORT;
+		return u.alive() && !u.aiIgnore && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER && u.type.role != UnitType.Role.TRANSPORT;
 	}
 
 	private void manageDefense() {

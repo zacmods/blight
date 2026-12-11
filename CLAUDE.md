@@ -28,7 +28,10 @@ Workflow `.github/workflows/build.yml`:
 - **build**: `./gradlew build`, uploads the jar as `light-vs-blight` (that's what Zac downloads), and prints a few
   client API signatures via `javap` (handy when you need an exact 26.3 method signature: add classes there).
 - **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
-  in a fresh random world (seed 1234 plays on Hard AI with short days; the others on Normal).
+  in a fresh random world (seed 1234 plays on Hard AI with short days; the others on Normal). Every map checks the
+  sites (placed and reachable; test squads recruit/infect a village and tame a den at 32-65 s); map 42 also hands each
+  side its outpost at 70 s, hires a band and checks it leaves when the contract ends. The job ends with a
+  `=== verdict` block (PASS/FAIL, score, site lines): read that first.
   The status lines include each Copper Golem's walking state (`goal=`, `route=`, `stuck=`, `noPath=`). Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
   `LVB STATUS` (every 30 s per faction) and `LVB AI:` diagnostic lines. The checks live in `MatchManager`.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
@@ -68,6 +71,12 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   `SkirmishScreen` (K outside a match, or `/lvb skirmish` which sends a `setup` event), sent as the `skirmish` action with
   a `key=value;...` string. Difficulty sets the AI faction's `Faction.incomeMult` / `speedMult`: all income goes through
   `Faction.earn()`, and build/train/research progress is multiplied. Day length is `Match.clockCarry` (clock rate).
+- Neutral sites (v0.11): `Sites` (villages, pillager outposts, wolf dens; capture by holding the ground once a second,
+  effects, mercenary `Band`s with `Unit.expiresAt`). Guards and wild wolves are units of `Match.neutral` (Side.NEUTRAL,
+  not in `factions`; `Match.unitOwners()` = both sides + neutral). Who fights whom: `Match.hostile(Unit, Unit)` and
+  `foesOf(Unit)`; use those, not `faction.enemy().units`, for anything that picks targets. `Faction.enemy()` is null for
+  the neutral faction. Map layout (bases, sites, then a re-survey, then 5 fields) is in `Match.setupBattlefield`, spaced
+  with `taken`/`spotFor`. Site structures are protected from creep and buildings (`Sites.protects/overlaps`).
 - Walking: `Unit.navigate` uses plain 32-block legs on open ground; when `WalkMap.straightWalk` says the straight line
   crosses a cliff, tree or gap, it follows `WalkMap.route()` (breadth-first over the survey, waypoints every 10 columns,
   at most 6 searches per tick). `stuck()` measures progress along the route.
@@ -90,13 +99,14 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.10, Dec 2026)
+## State at handoff (v0.11, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
 Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel, and (v0.10) a skirmish
-setup screen with AI difficulty and day length, and route-following for long walks over rough ground. All three
-self-test seeds pass.
+setup screen with AI difficulty and day length, and route-following for long walks over rough ground, and (v0.11)
+neutral sites (villages, pillager outposts with mercenaries, wolf dens) claimed by holding the ground, with a new
+mirrored field layout (home fields, village fields, a central Motherlode). All three self-test seeds pass.
 
 Music status (Dec 2026): Zac has music download **1.1.0** (83 MB jar, not in git: rebuild with
 `tools/music/render_all.sh`): 21 day tracks (3 layered: Sculkwake, Kiln, Mycelium), 7 night, Countdown, 3 stingers,
@@ -107,10 +117,9 @@ cheerful/bouncy/adventure-like). Possible next music work: custom sound effects 
 airship's are vanilla sounds behind our own events), an own-faction-only music option, a smaller download (q3 Vorbis).
 
 Open / next candidates (ask Zac which he wants):
-- Next up (Zac's pick): neutral sites (villages to recruit or infect, pillager outposts, wild wolves), together with a
-  new Starshard field layout. Today every match has 4 equal fields (18 crystals) at fixed offsets in `setupBattlefield`:
-  a home field about 50 blocks from each base and two flank fields between the bases. Fields should become choices:
-  where to expand, what to defend.
+- Sites need Zac's hands-on feel: capture times (village 20 s, outpost 15 s, den 6 s), village income (1/s), merc
+  prices and the 3-minute contract are first guesses. Ideas not built: recruitable neutral animals besides wolves
+  (bees), a village producing Militia directly, creep spreading from an infected village.
 - Harvest stalls: before v0.10 some worlds had golems that never delivered (field in a valley, straight legs couldn't
   get there). Routing fixed the cases seen; if `deliveries` is low on a map again, read the golem `goal/route/stuck` diag.
 - Self-test flake: a test Lancer once spawned a block above the ground (`below=air`) and never moved (seed 1234, one

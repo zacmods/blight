@@ -367,6 +367,7 @@ public final class MatchManager {
 				if (u != null) movers.put(u, u.pos());
 			}
 			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
+				e.getKey().aiIgnore = true;
 				Vec3 p = e.getValue();
 				Vec3 dir = new Vec3(c.x - p.x, 0, c.z - p.z).normalize();
 				// aim for open, walkable ground (the test is about units obeying, not about cliffs)

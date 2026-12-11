@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.10)
+# Light vs. Blight (v0.11)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -81,6 +81,30 @@ your last setup is remembered.
 
 Your own side always plays by the normal rules.
 
+### The map: fields and neutral sites
+
+Every battlefield is laid out the same way, mirrored through its centre so neither side gets the better half:
+
+- **Home field** (14 crystals) near each base.
+- **A village** out on each side's flank, with an 18-crystal field beside it.
+- **The Motherlode** in the middle: 26 crystals that grow faster than anywhere else.
+- **A pillager outpost** on each half, and **a wolf den** on each far flank.
+
+Sites are claimed by **holding the ground**: have units inside the ring around the site and none of the enemy's,
+and a bar fills (about 20 seconds for a village with one unit; more units go faster, up to 1.6x). If both sides are
+in the ring it's contested and nothing moves. Harvesters, transports and flyers don't count.
+
+| Site | Hearth | Blight |
+| --- | --- | --- |
+| Village | Recruit it: +1 Starshard a second, light that stops the creep, and up to 3 Militia volunteers who defend it | Infect it: +1 Starshard a second, and up to 3 zombies rise there to defend it |
+| Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
+| Pillager outpost | Its 3 pillagers and a vindicator attack anyone who comes within about 20 blocks. Whoever kills the last guard gets the loot (+400 Starshard). Then hold the ground to take it | Same |
+| Holding an outpost | Hire mercenaries in the Units tab: 3 Pillagers (300), 2 Vindicators (350) or a Ravager (700). They fight for you for 3 minutes, then go home | Same |
+| Wolf den | Hold it for about 6 seconds to tame its 3 wolves | Wolves hunt the undead: kill them for the bounty |
+
+Hover a site's name for a reminder. The AI goes for sites too: it sends squads to villages, outposts and (Hearth) dens,
+and hires mercenaries when it holds an outpost.
+
 ### Walls (Hearth)
 
 Click **Wall** in the Structures tab, click where the wall starts, then click where it ends. Each click after that continues the wall from the last point, so you can trace a whole perimeter. Esc or right-click stops. Walls cost 15 Starshard per block and must be within 28 blocks of the Town Hall or a Pylon. Leave gaps for your own units. Spiders climb walls and creepers blow holes in them.
@@ -143,6 +167,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.11**: neutral sites claimed by holding the ground: villages (recruit or infect for income, volunteers and, for the Hearth, light; curing needs a Cleric), pillager outposts (kill the guards for loot, hold it to hire Pillagers, Vindicators or a Ravager for 3 minutes), wolf dens (the Hearth tames them). New field layout: home fields, village fields and the Motherlode in the middle. The AI takes sites and hires mercenaries.
 - **v0.10**: skirmish setup screen (K outside a match, or `/lvb skirmish`): your side, AI difficulty (Easy, Normal, Hard), day and night length, starting Starshard and fog of war. Units now find their way around cliffs, ravines and ridges over long distances (Copper Golems on some maps used to get stuck at the edge of a valley field and never deliver).
 - **v0.9**: music player for the optional soundtrack download (shuffled day and night pools, battle layers, superweapon countdown, start/victory/defeat stingers, and cues for nightfall, daybreak, superweapons and attacks); an options panel in the commander view (O): soundtrack, Minecraft's music or no music, battle music and cues on or off.
 - **v0.8**: night always turns back into day (the match drives the clock itself, so a paused clock or the daylight cycle being off no longer leaves it stuck at night, and the Eclipse renews the night instead of jumping the clock); your world's time is restored after the match. The Ghast Airship is silent apart from its own sounds: a bell and creaking rigging when units board, creaks on unloading, sails flapping under way, splintering hull hits and a crash when it goes down (all with subtitles).

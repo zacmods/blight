@@ -700,6 +700,9 @@ public class Unit {
 	/** Times the pathfinder found no path at all (diagnostics). */
 	public int noPathCount;
 
+	/** Self-test units the AI must not give orders to (it would spoil the check). */
+	public boolean aiIgnore;
+
 	/** Mercenaries: the match tick their contract runs out (they leave then); -1 for everyone else. */
 	public int expiresAt = -1;
 
