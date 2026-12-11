@@ -387,6 +387,12 @@ public class CommanderScreen extends Screen {
 	}
 
 	private void circle(GuiGraphicsExtractor g, double x, double y, double z, double r, int color) {
+		// skip rings whose centre is well off screen (they can't reach into view by more than their radius)
+		double[] c = project(new Vec3(x, y, z));
+		if (c == null) return;
+		double[] edge = project(new Vec3(x + r, y, z));
+		double reach = edge == null ? 400 : Math.hypot(edge[0] - c[0], edge[1] - c[1]) * 1.6 + 4;
+		if (c[0] < -reach || c[0] > this.width + reach || c[1] < -reach || c[1] > this.height + reach) return;
 		double[] prev = null;
 		for (int i = 0; i <= 32; i++) {
 			double a = i / 32.0 * Math.PI * 2;
@@ -396,13 +402,45 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	/**
+	 * A 1-pixel line, clipped to the screen, drawn as straight runs (one fill per run of pixels along a row or a
+	 * column, not one per pixel). Every fill is an object the GUI has to sort and draw, so this matters: unclipped
+	 * per-pixel rings once cost tens of thousands of fills a frame and caused multi-second stalls.
+	 */
 	private void line(GuiGraphicsExtractor g, double x1, double y1, double x2, double y2, int color) {
+		// Liang-Barsky clip to the screen
 		double dx = x2 - x1, dy = y2 - y1;
-		int steps = (int) Math.max(1, Math.min(600, Math.max(Math.abs(dx), Math.abs(dy))));
-		for (int i = 0; i <= steps; i++) {
-			int x = (int) (x1 + dx * i / steps), y = (int) (y1 + dy * i / steps);
-			g.fill(x, y, x + 1, y + 1, color);
+		double t0 = 0, t1 = 1;
+		double[] p = {-dx, dx, -dy, dy};
+		double[] q = {x1, this.width - 1 - x1, y1, this.height - 1 - y1};
+		for (int i = 0; i < 4; i++) {
+			if (p[i] == 0) {
+				if (q[i] < 0) return;
+				continue;
+			}
+			double t = q[i] / p[i];
+			if (p[i] < 0) t0 = Math.max(t0, t);
+			else t1 = Math.min(t1, t);
+			if (t0 > t1) return;
 		}
+		double ax = x1 + dx * t0, ay = y1 + dy * t0, bx = x1 + dx * t1, by = y1 + dy * t1;
+		double ldx = bx - ax, ldy = by - ay;
+		int steps = (int) Math.max(1, Math.max(Math.abs(ldx), Math.abs(ldy)));
+		boolean horizontal = Math.abs(ldx) >= Math.abs(ldy);
+		int runX = (int) ax, runY = (int) ay, endX = runX, endY = runY;
+		for (int i = 1; i <= steps; i++) {
+			int x = (int) (ax + ldx * i / steps), y = (int) (ay + ldy * i / steps);
+			boolean extends_ = horizontal ? y == runY : x == runX;
+			if (extends_) {
+				endX = x;
+				endY = y;
+				continue;
+			}
+			g.fill(Math.min(runX, endX), Math.min(runY, endY), Math.max(runX, endX) + 1, Math.max(runY, endY) + 1, color);
+			runX = endX = x;
+			runY = endY = y;
+		}
+		g.fill(Math.min(runX, endX), Math.min(runY, endY), Math.max(runX, endX) + 1, Math.max(runY, endY) + 1, color);
 	}
 
 	private void drawAnnouncements(GuiGraphicsExtractor g) {

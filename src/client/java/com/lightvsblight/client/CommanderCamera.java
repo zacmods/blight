@@ -207,17 +207,21 @@ public final class CommanderCamera {
 		ClientLevel level = mc.level;
 		if (level == null) return null;
 		Vec3 dir = ray(b, sx, sy, screenW, screenH);
-		Vec3 p = b.eye();
+		double px = b.eye().x, py = b.eye().y, pz = b.eye().z;
+		double sx2 = dir.x * 0.2, sy2 = dir.y * 0.2, sz2 = dir.z * 0.2;
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		int minY = level.getMinY();
 		for (int i = 0; i < 2400; i++) {
-			p = p.add(dir.scale(0.2));
-			m.set(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
+			px += sx2;
+			py += sy2;
+			pz += sz2;
+			m.set(Math.floor(px), Math.floor(py), Math.floor(pz));
 			BlockState s = level.getBlockState(m);
 			// clicks go straight through tree canopies
 			if (!s.isAir() && !s.is(net.minecraft.tags.BlockTags.LEAVES)) {
-				return new Vec3(p.x, Math.floor(p.y) + 1, p.z);
+				return new Vec3(px, Math.floor(py) + 1, pz);
 			}
-			if (p.y < level.getMinY()) break;
+			if (py < minY) break;
 		}
 		// Fall back to the base height plane.
 		double gy = groundY();
