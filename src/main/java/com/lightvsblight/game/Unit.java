@@ -730,10 +730,10 @@ public class Unit {
 			route = null;
 			Vec3 probe = to;
 			if (d > 36) probe = here.add(new Vec3(to.x - here.x, 0, to.z - here.z).normalize().scale(36));
-			if (walk.straightWalk(here.x, here.z, probe.x, probe.z)) return null;
+			if (walk.straightWalk(here.x, here.z, probe.x, probe.z, wide())) return null;
 			if (match.tick < routeRetryTick || !walk.takeRouteBudget()) return null;
 			routeMadeTick = match.tick;
-			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10);
+			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10, wide());
 			routeGoal = to;
 			routeIdx = 0;
 			if (route == null) {
@@ -750,12 +750,17 @@ public class Unit {
 		int best = routeIdx;
 		for (int k = routeIdx + 1; k < Math.min(route.size(), routeIdx + 3); k++) {
 			int[] q = route.get(k);
-			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5)) best = k;
+			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5, wide())) best = k;
 			else break;
 		}
 		int[] w = route.get(best);
 		if (best == route.size() - 1 && Math.hypot(w[0] + 0.5 - to.x, w[1] + 0.5 - to.z) < 3) return to;
 		return new Vec3(w[0] + 0.5, match.surfaceY(w[0], w[1]), w[1] + 0.5);
+	}
+
+	/** Big units need room on both sides: golems, horses, ravagers, spiders. */
+	private boolean wide() {
+		return mob.getBbWidth() > 1.1f;
 	}
 
 	private static double distXZ(Vec3 p, int[] c) {

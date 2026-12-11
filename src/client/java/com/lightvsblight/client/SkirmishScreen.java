@@ -69,12 +69,12 @@ public class SkirmishScreen extends Screen {
 
 	private void cycleDifficulty(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog()));
+		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests()));
 	}
 
 	private void cycleDay(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog()));
+		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests()));
 	}
 
 	private void cycleShards(int dir) {
@@ -82,12 +82,17 @@ public class SkirmishScreen extends Screen {
 		int[] c = MatchSettings.SHARD_CHOICES;
 		int i = 0;
 		for (int k = 0; k < c.length; k++) if (c[k] == s.startShards()) i = k;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests()));
 	}
 
 	private void toggleFog() {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests()));
+	}
+
+	private void cycleForests(int dir) {
+		MatchSettings s = settings;
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir)));
 	}
 
 	private void start() {
@@ -114,7 +119,7 @@ public class SkirmishScreen extends Screen {
 		List<String> info = new ArrayList<>(wrap(settings.difficulty().describe(), w - 24));
 		info.add("");
 		info.addAll(wrap("Day and night: " + settings.dayLength().description, w - 24));
-		int h = 168 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
+		int h = 184 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
 		int cx = this.width / 2, x = cx - w / 2, y = Math.max(6, this.height / 2 - h / 2);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
 		g.fill(x, y, x + w, y + h, 0xF0101418);
@@ -144,6 +149,9 @@ public class SkirmishScreen extends Screen {
 		ry += 16;
 		row(g, rx, ry, rw, "Fog of war", settings.fog() ? "On" : "Off", C_TEXT, this::toggleFog, this::toggleFog,
 				"With fog on, each side only sees around its own units and buildings. The AI always sees everything.");
+		ry += 16;
+		row(g, rx, ry, rw, "Forests", settings.forests().label, C_TEXT, () -> cycleForests(1), () -> cycleForests(-1),
+				settings.forests().description + " Trees block the view from above and slow armies down.");
 		ry += 22;
 
 		for (String line : info) {

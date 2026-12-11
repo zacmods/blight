@@ -51,7 +51,7 @@ public final class MatchManager {
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
 	private static final MatchSettings SELFTEST_SETTINGS = SELFTEST_SEED == 1234L
-			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true)
+			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL)
 			: MatchSettings.defaults(Side.HEARTH);
 	private static int selftestTicks;
 	/** Screenshot run (CI): -Dlvb.shots=hearth starts a skirmish for the first player to join. */
@@ -480,7 +480,7 @@ public final class MatchManager {
 	/** /lvb skirmish hearth|blight: the defaults, with the fog as set by /lvb fog. */
 	public static String start(ServerPlayer player, Side side) {
 		MatchSettings d = MatchSettings.defaults(side);
-		return start(player, new MatchSettings(side, d.difficulty(), d.dayLength(), d.startShards(), fogOfWar));
+		return start(player, new MatchSettings(side, d.difficulty(), d.dayLength(), d.startShards(), fogOfWar, d.forests()));
 	}
 
 	public static String start(ServerPlayer player, MatchSettings settings) {

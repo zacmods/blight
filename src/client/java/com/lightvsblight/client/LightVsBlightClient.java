@@ -98,7 +98,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 				} else {
 					screen.tickCamera();
 					CommanderCamera.apply(mc);
-					if (mc.level != null && mc.level.getGameTime() % 4 == 0) CanopyHider.update(mc, screen.basis(), screen.cursorHit());
+					if (mc.level != null && mc.level.getGameTime() % 8 == 0) CanopyHider.update(mc, screen.basis(), screen.cursorHit());
 				}
 			} else if (CanopyHider.hasHidden()) {
 				CanopyHider.restoreAll(); // trees come back when you leave the commander view

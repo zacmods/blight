@@ -18,6 +18,8 @@ public class WalkMap {
 	/** Dry ground (no water on top). */
 	private final boolean[] dry;
 	private int mainComp = -1;
+	/** On the board with its whole 3x3 neighbourhood too, within a block of its height: room for a big unit. */
+	private boolean[] open;
 	/** Powder snow blocks packed into snow during the survey (logged). */
 	public int packedSnow;
 	private int mainSize;
@@ -86,6 +88,21 @@ public class WalkMap {
 			}
 			label++;
 		}
+		open = new boolean[size * size];
+		for (int x = 1; x < size - 1; x++) {
+			for (int z = 1; z < size - 1; z++) {
+				int c = x * size + z;
+				if (comp[c] != mainComp) continue;
+				boolean ok = true;
+				for (int dx = -1; dx <= 1 && ok; dx++) {
+					for (int dz = -1; dz <= 1 && ok; dz++) {
+						int n = (x + dx) * size + (z + dz);
+						if (comp[n] != mainComp || Math.abs(height[n] - height[c]) > 1) ok = false;
+					}
+				}
+				open[c] = ok;
+			}
+		}
 	}
 
 	/** True when this column belongs to the main walkable region. */
@@ -147,6 +164,11 @@ public class WalkMap {
 	 * board and no step along it is more than one block up or down.
 	 */
 	public boolean straightWalk(double ax, double az, double bx, double bz) {
+		return straightWalk(ax, az, bx, bz, false);
+	}
+
+	/** As above; {@code wide}: a big unit's walk, which also needs room on either side (not within 2 blocks of the ends). */
+	public boolean straightWalk(double ax, double az, double bx, double bz, boolean wide) {
 		double len = Math.hypot(bx - ax, bz - az);
 		int steps = (int) Math.ceil(len);
 		int lastX = (int) Math.floor(ax), lastZ = (int) Math.floor(az);
@@ -156,6 +178,7 @@ public class WalkMap {
 			int x = (int) Math.floor(ax + (bx - ax) * t), z = (int) Math.floor(az + (bz - az) * t);
 			if (x == lastX && z == lastZ) continue;
 			if (!reachable(x, z) || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
+			if (wide && i > 2 && i < steps - 2 && !open[idx(x, z)]) return false;
 			lastX = x;
 			lastZ = z;
 		}
@@ -189,6 +212,19 @@ public class WalkMap {
 	 * long or winding ground (a valley reached by a ramp, a ridge with one way up). Null when there's no way.
 	 */
 	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing) {
+		return route(ax, az, bx, bz, spacing, false);
+	}
+
+	/**
+	 * As above; {@code wide}: for big units (golems, horses, ravagers, spiders), keep to ground with room on every
+	 * side, except within 4 blocks of the start and the goal. Falls back to an ordinary route if no wide one exists.
+	 */
+	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing, boolean wide) {
+		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide);
+		return r == null && wide ? search(ax, az, bx, bz, spacing, false) : r;
+	}
+
+	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide) {
 		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
 		if (start < 0 || goal < 0) return null;
 		int n = size * size;
@@ -211,6 +247,8 @@ public class WalkMap {
 				if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
 				int nb = nx * size + nz;
 				if (routeSeen[nb] == stamp || comp[nb] != mainComp || Math.abs(height[nb] - height[c]) > 1) continue;
+				if (wide && !open[nb] && Math.abs(nx - start / size) + Math.abs(nz - start % size) > 4
+						&& Math.abs(nx - goal / size) + Math.abs(nz - goal % size) > 4) continue;
 				routeSeen[nb] = stamp;
 				routePrev[nb] = c;
 				if (nb == goal) {

@@ -4,7 +4,7 @@ package com.lightvsblight.game;
  * How a skirmish is set up: chosen on the client's setup screen (or by /lvb skirmish) and fixed for the match.
  * Travels to the server as a short "key=value;..." string.
  */
-public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog) {
+public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests) {
 
 	/**
 	 * What the AI gets at each level. Income and speed multiply what the AI side earns and how fast it builds, trains
@@ -12,9 +12,9 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	 * each later wave grows, the cap, and the pause between waves.
 	 */
 	public enum Difficulty {
-		EASY("Easy", 0.7f, 0.75f, 300, 5, 2, 14, 120, false, false),
-		NORMAL("Normal", 1f, 1f, 150, 7, 3, 24, 60, true, true),
-		HARD("Hard", 1.3f, 1.25f, 120, 8, 4, 32, 45, true, true);
+		EASY("Easy", 0.7f, 0.75f, 480, 5, 2, 14, 120, false, false),
+		NORMAL("Normal", 1f, 1f, 300, 7, 3, 24, 60, true, true),
+		HARD("Hard", 1.3f, 1.25f, 210, 8, 4, 32, 45, true, true);
 
 		public final String label;
 		public final float income;
@@ -45,10 +45,10 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 
 		public String describe() {
 			return switch (this) {
-				case EASY -> "The AI earns 30% less, builds 25% slower, attacks first after 5 minutes with small waves every 2 minutes, "
-						+ "and never builds a superweapon, flies airship raids or uses Greedy Roots.";
-				case NORMAL -> "The AI plays by the same rules as you. First attack after about 2.5 minutes, then a wave every minute that grows each time.";
-				case HARD -> "The AI earns 30% more and builds 25% faster. First attack after 2 minutes, then bigger waves every 45 seconds.";
+				case EASY -> "The AI earns 30% less, builds 25% slower, attacks first after 8 minutes with small waves every 2 minutes, "
+						+ "and never builds a superweapon, flies airship raids, uses Greedy Roots, takes outposts or hires mercenaries.";
+				case NORMAL -> "The AI plays by the same rules as you. It leaves you 5 minutes to build up, then attacks with a wave every minute that grows each time.";
+				case HARD -> "The AI earns 30% more and builds 25% faster. First attack after 3.5 minutes, then bigger waves every 45 seconds.";
 			};
 		}
 	}
@@ -71,19 +71,40 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		}
 	}
 
+	/**
+	 * How much of the battlefield's forest is left standing. Trees block the view from above and the units' paths, so
+	 * by default most are felled when the battlefield is made (the arena is a far-off patch of its own, never your world).
+	 */
+	public enum Forests {
+		THINNED("Thinned", 0.65, "About a third of the trees are left, and none around bases, fields and sites."),
+		NATURAL("Natural", 0, "Forests as Minecraft made them: dense woods are slow going and hide units."),
+		CLEARED("Cleared", 1, "Every tree is felled: open ground everywhere.");
+
+		public final String label;
+		/** Share of trees felled. */
+		public final double felled;
+		public final String description;
+
+		Forests(String label, double felled, String description) {
+			this.label = label;
+			this.felled = felled;
+			this.description = description;
+		}
+	}
+
 	public static final int[] SHARD_CHOICES = {1000, 2000, 5000};
 
 	public static MatchSettings defaults(Side side) {
-		return new MatchSettings(side, Difficulty.NORMAL, DayLength.NORMAL, 2000, true);
+		return new MatchSettings(side, Difficulty.NORMAL, DayLength.NORMAL, 2000, true, Forests.THINNED);
 	}
 
 	public MatchSettings withSide(Side s) {
-		return new MatchSettings(s, difficulty, dayLength, startShards, fog);
+		return new MatchSettings(s, difficulty, dayLength, startShards, fog, forests);
 	}
 
 	public String encode() {
 		return "side=" + side.name() + ";difficulty=" + difficulty.name() + ";day=" + dayLength.name() + ";shards=" + startShards
-				+ ";fog=" + fog;
+				+ ";fog=" + fog + ";forests=" + forests.name();
 	}
 
 	/** Reads an encoded string; anything missing or unknown keeps its default. */
@@ -94,6 +115,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		DayLength day = d.dayLength;
 		int shards = d.startShards;
 		boolean fog = d.fog;
+		Forests forests = d.forests;
 		for (String part : s.split(";")) {
 			int eq = part.indexOf('=');
 			if (eq < 0) continue;
@@ -108,17 +130,18 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 					case "day" -> day = DayLength.valueOf(v.toUpperCase(java.util.Locale.ROOT));
 					case "shards" -> shards = Math.max(0, Math.min(100_000, Integer.parseInt(v)));
 					case "fog" -> fog = Boolean.parseBoolean(v);
+					case "forests" -> forests = Forests.valueOf(v.toUpperCase(java.util.Locale.ROOT));
 					default -> {}
 				}
 			} catch (IllegalArgumentException ignored) {
 			}
 		}
-		return new MatchSettings(side, diff, day, shards, fog);
+		return new MatchSettings(side, diff, day, shards, fog, forests);
 	}
 
 	/** One line for logs and the start announcement. */
 	public String summary() {
 		return difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "
-				+ (fog ? "on" : "off");
+				+ (fog ? "on" : "off") + ", " + forests.label.toLowerCase(java.util.Locale.ROOT) + " forests";
 	}
 }

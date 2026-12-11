@@ -230,11 +230,36 @@ public class Match {
 		}
 	}
 
+	/** Time spent per part of a tick since the last PERF line (test runs log it every 30 s). */
+	private final long[] perf = new long[6];
+	private long perfMax;
+	private int perfTicks;
+	private static final String[] PERF_PARTS = {"units", "buildings+territory", "factions+ai", "combat+sites", "vision+views", "total"};
+
+	private void perfLog() {
+		if (perfTicks == 0) return;
+		StringBuilder sb = new StringBuilder("LVB PERF t=" + playTicks / 20 + "s units=" + (faction(Side.HEARTH).units.size()
+				+ faction(Side.BLIGHT).units.size() + neutral.units.size()) + " max tick " + String.format("%.1f", perfMax / 1e6) + " ms; average ms:");
+		for (int i = 0; i < perf.length; i++) sb.append(' ').append(PERF_PARTS[i]).append('=').append(String.format("%.2f", perf[i] / 1e6 / perfTicks));
+		LightVsBlight.LOGGER.info(sb.toString());
+		java.util.Arrays.fill(perf, 0);
+		perfMax = 0;
+		perfTicks = 0;
+	}
+
 	public void tick() {
 		tick++;
 		switch (phase) {
 			case PREPARING -> tickPreparing();
-			case PLAYING -> tickPlaying();
+			case PLAYING -> {
+				long t0 = System.nanoTime();
+				tickPlaying();
+				long dt = System.nanoTime() - t0;
+				perf[5] += dt;
+				perfMax = Math.max(perfMax, dt);
+				perfTicks++;
+				if (MatchManager.DIAG && playTicks % 600 == 0) perfLog();
+			}
 			case ENDING -> {
 				tickPlaying();
 				if (--endTimer <= 0) phase = Phase.DONE;
@@ -261,6 +286,7 @@ public class Match {
 	private void setupBattlefield() {
 		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
 		baseY = surfaceY(cx, cz);
+		int felled = Forestry.fell(this, settings.forests().felled, random);
 		walk = new WalkMap(this);
 		walk.build();
 		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
@@ -323,6 +349,15 @@ public class Match {
 			fields.add(field);
 			taken.add(new double[]{field.core.getX(), field.core.getZ(), 9});
 		}
+		if (settings.forests() == MatchSettings.Forests.THINNED) {
+			// no trees right around bases, fields and sites: room to build, harvest and fight
+			for (Faction f : factions.values()) felled += Forestry.clearAround(this, (int) f.basePos.x, (int) f.basePos.z, 20);
+			for (Sites.Site s : sites.list) felled += Forestry.clearAround(this, s.center.getX(), s.center.getZ(), (int) s.kind.radius + 6);
+			for (StarshardField fl : fields) felled += Forestry.clearAround(this, fl.core.getX(), fl.core.getZ(), 11);
+			walk.build();
+		}
+		LightVsBlight.LOGGER.info("Light vs. Blight: {} trees felled ({} forests); {}% of the battlefield is walkable", felled,
+				settings.forests().label, Math.round(walk.coverage() * 100));
 		sites.populate();
 
 		spawnStartingForces(faction(Side.HEARTH));
@@ -473,6 +508,7 @@ public class Match {
 		syncClock();
 		if (tick % 20 == 0) night = computeNight();
 
+		long p0 = System.nanoTime();
 		// units
 		// Iterate over snapshots: a unit's action can add or remove units (spawns, conversions, deaths).
 		for (Faction f : unitOwners()) {
@@ -497,6 +533,8 @@ public class Match {
 			}
 		}
 
+		long p1 = System.nanoTime();
+		perf[0] += p1 - p0;
 		// buildings rising
 		for (Building b : new ArrayList<>(buildings)) {
 			if (!b.complete && !b.destroyed && b.tickRise(level)) {
@@ -509,6 +547,8 @@ public class Match {
 		}
 		if (tick % 10 == 0) territory.tick(tick);
 
+		long p2 = System.nanoTime();
+		perf[1] += p2 - p1;
 		for (Faction f : factions.values()) {
 			tickSidebar(f);
 			tickProduction(f);
@@ -516,6 +556,8 @@ public class Match {
 			if (f.ai != null && tick % 20 == 0 && phase == Phase.PLAYING) f.ai.tick();
 			if (MatchManager.DIAG && phase == Phase.PLAYING && playTicks % 600 == 300) logStatus(f);
 		}
+		long p3 = System.nanoTime();
+		perf[2] += p3 - p2;
 		tickDefenses();
 		tickStrikes();
 		if (tick % 10 == 0) tickGates();
@@ -533,11 +575,14 @@ public class Match {
 		if (tick % 20 == 0 && phase == Phase.PLAYING) sites.tick();
 		if (tick % 40 == 0) purgeStrays();
 		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
+		long p4 = System.nanoTime();
+		perf[3] += p4 - p3;
 		if (tick % 10 == 0) {
 			vision.update();
 			tickShriekers();
 			sendViews();
 		}
+		perf[4] += System.nanoTime() - p4;
 	}
 
 	private boolean computeNight() {
@@ -1841,15 +1886,17 @@ public class Match {
 				UnitType t = UnitType.byName(a.arg());
 				if (t == null) return;
 				for (Building b : f.buildings) {
-					// remove the last queued one of this type
+					// remove the last queued one of this type; only the one being built loses its progress
+					int pos = b.queue.size() - 1;
 					Iterator<UnitType> it = b.queue.descendingIterator();
 					while (it.hasNext()) {
 						if (it.next() == t) {
 							it.remove();
 							f.shards += t.cost;
-							if (b.queue.peek() != t) b.queueProgress = 0;
+							if (pos == 0) b.queueProgress = 0;
 							return;
 						}
+						pos--;
 					}
 				}
 			}

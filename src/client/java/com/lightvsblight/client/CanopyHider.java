@@ -21,6 +21,10 @@ import net.minecraft.world.phys.Vec3;
  * See-through canopy for the commander view. Leaves that stand between the camera and your units, buildings or
  * cursor are removed on this client only (the server world is untouched) and put back once they're out of the way.
  * V cycles: AUTO (only what's in the way) / ALL (every leaf near the camera) / OFF.
+ *
+ * Every leaf changed makes Minecraft relight and rebuild that part of the world, so this is kept to as few changes
+ * as possible: only your own things get holes, the holes follow the camera's direction (not its exact position, so
+ * panning doesn't move them), they're narrow, they linger, and each update changes at most a small batch.
  */
 public final class CanopyHider {
 	private CanopyHider() {}
@@ -31,9 +35,12 @@ public final class CanopyHider {
 	private static final Map<Long, BlockState> hidden = new HashMap<>();
 	/** When each hidden leaf was last in the way (ms). Leaves only come back after being clear of every sight line for a while. */
 	private static final Map<Long, Long> lastWanted = new HashMap<>();
-	private static final long LINGER_MS = 3000;
+	private static final long LINGER_MS = 6000;
 	private static final int FLAGS = 2 | 16; // tell the renderer, skip neighbour shape updates
-	private static final int MAX_CHANGES = 600;
+	/** Block changes per update (updates run about 2.5 times a second). */
+	private static final int MAX_CHANGES = 120;
+	/** Leaves hidden at once, at most (ALL mode near a big forest would otherwise hide thousands). */
+	private static final int MAX_HIDDEN = 2500;
 
 	public static void cycle() {
 		mode = Mode.values()[(mode.ordinal() + 1) % Mode.values().length];
@@ -51,14 +58,13 @@ public final class CanopyHider {
 		MatchView view = ClientMatch.view;
 		if (level == null || basis == null || view == null || mode == Mode.OFF) return;
 		Set<Long> wanted = new HashSet<>();
-		Vec3 eye = basis.eye();
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
 		if (mode == Mode.ALL) {
-			int r = 36;
+			int r = 24;
 			int cx = (int) Math.floor(CommanderCamera.focusX), cz = (int) Math.floor(CommanderCamera.focusZ);
 			int y0 = view.baseY - 20, y1 = view.baseY + 40;
-			for (int x = cx - r; x <= cx + r && wanted.size() < 20000; x++) {
+			for (int x = cx - r; x <= cx + r && wanted.size() < MAX_HIDDEN; x++) {
 				for (int z = cz - r; z <= cz + r; z++) {
 					for (int y = y0; y <= y1; y++) {
 						m.set(x, y, z);
@@ -67,19 +73,22 @@ public final class CanopyHider {
 				}
 			}
 		} else {
-			// Rays from each thing we care about back to the camera.
+			// Rays from each of your things back toward the camera. They run along the camera's direction (fixed while
+			// you pan) from the block the thing stands in, so a hole only moves when its unit steps onto a new block.
+			Vec3 back = basis.forward().scale(-1);
 			for (MatchView.UnitEntry u : view.units) {
+				if (!ClientMatch.mine(u.side()) && !ClientMatch.selectedUnits.contains(u.entityId())) continue;
 				Entity e = level.getEntity(u.entityId());
-				if (e != null) clearRay(level, eye, e.position().add(0, e.getBbHeight() * 0.6, 0), wanted, m);
+				if (e != null) clearRay(level, back, blockCentre(e.position(), e.getBbHeight() * 0.6), wanted, m);
 			}
 			for (MatchView.BuildingEntry b : view.buildings) {
-				clearRay(level, eye, new Vec3(b.centerX(), b.minY() + 1.5, b.centerZ()), wanted, m);
-				clearRay(level, eye, new Vec3(b.centerX(), b.maxY() + 0.5, b.centerZ()), wanted, m);
+				if (!ClientMatch.mine(b.side())) continue;
+				clearRay(level, back, new Vec3(b.centerX(), b.maxY() + 0.5, b.centerZ()), wanted, m);
 			}
 			for (MatchView.FieldEntry f : view.fields) {
-				clearRay(level, eye, new Vec3(f.x() + 0.5, f.y() + 1.5, f.z() + 0.5), wanted, m);
+				clearRay(level, back, new Vec3(f.x() + 0.5, f.y() + 1.5, f.z() + 0.5), wanted, m);
 			}
-			if (cursor != null) clearRay(level, eye, cursor.add(0, 0.5, 0), wanted, m);
+			if (cursor != null) clearRay(level, back, blockCentre(cursor, 0.5), wanted, m);
 		}
 
 		long now = System.currentTimeMillis();
@@ -99,7 +108,7 @@ public final class CanopyHider {
 		}
 		// Hide the new ones.
 		for (long key : wanted) {
-			if (changes >= MAX_CHANGES) break;
+			if (changes >= MAX_CHANGES || hidden.size() >= MAX_HIDDEN) break;
 			if (hidden.containsKey(key)) continue;
 			BlockPos p = BlockPos.of(key);
 			BlockState s = level.getBlockState(p);
@@ -114,25 +123,22 @@ public final class CanopyHider {
 		return level.getBlockState(p).is(BlockTags.LEAVES);
 	}
 
-	/**
-	 * Collect the leaves along the line from target to eye: a fully cleared core one block around the line, then a
-	 * checkerboard-thinned ring around that, so the hole fades out at its edges instead of ending in a hard wall.
-	 */
-	private static void clearRay(ClientLevel level, Vec3 eye, Vec3 target, Set<Long> out, BlockPos.MutableBlockPos m) {
-		Vec3 d = eye.subtract(target);
-		double len = d.length();
-		if (len < 1 || len > 160) return;
-		Vec3 step = d.scale(0.5 / len);
+	/** The centre of the block a position is in, raised by {@code up}: holes stay put while a unit shuffles within a block. */
+	private static Vec3 blockCentre(Vec3 p, double up) {
+		return new Vec3(Math.floor(p.x) + 0.5, Math.floor(p.y) + up, Math.floor(p.z) + 0.5);
+	}
+
+	/** Collect the leaves within a block of the line from the target back toward the camera (up to 30 blocks above it). */
+	private static void clearRay(ClientLevel level, Vec3 back, Vec3 target, Set<Long> out, BlockPos.MutableBlockPos m) {
+		if (back.y <= 0.05) return; // the camera always looks down; a level view has nothing to clear
+		Vec3 step = back.scale(0.5 / back.length());
 		Vec3 p = target;
-		int n = (int) (len / 0.5);
-		for (int i = 0; i < n && out.size() < 8000; i++) {
+		for (int i = 0; i < 160 && out.size() < MAX_HIDDEN; i++) {
 			p = p.add(step);
-			if (p.y > target.y + 40) break; // canopies don't go that high above the ground
+			if (p.y > target.y + 30) break; // canopies don't go that high above the ground
 			int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
-			for (int dx = -2; dx <= 2; dx++) {
-				for (int dz = -2; dz <= 2; dz++) {
-					boolean core = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-					if (!core && ((x + dx + y + z + dz) & 1) != 0) continue;
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
 					m.set(x + dx, y, z + dz);
 					if (isLeaf(level, m)) out.add(m.asLong());
 				}
