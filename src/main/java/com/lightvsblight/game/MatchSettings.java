@@ -76,7 +76,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	 * by default most are felled when the battlefield is made (the arena is a far-off patch of its own, never your world).
 	 */
 	public enum Forests {
-		THINNED("Thinned", 0.65, "About a third of the trees are left, and none around bases, fields and sites."),
+		THINNED("Thinned", 0.65, "About a third of the trees are left, none around bases, fields and sites, and no bushes or low branches."),
 		NATURAL("Natural", 0, "Forests as Minecraft made them: dense woods are slow going and hide units."),
 		CLEARED("Cleared", 1, "Every tree is felled: open ground everywhere.");
 

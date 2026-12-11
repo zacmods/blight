@@ -39,6 +39,28 @@ final class Forestry {
 		return felled;
 	}
 
+	/**
+	 * Clears leaves (and vines) within 3 blocks of the ground everywhere: bushes, low branches and hanging canopy edges
+	 * are what units snag on, and with them gone units walk under the trees that are left. Returns blocks cleared.
+	 */
+	static int pruneLow(Match m) {
+		int cleared = 0;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int x = m.x0; x < m.x0 + Match.SIZE; x++) {
+			for (int z = m.z0; z < m.z0 + Match.SIZE; z++) {
+				int ground = m.surfaceY(x, z); // first free block over the ground (leaves don't count as ground)
+				for (int y = ground; y < ground + 3; y++) {
+					p.set(x, y, z);
+					if (leafLike(m.level.getBlockState(p))) {
+						m.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+						cleared++;
+					}
+				}
+			}
+		}
+		return cleared;
+	}
+
 	/** Fells every tree whose trunk stands within r of (cx, cz), leaving the site structures alone. */
 	static int clearAround(Match m, int cx, int cz, int r) {
 		int felled = 0;

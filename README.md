@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.11)
+# Light vs. Blight (v0.12)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -48,7 +48,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Lock gate (gate selected) | Keeps a gate shut even for your own units |
 | L / U | Airship selected: load nearby infantry / unload. Infantry selected: walk to the nearest airship and board |
 | Right-click your airship | Selected infantry walk over and board it |
-| V | See-through trees: only when in the way (default), all trees near the camera, or off |
+| V | See-through trees: only over your units, buildings and the cursor (default), all trees near the camera, or off. If it stutters on your computer, turn it off |
 | [ / ] | Nudge the click-picking FOV correction if clicks land off-target |
 | O (or the ⚙ next to your faction name) | Options: music and other settings |
 | Esc | Cancel / deselect / close the options or the commander view (K reopens it) |
@@ -69,15 +69,16 @@ your last setup is remembered.
 | Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
 | Starting Starshard | 1000, 2000 or 5000 for both sides |
 | Fog of war | On or off |
+| Forests | Thinned (default: about a third of the trees stay, none right around bases, fields and sites), Natural (as Minecraft made them) or Cleared (no trees) |
 
 | AI difficulty | Easy | Normal | Hard |
 | --- | --- | --- | --- |
 | AI income | 30% less | as yours | 30% more |
 | AI build, train and research speed | 25% slower | as yours | 25% faster |
-| First attack | after 5 minutes | after about 2.5 minutes | after 2 minutes |
+| First attack | after 8 minutes | after 5 minutes | after 3.5 minutes |
 | Attack waves | small (5, +2 each time, at most 14), every 2 minutes | 7, +3 each time, at most 24, every minute | 8, +4 each time, at most 32, every 45 seconds |
 | Superweapon | never | yes | yes |
-| Airship raids (Hearth AI), Greedy Roots (Blight AI) | no | yes | yes |
+| Airship raids (Hearth AI), Greedy Roots (Blight AI), outposts and mercenaries | no | yes | yes |
 
 Your own side always plays by the normal rules.
 
@@ -167,6 +168,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.12**: smoother play: a Forests setting in the skirmish setup (Thinned by default) fells most trees when the battlefield is made, and the see-through trees change far fewer blocks (they caused stutters, freezes and flickering leaves); big units (golems, horses, ravagers, spiders) look for wider paths; cancelling a queued unit no longer restarts the one being built; the AI's first attack comes later (Normal 5 minutes, Hard 3.5, Easy 8).
 - **v0.11**: neutral sites claimed by holding the ground: villages (recruit or infect for income, volunteers and, for the Hearth, light; curing needs a Cleric), pillager outposts (kill the guards for loot, hold it to hire Pillagers, Vindicators or a Ravager for 3 minutes), wolf dens (the Hearth tames them). New field layout: home fields, village fields and the Motherlode in the middle. The AI takes sites and hires mercenaries.
 - **v0.10**: skirmish setup screen (K outside a match, or `/lvb skirmish`): your side, AI difficulty (Easy, Normal, Hard), day and night length, starting Starshard and fog of war. Units now find their way around cliffs, ravines and ridges over long distances (Copper Golems on some maps used to get stuck at the edge of a valley field and never deliver).
 - **v0.9**: music player for the optional soundtrack download (shuffled day and night pools, battle layers, superweapon countdown, start/victory/defeat stingers, and cues for nightfall, daybreak, superweapons and attacks); an options panel in the commander view (O): soundtrack, Minecraft's music or no music, battle music and cues on or off.

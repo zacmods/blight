@@ -287,6 +287,7 @@ public class Match {
 		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
 		baseY = surfaceY(cx, cz);
 		int felled = Forestry.fell(this, settings.forests().felled, random);
+		int pruned = settings.forests().felled > 0 ? Forestry.pruneLow(this) : 0;
 		walk = new WalkMap(this);
 		walk.build();
 		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
@@ -356,8 +357,8 @@ public class Match {
 			for (StarshardField fl : fields) felled += Forestry.clearAround(this, fl.core.getX(), fl.core.getZ(), 11);
 			walk.build();
 		}
-		LightVsBlight.LOGGER.info("Light vs. Blight: {} trees felled ({} forests); {}% of the battlefield is walkable", felled,
-				settings.forests().label, Math.round(walk.coverage() * 100));
+		LightVsBlight.LOGGER.info("Light vs. Blight: {} trees felled and {} low leaves cleared ({} forests); {}% of the battlefield is walkable",
+				felled, pruned, settings.forests().label, Math.round(walk.coverage() * 100));
 		sites.populate();
 
 		spawnStartingForces(faction(Side.HEARTH));
