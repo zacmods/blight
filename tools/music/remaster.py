@@ -155,7 +155,9 @@ def R1():
         'fx': {'rev': [('big', 0.3)]},
     }, {'drone': -20, 'piano': -17, 'pad': -26, 'heart': -19, 'click': -26, 'boom': -21, 'kick': -15, 'snare': -17,
         'hats': -28, 'metal': -26, 'bass': -18, 'gtr': -17, 'brass': -23, 'lead': -19, 'fx': -28},
-        dict(drive=1.15, wow=0.0003, flutter=0.0, hiss_db=-90))
+        dict(drive=1.15, wow=0.0003, flutter=0.0, hiss_db=-90),
+        stems={'calm': ['drone', 'piano', 'pad', 'heart', 'click'],
+               'drive': ['boom', 'kick', 'snare', 'hats', 'metal', 'bass', 'gtr', 'brass', 'lead', 'fx']})
 
 
 # =====================================================================================================

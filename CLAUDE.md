@@ -73,13 +73,20 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 - `StarshardField`: crystals with a ripeness cycle, dormancy; `WalkMap.goodFieldSpot` keeps fields reachable.
 - Client: `CommanderScreen` (all UI, picking, orders), `CommanderCamera` (projection, terrain-following arm),
   `CanopyHider` (client-side leaf hiding with 3 s linger), `NightSight` (gamma while the view is open), `ClientShots`.
+- Music (v0.9): client `music/MusicDirector` (pools, battle layer, superweapon Countdown, stingers) plays
+  `lightvsblight:music.*` events on the Music channel via `MusicInstance` (tickable, fades). Those events and the
+  .ogg files are NOT in the mod: they come from the optional music jar (`tools/music/package_pack.py`), detected with
+  `SoundManager.getSoundEvent`. `MusicManagerMixin` holds vanilla music back during a match only when the
+  soundtrack plays or the player chose no music. `client/Settings` = options (config/lightvsblight-client.properties),
+  shown in CommanderScreen's options panel (O / gear). MatchView carries `superTicksLeft` / `enemySuperTicksLeft`.
+  The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.8, Dec 2026)
+## State at handoff (v0.9, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
-Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds. All three self-test seeds pass.
+Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel. All three self-test seeds pass.
 
 Open / next candidates (ask Zac which he wants):
 - Balance: Hearth tends to lead (recent ratios 0.78 to 2.39).

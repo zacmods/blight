@@ -27,6 +27,8 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 | `tracks3.py` | Batch 3 (tracks 13-18) and the three stingers |
 | `remaster.py` | Full-length remasters of the early keepers |
 | `tracks4.py` | Batch 4 (tracks 19-25): more Hearth, Blight and night tracks |
+| `tracks5.py` | Batch 5 (tracks 26-33 and short cues), including two layered tracks (calm + battle stems) |
+| `package_pack.py` | Builds the optional music download `light-vs-blight-music-<version>.jar` from the renders |
 | `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
 | `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
 | `lanternlight.py`, `hearth.py` | Lanternlight and Hearthlight (both superseded, kept for reference) |
@@ -45,6 +47,14 @@ All nine remasters were approved by Zac (Dec 2026). Lantern Line's high anvil cl
 Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),
 Starfall Drift (fast airy breakbeat), Overgrowth (sounds like an adventure game), Signal Fire (too upbeat),
 Hearthstone, Ore Run.
+
+## The music download
+
+`python3 package_pack.py 1.0.0` writes `out/light-vs-blight-music-1.0.0.jar`: a client-only Fabric mod with the
+streamed .ogg files and a `sounds.json` defining `lightvsblight:music.<id>`. The ids must match
+`MusicDirector`'s track lists in the mod. Layered tracks are two files that play in sync (`sculkwake` and
+`sculkwake_battle`); Countdown comes as `countdown_240/180/120/60` (the full piece and its last 3/2/1 minutes).
+Tracks are set to -16 LUFS. Pass `stems={...}` to `finish()` to render a layered track's parts.
 
 ## Soundtrack plan (draft)
 

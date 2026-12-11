@@ -28,7 +28,7 @@ def P(m, dur, vel=0.5):
     return piano(m, vel=vel, dur=dur + 0.5)
 
 
-def finish(mx, name, procs, targets, tape_kw, fade=3.0):
+def finish(mx, name, procs, targets, tape_kw, fade=3.0, stems=None):
     beat = mx.beat
     buses = {}
     for bus, pr in procs.items():
@@ -50,7 +50,8 @@ def finish(mx, name, procs, targets, tape_kw, fade=3.0):
             for irk, wet in pr['rev']:
                 x = reverb(x, IR[irk], wet)
         buses[bus] = x
-    mix = automix(buses, targets)
+    parts = automix_parts(buses, targets)
+    mix = sum(parts.values())
     mix = hp(mix, 28)
     mix = tape(mix, **tape_kw)
     n = len(mix)
@@ -59,6 +60,14 @@ def finish(mx, name, procs, targets, tape_kw, fade=3.0):
     f[-fl:] = np.linspace(1, 0, fl) ** 2
     out = master(mix * f[:, None])
     wavfile.write(f'out/trk{name}.wav', SR, (out * 32767).astype(np.int16))
+    if stems:
+        # stems that add back up to the mix: same processing, one shared linear gain (no soft clip)
+        peak = np.abs(hp(mix, 28) * f[:, None]).max() + 1e-9
+        for stem, keys in stems.items():
+            sx = sum(parts[k] for k in keys if k in parts)
+            sx = tape(hp(sx, 28), **tape_kw) * f[:, None]
+            sx = hp(sx, 28) / peak * 0.89
+            wavfile.write(f'out/trk{name}_{stem}.wav', SR, (np.clip(sx, -1, 1) * 32767).astype(np.int16))
     print('done', name, file=sys.stderr)
 
 

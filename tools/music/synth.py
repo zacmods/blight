@@ -573,6 +573,16 @@ def active_rms(x, block=0.05):
     return np.sqrt(p[on].mean())
 
 
+def automix_parts(buses, targets):
+    """Like automix, but returns each bus scaled to its target (for writing stems)."""
+    out = {}
+    for k, x in buses.items():
+        if k not in targets or np.abs(x).max() < 1e-7:
+            continue
+        out[k] = x * (10 ** (targets[k] / 20) / active_rms(x))
+    return out
+
+
 def automix(buses, targets):
     """Scale each bus so its playing level hits the target dBFS. Returns summed mix."""
     out = None
