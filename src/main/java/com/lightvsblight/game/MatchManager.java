@@ -370,7 +370,7 @@ public final class MatchManager {
 					.append(" nav=").append(u.mob.getNavigation().isDone() ? "done" : "moving")
 					.append(" hp=").append((int) u.mob.getHealth());
 		}
-		sb.append(" | deliveries=").append(m.deliveries);
+		sb.append(" | deliveries=").append(m.deliveries).append(" routes=").append(m.walk == null ? 0 : m.walk.routesFound);
 		return sb.append(" | ripe crystals=").append(ripe).append(" kills=").append(m.kills).append(" buildingHits=").append(m.buildingHits).toString();
 	}
 

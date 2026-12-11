@@ -127,6 +127,112 @@ public class WalkMap {
 		return all == 0 ? 0 : ok / (double) all;
 	}
 
+	/** Index of the nearest main-region column within r of (x, z), or -1. */
+	private int nearestReachable(int x, int z, int r) {
+		for (int d = 0; d <= r; d++) {
+			for (int dx = -d; dx <= d; dx++) {
+				for (int dz = -d; dz <= d; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;
+					if (reachable(x + dx, z + dz)) return idx(x + dx, z + dz);
+				}
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * True when a ground unit can walk the straight line from (ax, az) to (bx, bz): every column on it is on the
+	 * board and no step along it is more than one block up or down.
+	 */
+	public boolean straightWalk(double ax, double az, double bx, double bz) {
+		double len = Math.hypot(bx - ax, bz - az);
+		int steps = (int) Math.ceil(len);
+		int lastX = (int) Math.floor(ax), lastZ = (int) Math.floor(az);
+		if (!reachable(lastX, lastZ)) return false;
+		for (int i = 1; i <= steps; i++) {
+			double t = i / (double) steps;
+			int x = (int) Math.floor(ax + (bx - ax) * t), z = (int) Math.floor(az + (bz - az) * t);
+			if (x == lastX && z == lastZ) continue;
+			if (!reachable(x, z) || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
+			lastX = x;
+			lastZ = z;
+		}
+		return true;
+	}
+
+	private int[] routePrev;
+	private int[] routeSeen;
+	private int[] routeQueue;
+	private int routeStamp;
+	/** Routes worked out (diagnostics). */
+	public int routesFound;
+	private int budgetTick = -1, routesThisTick;
+	/** At most this many route searches per server tick across the match, so a big fight can't stall the server. */
+	private static final int ROUTES_PER_TICK = 6;
+
+	/** True if a route search may run this tick (and counts it). */
+	public boolean takeRouteBudget() {
+		if (match.tick != budgetTick) {
+			budgetTick = match.tick;
+			routesThisTick = 0;
+		}
+		if (routesThisTick >= ROUTES_PER_TICK) return false;
+		routesThisTick++;
+		return true;
+	}
+
+	/**
+	 * The shortest walk over the board from (ax, az) to (bx, bz), as world-column waypoints about {@code spacing}
+	 * apart, ending at the goal end. The vanilla pathfinder only sees a short way ahead, so units follow these over
+	 * long or winding ground (a valley reached by a ramp, a ridge with one way up). Null when there's no way.
+	 */
+	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing) {
+		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
+		if (start < 0 || goal < 0) return null;
+		int n = size * size;
+		if (routePrev == null) {
+			routePrev = new int[n];
+			routeSeen = new int[n];
+			routeQueue = new int[n];
+		}
+		int stamp = ++routeStamp;
+		int head = 0, tail = 0;
+		routeQueue[tail++] = start;
+		routeSeen[start] = stamp;
+		routePrev[start] = -1;
+		boolean found = start == goal;
+		while (head < tail && !found) {
+			int c = routeQueue[head++];
+			int cx = c / size, cz = c % size;
+			for (int d = 0; d < 4; d++) {
+				int nx = cx + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = cz + (d == 2 ? 1 : d == 3 ? -1 : 0);
+				if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
+				int nb = nx * size + nz;
+				if (routeSeen[nb] == stamp || comp[nb] != mainComp || Math.abs(height[nb] - height[c]) > 1) continue;
+				routeSeen[nb] = stamp;
+				routePrev[nb] = c;
+				if (nb == goal) {
+					found = true;
+					break;
+				}
+				routeQueue[tail++] = nb;
+			}
+		}
+		if (!found) return null;
+		java.util.ArrayList<Integer> cells = new java.util.ArrayList<>();
+		for (int c = goal; c != -1; c = routePrev[c]) cells.add(c);
+		java.util.Collections.reverse(cells);
+		java.util.List<int[]> points = new java.util.ArrayList<>();
+		for (int i = spacing; i < cells.size() - 1; i += spacing) {
+			int c = cells.get(i);
+			points.add(new int[]{match.x0 + c / size, match.z0 + c % size});
+		}
+		int last = cells.get(cells.size() - 1);
+		points.add(new int[]{match.x0 + last / size, match.z0 + last % size});
+		routesFound++;
+		return points;
+	}
+
 	/**
 	 * Nearest spot to (nx, nz) whose surroundings are mostly reachable, for a Starshard field.
 	 * Falls back to the nominal spot if nothing better turns up.

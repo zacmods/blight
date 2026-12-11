@@ -78,6 +78,9 @@ public class Unit {
 	}
 
 	private boolean stuck(double dist) {
+		// On a route around a cliff the straight-line distance can grow for a while: count progress along the route.
+		double along = routeRemaining();
+		if (!Double.isNaN(along)) dist = along;
 		if (dist < bestDist - 0.5) {
 			bestDist = dist;
 			stuckTicks = 0;
@@ -660,14 +663,18 @@ public class Unit {
 		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
 		if (!goalMoved) {
 			if (!idle && repathTimer > 0) return;
-			if (idle && repathTimer > 10) return;
+			// on a route, go on to the next waypoint right away
+			if (idle && repathTimer > (route != null ? 17 : 10)) return;
 		}
 		repathTimer = 20;
 		pathGoal = to;
 		Vec3 here = pos();
 		Vec3 leg = to;
 		double d = here.distanceTo(new Vec3(to.x, here.y, to.z));
-		if (d > 36) {
+		Vec3 waypoint = routeLeg(here, to, d);
+		if (waypoint != null) {
+			leg = waypoint;
+		} else if (d > 36) {
 			Vec3 dir = new Vec3(to.x - here.x, 0, to.z - here.z).normalize();
 			double lx = here.x + dir.x * 32, lz = here.z + dir.z * 32;
 			leg = new Vec3(lx, match.surfaceY((int) Math.floor(lx), (int) Math.floor(lz)), lz);
@@ -687,6 +694,74 @@ public class Unit {
 
 	/** Times the pathfinder found no path at all (diagnostics). */
 	public int noPathCount;
+
+	/** A walk over the board survey (WalkMap.route) toward routeGoal, used when the straight line is blocked. */
+	private java.util.List<int[]> route;
+	private Vec3 routeGoal;
+	private int routeIdx;
+	private int routeRetryTick;
+	private int routeMadeTick;
+
+	/**
+	 * The next point to walk to when the straight line to the goal crosses a cliff, a tree or a gap, following a
+	 * route worked out over the board survey; null when the plain way works (open ground) or there's no route.
+	 */
+	private Vec3 routeLeg(Vec3 here, Vec3 to, double d) {
+		WalkMap walk = match.walk;
+		if (walk == null || d < 6) {
+			route = null;
+			return null;
+		}
+		// keep the route while the goal stays put, or (a moving target) drifts a little for a few seconds
+		double goalShift = route == null ? Double.MAX_VALUE : routeGoal.distanceToSqr(to);
+		boolean keep = goalShift <= 16 || (goalShift <= 144 && match.tick - routeMadeTick < 60);
+		if (!keep) {
+			route = null;
+			Vec3 probe = to;
+			if (d > 36) probe = here.add(new Vec3(to.x - here.x, 0, to.z - here.z).normalize().scale(36));
+			if (walk.straightWalk(here.x, here.z, probe.x, probe.z)) return null;
+			if (match.tick < routeRetryTick || !walk.takeRouteBudget()) return null;
+			routeMadeTick = match.tick;
+			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10);
+			routeGoal = to;
+			routeIdx = 0;
+			if (route == null) {
+				routeRetryTick = match.tick + 100;
+				return null;
+			}
+		}
+		while (routeIdx < route.size() - 1 && distXZ(here, route.get(routeIdx)) < 4) routeIdx++;
+		if (distXZ(here, route.get(routeIdx)) > 40) {
+			route = null; // wandered off (fighting, knocked back): work it out again next time
+			return null;
+		}
+		// aim at the furthest of the next few waypoints that's a straight walk away
+		int best = routeIdx;
+		for (int k = routeIdx + 1; k < Math.min(route.size(), routeIdx + 3); k++) {
+			int[] q = route.get(k);
+			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5)) best = k;
+			else break;
+		}
+		int[] w = route.get(best);
+		if (best == route.size() - 1 && Math.hypot(w[0] + 0.5 - to.x, w[1] + 0.5 - to.z) < 3) return to;
+		return new Vec3(w[0] + 0.5, match.surfaceY(w[0], w[1]), w[1] + 0.5);
+	}
+
+	private static double distXZ(Vec3 p, int[] c) {
+		return Math.hypot(c[0] + 0.5 - p.x, c[1] + 0.5 - p.z);
+	}
+
+	/** Walking distance left along the current route, or NaN when not on one. */
+	private double routeRemaining() {
+		if (route == null) return Double.NaN;
+		Vec3 here = pos();
+		double sum = distXZ(here, route.get(routeIdx));
+		for (int k = routeIdx; k < route.size() - 1; k++) {
+			int[] a = route.get(k), b = route.get(k + 1);
+			sum += Math.hypot(a[0] - b[0], a[1] - b[1]);
+		}
+		return sum;
+	}
 
 	/**
 	 * If we've been trying to walk somewhere without getting anywhere for a few seconds, sidestep; after a few

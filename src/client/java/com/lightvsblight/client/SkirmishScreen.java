@@ -158,7 +158,7 @@ public class SkirmishScreen extends Screen {
 		button(g, cx - 104, ry, 100, "Start", this::start);
 		button(g, cx + 4, ry, 100, "Cancel", this::onClose);
 		ry += 22;
-		g.centeredText(font, "Left-click a setting for the next choice, right-click to go back", cx, ry, 0xFF5A6068);
+		g.centeredText(font, "Click a setting to change it (right-click goes back)", cx, ry, 0xFF5A6068);
 
 		for (Btn b : buttons) {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) {
