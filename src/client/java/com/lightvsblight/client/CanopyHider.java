@@ -53,7 +53,21 @@ public final class CanopyHider {
 	}
 
 	/** Called every few client ticks while the commander view is open. */
+	/** Time spent in updates (screenshot runs log it). */
+	public static long nanos;
+	public static int updates;
+
 	public static void update(Minecraft mc, CommanderCamera.Basis basis, Vec3 cursor) {
+		long t0 = System.nanoTime();
+		try {
+			doUpdate(mc, basis, cursor);
+		} finally {
+			nanos += System.nanoTime() - t0;
+			updates++;
+		}
+	}
+
+	private static void doUpdate(Minecraft mc, CommanderCamera.Basis basis, Vec3 cursor) {
 		ClientLevel level = mc.level;
 		MatchView view = ClientMatch.view;
 		if (level == null || basis == null || view == null || mode == Mode.OFF) return;

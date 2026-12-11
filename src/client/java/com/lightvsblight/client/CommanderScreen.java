@@ -135,8 +135,22 @@ public class CommanderScreen extends Screen {
 
 	// =================================================================== drawing
 
+	/** Time spent drawing the commander view (screenshot runs log it with the frame rate). */
+	public static long uiNanos;
+	public static int uiFrames;
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
+		long t0 = System.nanoTime();
+		try {
+			extractView(g, mx, my, partialTick);
+		} finally {
+			uiNanos += System.nanoTime() - t0;
+			uiFrames++;
+		}
+	}
+
+	private void extractView(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		CommanderCamera.lastPartialTick = partialTick;
 		this.mouseX = mx;
 		this.mouseY = my;
@@ -779,9 +793,31 @@ public class CommanderScreen extends Screen {
 	 * Fog of war over the world: the screen is sampled on a coarse grid, each sample's ray is met with the ground
 	 * plane, and runs of samples in the same fog state are darkened together.
 	 */
+	/** The shroud's shaded runs (x1, y1, x2, y2, colour), reused while the camera and the fog stay the same. */
+	private final List<int[]> shroudRuns = new ArrayList<>();
+	private MatchView shroudView;
+	private Vec3 shroudEye, shroudForward;
+	private int shroudW, shroudH;
+
 	private void drawShroud(GuiGraphicsExtractor g, MatchView view) {
 		if (!ClientFog.active() || basis == null) return;
-		final int step = 5;
+		boolean same = view == shroudView && this.width == shroudW && this.height == shroudH && shroudEye != null
+				&& shroudEye.distanceToSqr(basis.eye()) < 1e-4 && shroudForward.distanceToSqr(basis.forward()) < 1e-8;
+		if (!same) {
+			computeShroud(view);
+			shroudView = view;
+			shroudW = this.width;
+			shroudH = this.height;
+			shroudEye = basis.eye();
+			shroudForward = basis.forward();
+		}
+		for (int[] r : shroudRuns) g.fill(r[0], r[1], r[2], r[3], r[4]);
+	}
+
+	private void computeShroud(MatchView view) {
+		shroudRuns.clear();
+		// about 12,000 samples at most, whatever the window size and GUI scale
+		final int step = Math.max(5, (int) Math.ceil(Math.sqrt((sidebarX() * (double) this.height) / 12000.0)));
 		int right = sidebarX();
 		int cols = (right + step - 1) / step, rows = (this.height + step - 1) / step;
 		double ground = CommanderCamera.groundLevel();
@@ -820,8 +856,8 @@ public class CommanderScreen extends Screen {
 				}
 				if (alpha != runAlpha) {
 					if (runAlpha > 0) {
-						g.fill(runStart * step, r * step, Math.min(c * step, right), Math.min((r + 1) * step, this.height),
-								(Math.min(255, runAlpha) << 24) | 0x0A0A0E);
+						shroudRuns.add(new int[]{runStart * step, r * step, Math.min(c * step, right), Math.min((r + 1) * step, this.height),
+								(Math.min(255, runAlpha) << 24) | 0x0A0A0E});
 					}
 					runStart = c;
 					runAlpha = alpha;

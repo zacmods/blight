@@ -97,8 +97,16 @@ public final class ClientShots {
 		ticks++;
 		tickRename(mc);
 		// client frame rate, to catch rendering regressions (software Vulkan in CI: compare runs, not absolute numbers)
-		if (ticks % 100 == 0) LightVsBlight.LOGGER.info("LVB FPS {} at {}s (in match: {}, hidden leaves: {})", mc.getFps(), ticks / 20,
-				ClientMatch.view != null, CanopyHider.hiddenCount());
+		if (ticks % 100 == 0) {
+			LightVsBlight.LOGGER.info("LVB FPS {} at {}s (in match: {}, hidden leaves: {}); commander view {} ms/frame, see-through trees {} ms/update",
+					mc.getFps(), ticks / 20, ClientMatch.view != null, CanopyHider.hiddenCount(),
+					String.format("%.2f", CommanderScreen.uiNanos / 1e6 / Math.max(1, CommanderScreen.uiFrames)),
+					String.format("%.2f", CanopyHider.nanos / 1e6 / Math.max(1, CanopyHider.updates)));
+			CommanderScreen.uiNanos = 0;
+			CommanderScreen.uiFrames = 0;
+			CanopyHider.nanos = 0;
+			CanopyHider.updates = 0;
+		}
 		String screen = mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName();
 		if (!screen.equals(lastScreen)) {
 			LightVsBlight.LOGGER.info("LVB SHOTS: screen is now {}", screen);
