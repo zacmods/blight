@@ -88,7 +88,18 @@ Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable),
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
 Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel. All three self-test seeds pass.
 
+Music status (Dec 2026): Zac has music download **1.1.0** (83 MB jar, not in git: rebuild with
+`tools/music/render_all.sh`): 21 day tracks (3 layered: Sculkwake, Kiln, Mycelium), 7 night, Countdown, 3 stingers,
+5 cues. Track ids in `package_pack.py` must match `MusicDirector`'s lists. CI has no sound device, so the music has
+never been heard in-game by Claude: Zac's ears are the test (cue loudness, duck depth, fades). The style brief and
+what Zac passed on are in `tools/music/README.md` (serious, minor-key, C&C sounds with a C418 feel; no chimes, nothing
+cheerful/bouncy/adventure-like). Possible next music work: custom sound effects (game sounds are still vanilla; the
+airship's are vanilla sounds behind our own events), an own-faction-only music option, a smaller download (q3 Vorbis).
+
 Open / next candidates (ask Zac which he wants):
+- Self-test flake: seed 42 once failed "HEARTH base is off the walkable region" on one random world (passed on the
+  next). Diagnostics are in (`LVB AI: base sites`, `no good ... site`, `... base check:` lines); read them when it
+  fails again, then fix base-site selection (`Match.findBaseSite`) or the check in `MatchManager`.
 - Balance: Hearth tends to lead (recent ratios 0.78 to 2.39).
 - Camels (last missing unit idea), tiers in the tech tree, hero mode, doctrines, the Nether as a third faction.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.

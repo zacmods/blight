@@ -49,6 +49,10 @@ Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its h
 Starfall Drift (fast airy breakbeat), Overgrowth (sounds like an adventure game), Signal Fire (too upbeat),
 Hearthstone, Ore Run.
 
+## Rebuilding everything
+
+`./render_all.sh 1.1.0` renders every piece in the download one at a time and packages it (about an hour).
+
 ## The music download
 
 `python3 package_pack.py 1.0.0` writes `out/light-vs-blight-music-1.0.0.jar`: a client-only Fabric mod with the
