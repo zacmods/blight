@@ -212,7 +212,8 @@ public final class MatchManager {
 			for (StarshardField field : m.fields) {
 				int reachable = 0;
 				for (net.minecraft.core.BlockPos c : field.crystals) if (m.walk.reachable(c.getX(), c.getZ())) reachable++;
-				LightVsBlight.LOGGER.info("LVB SELFTEST: field {} has {} crystals, {} reachable", field.index, field.crystals.size(), reachable);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: field {} has {} crystals, {} reachable; core {},{},{} (arena coords)", field.index,
+						field.crystals.size(), reachable, field.core.getX() - m.x0, field.core.getY(), field.core.getZ() - m.z0);
 				if (field.crystals.size() < 8 || reachable < field.crystals.size()) problems.append("field ").append(field.index).append(" is not fully reachable; ");
 			}
 			for (Faction f : m.factions()) {
@@ -363,15 +364,22 @@ public final class MatchManager {
 		for (StarshardField field : m.fields) ripe += field.ripeCount();
 		for (Unit u : m.faction(Side.HEARTH).units) {
 			if (u.type != UnitType.COPPER_GOLEM) continue;
+			Building depot = m.nearestDepot(m.faction(Side.HEARTH), u.pos());
+			if (depot != null && u == firstGolem(m)) sb.append(" | depot ").append((int) depot.centerX() - m.x0).append(',').append((int) depot.centerZ() - m.z0);
 			sb.append(" | golem ").append(u.order).append(" carry=").append(u.carry)
 					.append(" field=").append(u.harvestTarget == null ? "-" : u.harvestTarget.index)
 					.append(" idx=").append(u.harvestIndex)
 					.append(" pos=").append((int) u.pos().x - m.x0).append(',').append((int) u.pos().y).append(',').append((int) u.pos().z - m.z0)
 					.append(" nav=").append(u.mob.getNavigation().isDone() ? "done" : "moving")
-					.append(" hp=").append((int) u.mob.getHealth());
+					.append(" hp=").append((int) u.mob.getHealth()).append(' ').append(u.pathDiag());
 		}
 		sb.append(" | deliveries=").append(m.deliveries).append(" routes=").append(m.walk == null ? 0 : m.walk.routesFound);
 		return sb.append(" | ripe crystals=").append(ripe).append(" kills=").append(m.kills).append(" buildingHits=").append(m.buildingHits).toString();
+	}
+
+	private static Unit firstGolem(Match m) {
+		for (Unit u : m.faction(Side.HEARTH).units) if (u.type == UnitType.COPPER_GOLEM) return u;
+		return null;
 	}
 
 	private static void selftestResult(MinecraftServer server, boolean pass, String detail) {

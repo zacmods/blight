@@ -751,6 +751,14 @@ public class Unit {
 		return Math.hypot(c[0] + 0.5 - p.x, c[1] + 0.5 - p.z);
 	}
 
+	/** Test runs: where this unit is trying to walk and how that's going. */
+	public String pathDiag() {
+		Vec3 g = pathGoal;
+		return "goal=" + (g == null ? "-" : (int) g.x - match.x0 + "," + (int) g.y + "," + ((int) g.z - match.z0))
+				+ " route=" + (route == null ? "-" : routeIdx + "/" + route.size()) + " stuck=" + stuckTicks + " noPath=" + noPathCount
+				+ " unstick=" + unstickAttempts;
+	}
+
 	/** Walking distance left along the current route, or NaN when not on one. */
 	private double routeRemaining() {
 		if (route == null) return Double.NaN;

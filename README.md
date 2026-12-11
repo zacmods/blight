@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.9)
+# Light vs. Blight (v0.10)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -20,7 +20,8 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 ## Play
 
 1. Open any world (creative or survival, cheats don't matter).
-2. Run `/lvb skirmish hearth` (or `/lvb skirmish blight`).
+2. Press **K** (or run `/lvb skirmish`) to open the skirmish setup, choose your side and the AI's difficulty, and click
+   **Start**. `/lvb skirmish hearth` (or `blight`) skips the screen and starts against a Normal AI.
 3. You're moved to a fresh battlefield in a separate arena dimension; your world isn't touched.
    The first match takes 10-60 seconds while the battlefield generates.
 4. When it's ready, select your Llama Caravan (Hearth) or Rift Seed (Blight) and press **G** to deploy.
@@ -51,9 +52,34 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | [ / ] | Nudge the click-picking FOV correction if clicks land off-target |
 | O (or the ⚙ next to your faction name) | Options: music and other settings |
 | Esc | Cancel / deselect / close the options or the commander view (K reopens it) |
+| K (outside a match) | Skirmish setup |
 
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
+
+### Skirmish setup
+
+Press **K** outside a match (or run `/lvb skirmish`). Left-click a setting for the next choice, right-click to go back;
+your last setup is remembered.
+
+| Setting | Choices |
+| --- | --- |
+| Play as | The Hearth or the Blight |
+| AI difficulty | Easy, Normal, Hard (below) |
+| Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
+| Starting Starshard | 1000, 2000 or 5000 for both sides |
+| Fog of war | On or off |
+
+| AI difficulty | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| AI income | 30% less | as yours | 30% more |
+| AI build, train and research speed | 25% slower | as yours | 25% faster |
+| First attack | after 5 minutes | after about 2.5 minutes | after 2 minutes |
+| Attack waves | small (5, +2 each time, at most 14), every 2 minutes | 7, +3 each time, at most 24, every minute | 8, +4 each time, at most 32, every 45 seconds |
+| Superweapon | never | yes | yes |
+| Airship raids (Hearth AI), Greedy Roots (Blight AI) | no | yes | yes |
+
+Your own side always plays by the normal rules.
 
 ### Walls (Hearth)
 
@@ -75,7 +101,7 @@ Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks
 
 ### Fog of war
 
-On by default; `/lvb fog off` (or `on`) sets it for the next match.
+On by default; switch it in the skirmish setup (or `/lvb fog off` / `on` for matches started with `/lvb skirmish hearth|blight`).
 
 - Each side sees around its own units and buildings. Lantern Towers see 30 blocks, flyers see further, and the Blight also sees everything on its creep.
 - Ground you've never seen is dark; ground you've seen but can't see now is dimmed. Enemy units there aren't shown, on screen or on the minimap.
@@ -112,11 +138,12 @@ changes the music.
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
 - **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap slowly drinks every ripe cluster sitting on creep in its field.
-- **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
+- **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night; shorter or longer in the skirmish setup), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
 
+- **v0.10**: skirmish setup screen (K outside a match, or `/lvb skirmish`): your side, AI difficulty (Easy, Normal, Hard), day and night length, starting Starshard and fog of war. Units now find their way around cliffs, ravines and ridges over long distances (Copper Golems on some maps used to get stuck at the edge of a valley field and never deliver).
 - **v0.9**: music player for the optional soundtrack download (shuffled day and night pools, battle layers, superweapon countdown, start/victory/defeat stingers, and cues for nightfall, daybreak, superweapons and attacks); an options panel in the commander view (O): soundtrack, Minecraft's music or no music, battle music and cues on or off.
 - **v0.8**: night always turns back into day (the match drives the clock itself, so a paused clock or the daylight cycle being off no longer leaves it stuck at night, and the Eclipse renews the night instead of jumping the clock); your world's time is restored after the match. The Ghast Airship is silent apart from its own sounds: a bell and creaking rigging when units board, creaks on unloading, sails flapping under way, splintering hull hits and a crash when it goes down (all with subtitles).
 - **v0.7**: fog of war (see above) and the Blight Shrieker watchtower; build minutes cut so CI fits the free tier.
