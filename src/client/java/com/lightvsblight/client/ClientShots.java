@@ -132,6 +132,7 @@ public final class ClientShots {
 		Scene s = SCENES.get(next);
 		if (v.timeSeconds < s.atSecond()) return;
 		next++;
+		ClientFog.reveal = false;
 		boolean ok;
 		try {
 			ok = s.aim().aim(mc, v);
@@ -205,7 +206,10 @@ public final class ClientShots {
 		int seen = 0;
 		for (MatchView.SiteEntry s : v.sites) {
 			if (s.kind() != kind) continue;
-			if (seen++ == n) return at(s.x() + 0.5, s.z() + 4.5, height, 0);
+			if (seen++ == n) {
+				ClientFog.reveal = true; // these scenes are about how the site looks
+				return at(s.x() + 0.5, s.z() + 4.5, height, 0);
+			}
 		}
 		return false;
 	}

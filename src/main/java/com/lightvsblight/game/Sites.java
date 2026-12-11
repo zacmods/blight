@@ -203,6 +203,7 @@ public class Sites {
 					if (u != null) s.guards.add(u);
 				}
 			}
+			if (s.kind != Kind.VILLAGE) LightVsBlight.LOGGER.info("LVB AI: site {} {} has {} {}", s.index, s.kind, s.guards.size(), s.kind == Kind.DEN ? "wolves" : "guards");
 		}
 	}
 
@@ -487,6 +488,7 @@ public class Sites {
 				Fx.burst(level, ParticleTypes.HEART, s.pos().add(0, 1, 0), 10, 2, 0.05);
 				Fx.sound(level, s.pos(), SoundEvents.AMETHYST_BLOCK_CHIME, 2f, 0.7f);
 				match.announce(f, tamed + (tamed == 1 ? " wild wolf joins you" : " wild wolves join you"), "entity.player.levelup");
+				LightVsBlight.LOGGER.info("LVB AI: {} tamed {} wolves at site {}", side, tamed, s.index);
 			}
 		}
 		LightVsBlight.LOGGER.info("LVB AI: {} took site {} ({}) from {}", side, s.index, s.kind, before == null ? "nobody" : before);

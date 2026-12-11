@@ -15,8 +15,12 @@ public final class ClientFog {
 	private static MatchView idsFor;
 	private static final Set<Integer> shown = new HashSet<>();
 
+	/** Screenshot runs only: lift the fog for a scene that needs to show something far from the Hearth's base. */
+	public static boolean reveal;
+
 	/** The fog is on for this match. */
 	public static boolean active() {
+		if (reveal) return false;
 		MatchView v = ClientMatch.view;
 		return ClientMatch.active && v != null && v.fogCells > 0 && v.fog.length > 0;
 	}
