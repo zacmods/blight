@@ -169,6 +169,10 @@ public final class CanopyHider {
 		lastWanted.clear();
 	}
 
+	public static int hiddenCount() {
+		return hidden.size();
+	}
+
 	public static boolean hasHidden() {
 		return !hidden.isEmpty();
 	}

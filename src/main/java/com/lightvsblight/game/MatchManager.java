@@ -498,12 +498,18 @@ public final class MatchManager {
 		current = match;
 
 		saveRestore(server, player);
-		Vec3 c = match.center();
-		player.teleport(new TeleportTransition(arena, new Vec3(c.x, 200, c.z), Vec3.ZERO, 0f, 60f, TeleportTransition.DO_NOTHING));
-		player.setGameMode(GameType.SPECTATOR);
 		match.beginPreparing();
-		Net.send(player, new Net.EventPayload("start", side.name(), "", c.x, c.z));
+		// The player stays where they are while the battlefield is generated and shaped; enterArena moves them over.
+		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Light vs. Blight: preparing the battlefield..."), true);
 		return null;
+	}
+
+	/** The battlefield is ready: move a commander into the arena above their base and open the commander view. */
+	public static void enterArena(Match match, ServerPlayer player, Side side, Vec3 focus) {
+		Vec3 at = focus != null ? focus : match.center();
+		player.teleport(new TeleportTransition(match.level, new Vec3(at.x, at.y + 40, at.z), Vec3.ZERO, 0f, 60f, TeleportTransition.DO_NOTHING));
+		player.setGameMode(GameType.SPECTATOR);
+		Net.send(player, new Net.EventPayload("start", side.name(), "", at.x, at.z));
 	}
 
 	/** Ends the match (if any) for everyone and sends commanders home. */

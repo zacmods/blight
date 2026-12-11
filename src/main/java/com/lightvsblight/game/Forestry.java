@@ -53,6 +53,7 @@ final class Forestry {
 					p.set(x, y, z);
 					if (leafLike(m.level.getBlockState(p))) {
 						m.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+						clearSnowAbove(m, p);
 						cleared++;
 					}
 				}
@@ -91,6 +92,12 @@ final class Forestry {
 		return p.getY() + 1;
 	}
 
+	/** Snow lying on a removed leaf would be left floating in the air: take it too. */
+	private static void clearSnowAbove(Match m, BlockPos p) {
+		BlockPos up = p.above();
+		if (m.level.getBlockState(up).is(Blocks.SNOW)) m.level.setBlock(up, Blocks.AIR.defaultBlockState(), FLAGS);
+	}
+
 	private static boolean leafLike(BlockState s) {
 		return s.is(BlockTags.LEAVES) || s.is(Blocks.VINE) || s.is(Blocks.COCOA) || s.is(Blocks.BEE_NEST);
 	}
@@ -112,6 +119,7 @@ final class Forestry {
 			if (!log && !leafLike(s)) continue;
 			m.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
 			removed++;
+			clearSnowAbove(m, p);
 			for (int dx = -1; dx <= 1; dx++) {
 				for (int dy = -1; dy <= 1; dy++) {
 					for (int dz = -1; dz <= 1; dz++) {

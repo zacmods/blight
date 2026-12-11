@@ -279,7 +279,11 @@ public class Match {
 			}
 		}
 		int pct = total == 0 ? 100 : loaded * 100 / total;
-		for (Side s : commanders.values()) announce(faction(s), "Preparing the battlefield... " + pct + "%", "");
+		// the commanders wait at home (above the hotbar) until it's ready
+		for (UUID id : commanders.keySet()) {
+			ServerPlayer p = server.getPlayerList().getPlayer(id);
+			if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Light vs. Blight: preparing the battlefield... " + pct + "%"), true);
+		}
 		if (loaded >= total || prepTimer > 20 * 90) setupBattlefield();
 	}
 
@@ -374,17 +378,19 @@ public class Match {
 			}
 		}
 		phase = Phase.PLAYING;
+		// Only now do the commanders come over: their game loads the finished battlefield once, instead of watching
+		// tens of thousands of blocks change (felled trees) and relighting and rebuilding all of it while they play.
+		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			if (p != null) MatchManager.enterArena(this, p, e.getValue(), faction(e.getValue()).basePos);
+		}
 		if (restoreDifficulty != null) {
 			for (Side s : commanders.values()) announce(faction(s), "Minecraft's difficulty is on Easy during the match (mobs can't exist in Peaceful); it goes back afterwards", "");
 		}
 		LightVsBlight.LOGGER.info("Light vs. Blight: skirmish settings: {}", settings.summary());
 		for (Side s : commanders.values()) announce(faction(s), "Skirmish: " + settings.summary(), "");
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
-			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 			Faction f = faction(e.getValue());
-			if (p != null) {
-				Net.send(p, new Net.EventPayload("focus", "", "", f.basePos.x, f.basePos.z));
-			}
 			announce(f, f.side == Side.HEARTH
 					? "Battlefield ready. Select your Llama Caravan and press G to deploy the Town Hall."
 					: "Battlefield ready. Select your Rift Seed and press G to open The Heart.", "block.beacon.activate");
