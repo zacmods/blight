@@ -46,6 +46,18 @@ jobs:
             echo "== $c"; javap -p -cp "$JAR" $c | grep -iE "shouldRender|render\(|submit|extract" | head -20
           done
           unzip -l "$JAR" | grep -E "/Frustum.class" || true
+          for c in net.minecraft.client.sounds.MusicManager net.minecraft.client.sounds.SoundManager \
+                   net.minecraft.client.resources.sounds.AbstractSoundInstance net.minecraft.client.resources.sounds.AbstractTickableSoundInstance \
+                   net.minecraft.client.resources.sounds.SoundInstance net.minecraft.client.resources.sounds.SoundInstance\$Attenuation \
+                   net.minecraft.client.resources.sounds.SimpleSoundInstance net.minecraft.client.sounds.MusicInfo; do
+            echo "== $c"; javap -p -cp "$JAR" $c 2>&1 | head -60
+          done
+          echo "== Minecraft music"; javap -p -cp "$JAR" net.minecraft.client.Minecraft | grep -iE "music|sound" || true
+          COMMON=$(find .gradle/loom-cache ~/.gradle/caches -name "minecraft-common-*.jar" 2>/dev/null | head -1)
+          echo "common: $COMMON"
+          for c in net.minecraft.sounds.SoundEvent net.minecraft.sounds.Music net.minecraft.sounds.SoundSource; do
+            echo "== $c"; javap -p -cp "${COMMON:-$JAR}" $c 2>&1 | head -40
+          done
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:
