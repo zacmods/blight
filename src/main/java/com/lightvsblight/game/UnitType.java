@@ -59,7 +59,15 @@ public enum UnitType {
 	PHANTOM(Side.BLIGHT, "Phantom", () -> EntityTypes.PHANTOM, null, 175, 10, 26, 6, 3.0, 30, 0.55, 18, BuildingType.COVEN, Role.FIGHTER, 1,
 			"Night flyer. Swoops on targets over walls and water. Can only be summoned at night, and burns away at dawn."),
 	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 420, 26, 3.0, 40, 0.30, 16, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
-			"Super-unit from the Deep Dark. Only one at a time.");
+			"Super-unit from the Deep Dark. Only one at a time."),
+
+	// ---------------- Neutral: pillager outpost guards, hired as mercenaries ----------------
+	PILLAGER(Side.NEUTRAL, "Pillager", () -> EntityTypes.PILLAGER, null, 100, 0, 32, 5, 12, 30, 0.30, 16, null, Role.FIGHTER, 1,
+			"Crossbow raider from a pillager outpost. Hire them where you hold an outpost; they fight for you for 3 minutes."),
+	VINDICATOR(Side.NEUTRAL, "Vindicator", () -> EntityTypes.VINDICATOR, null, 175, 0, 52, 10, 2.6, 22, 0.33, 14, null, Role.FIGHTER, 1,
+			"Axe-wielding raider from a pillager outpost. Hits hard up close. Hired for 3 minutes."),
+	RAVAGER(Side.NEUTRAL, "Ravager", () -> EntityTypes.RAVAGER, null, 700, 0, 260, 16, 3.2, 30, 0.29, 14, null, Role.FIGHTER, 4,
+			"The raiders' war beast: huge, tough and hard-hitting. Hired for 3 minutes.");
 
 	public enum Role { FIGHTER, HARVESTER, HEALER, REPAIRER, SAPPER, DEPLOYER, TRANSPORT }
 
@@ -110,7 +118,8 @@ public enum UnitType {
 	}
 
 	public boolean canBeLoaded() {
-		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER;
+		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER
+				&& this != RAVAGER;
 	}
 
 	public boolean isGolem() {
@@ -143,6 +152,11 @@ public enum UnitType {
 
 	public boolean isUndead() {
 		return this == ZOMBIE || this == SKELETON;
+	}
+
+	/** Pillager outpost units: guards there, mercenaries when hired. */
+	public boolean isRaider() {
+		return this == PILLAGER || this == VINDICATOR || this == RAVAGER;
 	}
 
 	public boolean trainable() {

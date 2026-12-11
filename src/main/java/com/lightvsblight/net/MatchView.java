@@ -41,6 +41,10 @@ public class MatchView {
 	public final List<UnitEntry> units = new ArrayList<>();
 	public final List<BuildingEntry> buildings = new ArrayList<>();
 	public final List<FieldEntry> fields = new ArrayList<>();
+	/** Villages, outposts and wolf dens. */
+	public final List<SiteEntry> sites = new ArrayList<>();
+	/** You hold a pillager outpost: mercenaries can be hired. */
+	public boolean mercs;
 	/** Fog of war: fogCells x fogCells cells of 4 blocks, 2 bits each (0 unexplored, 1 explored, 2 visible). Empty = no fog. */
 	public byte[] fog = new byte[0];
 	public int fogCells;
@@ -78,6 +82,12 @@ public class MatchView {
 	}
 
 	public record FieldEntry(int x, int y, int z, int ripe, int total, boolean dormant) {}
+
+	/**
+	 * A neutral site. kind = Sites.Kind ordinal; owner and capturing = Side ordinal or -1; progress 0..1 toward the
+	 * capturing side taking it; guards = outpost guards or den wolves left; radius = how close units must be to hold it.
+	 */
+	public record SiteEntry(int kind, int x, int y, int z, int owner, int capturing, float progress, boolean contested, int guards, float radius) {}
 
 	public void write(RegistryFriendlyByteBuf buf) {
 		buf.writeInt(arenaMinX);
@@ -144,6 +154,20 @@ public class MatchView {
 			buf.writeVarInt(f.total());
 			buf.writeBoolean(f.dormant());
 		}
+		buf.writeVarInt(sites.size());
+		for (SiteEntry s : sites) {
+			buf.writeVarInt(s.kind());
+			buf.writeInt(s.x());
+			buf.writeInt(s.y());
+			buf.writeInt(s.z());
+			buf.writeInt(s.owner());
+			buf.writeInt(s.capturing());
+			buf.writeFloat(s.progress());
+			buf.writeBoolean(s.contested());
+			buf.writeVarInt(s.guards());
+			buf.writeFloat(s.radius());
+		}
+		buf.writeBoolean(mercs);
 		buf.writeVarInt(fogCells);
 		buf.writeByteArray(fog);
 	}
@@ -191,6 +215,12 @@ public class MatchView {
 		for (int i = 0; i < nf; i++) {
 			v.fields.add(new FieldEntry(buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
 		}
+		int ns = buf.readVarInt();
+		for (int i = 0; i < ns; i++) {
+			v.sites.add(new SiteEntry(buf.readVarInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readFloat(),
+					buf.readBoolean(), buf.readVarInt(), buf.readFloat()));
+		}
+		v.mercs = buf.readBoolean();
 		v.fogCells = buf.readVarInt();
 		v.fog = buf.readByteArray();
 		return v;

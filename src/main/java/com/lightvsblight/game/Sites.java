@@ -1,0 +1,554 @@
+package com.lightvsblight.game;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import com.lightvsblight.LightVsBlight;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Neutral sites on the battlefield, claimed by holding the ground: stand your units there with none of the enemy's
+ * around until the bar fills.
+ * <ul>
+ * <li>Villages: the Hearth recruits them, the Blight infects them. Either way they pay Starshard and send volunteers
+ * (Militia or zombies) who defend them; a Hearth village also gives light. Curing an infected village takes a Cleric.</li>
+ * <li>Pillager outposts: guarded by raiders who attack everyone. Whoever kills the last guard gets the loot; then the
+ * outpost can be held, and its holder hires mercenaries there for a few minutes at a time.</li>
+ * <li>Wolf dens: wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.</li>
+ * </ul>
+ */
+public class Sites {
+	public enum Kind {
+		VILLAGE("Village", 10, 20),
+		OUTPOST("Pillager Outpost", 7, 15),
+		DEN("Wolf Den", 5, 6);
+
+		public final String label;
+		/** Units within this many blocks of the centre hold the site. */
+		public final double radius;
+		/** Seconds of holding it takes to claim the site (with one unit; more go faster). */
+		public final int seconds;
+
+		Kind(String label, double radius, int seconds) {
+			this.label = label;
+			this.radius = radius;
+			this.seconds = seconds;
+		}
+	}
+
+	public static final double VILLAGE_INCOME = 1.0; // Starshard per second
+	public static final int VILLAGE_VOLUNTEERS = 3;
+	public static final int VOLUNTEER_SECONDS = 45;
+	public static final int OUTPOST_LOOT = 400;
+	public static final int MERC_SECONDS = 180;
+
+	/** Mercenary bands an outpost holder can hire. */
+	public enum Band {
+		PILLAGERS("Pillagers", UnitType.PILLAGER, 3, 300),
+		VINDICATORS("Vindicators", UnitType.VINDICATOR, 2, 350),
+		RAVAGER("Ravager", UnitType.RAVAGER, 1, 700);
+
+		public final String label;
+		public final UnitType type;
+		public final int count;
+		public final int cost;
+
+		Band(String label, UnitType type, int count, int cost) {
+			this.label = label;
+			this.type = type;
+			this.count = count;
+			this.cost = cost;
+		}
+
+		public int pop() {
+			return type.pop * count;
+		}
+	}
+
+	public static final class Site {
+		public final int index;
+		public final Kind kind;
+		/** The ground block at the site's centre (the bell, the tower, the den). */
+		public BlockPos center;
+		/** Who holds it; null while unclaimed. */
+		public Side owner;
+		/** The side currently taking it, and how many seconds of holding it has. */
+		public Side capturing;
+		public double progress;
+		public boolean contested;
+		/** Outpost guards or den wolves (neutral units). */
+		public final List<Unit> guards = new ArrayList<>();
+		public final List<Unit> volunteers = new ArrayList<>();
+		public int nextVolunteerTick;
+		/** Outpost: all guards are gone. Den: no wolves left (tamed or killed). */
+		public boolean cleared;
+		final List<Mob> decor = new ArrayList<>();
+		BlockPos flag;
+		BlockPos chest;
+		/** Footprints of the site's structures (minX, minZ, maxX, maxZ), kept free of buildings and creep. */
+		final List<int[]> footprints = new ArrayList<>();
+		boolean clericHintGiven;
+
+		Site(int index, Kind kind, BlockPos center) {
+			this.index = index;
+			this.kind = kind;
+			this.center = center;
+		}
+
+		public Vec3 pos() {
+			return Vec3.atBottomCenterOf(center.above());
+		}
+
+		public double distanceTo(Vec3 p) {
+			return Math.hypot(p.x - (center.getX() + 0.5), p.z - (center.getZ() + 0.5));
+		}
+
+		public String label() {
+			return kind.label;
+		}
+	}
+
+	private final Match match;
+	public final List<Site> list = new ArrayList<>();
+	private final Set<Integer> decorIds = new HashSet<>();
+	/** Times any site changed hands (self-test). */
+	public int captures;
+	/** Mercenary bands hired (self-test). */
+	public int hires;
+
+	public Sites(Match match) {
+		this.match = match;
+	}
+
+	public boolean isDecor(Entity e) {
+		return decorIds.contains(e.getId());
+	}
+
+	/** True inside a site's structures (plus a block around them): no buildings, no creep there. */
+	public boolean protects(int x, int z) {
+		for (Site s : list) {
+			for (int[] f : s.footprints) {
+				if (x >= f[0] - 1 && x <= f[2] + 1 && z >= f[1] - 1 && z <= f[3] + 1) return true;
+			}
+		}
+		return false;
+	}
+
+	/** True if a building's footprint would overlap a site's structures. */
+	public boolean overlaps(int minX, int minZ, int maxX, int maxZ) {
+		for (Site s : list) {
+			for (int[] f : s.footprints) {
+				if (maxX >= f[0] - 2 && minX <= f[2] + 2 && maxZ >= f[1] - 2 && minZ <= f[3] + 2) return true;
+			}
+		}
+		return false;
+	}
+
+	public Site outpostOf(Side side) {
+		for (Site s : list) if (s.kind == Kind.OUTPOST && s.owner == side) return s;
+		return null;
+	}
+
+	public int heldBy(Side side, Kind kind) {
+		int n = 0;
+		for (Site s : list) if (s.kind == kind && s.owner == side) n++;
+		return n;
+	}
+
+	// =================================================================== building the sites
+
+	public Site add(Kind kind, int x, int z) {
+		BlockPos c = new BlockPos(x, match.groundBlockY(x, z), z);
+		Site s = new Site(list.size(), kind, c);
+		list.add(s);
+		switch (kind) {
+			case VILLAGE -> buildVillage(s);
+			case OUTPOST -> buildOutpost(s);
+			case DEN -> buildDen(s);
+		}
+		LightVsBlight.LOGGER.info("LVB AI: site {} {} at {},{} (arena coords), y={}", s.index, kind, x - match.x0, z - match.z0, s.center.getY());
+		return s;
+	}
+
+	/** Spawns the outpost guards and the den wolves (after the board survey, so they stand on reachable ground). */
+	public void populate() {
+		for (Site s : list) {
+			if (s.kind == Kind.OUTPOST) {
+				UnitType[] crew = {UnitType.PILLAGER, UnitType.PILLAGER, UnitType.PILLAGER, UnitType.VINDICATOR};
+				for (int i = 0; i < crew.length; i++) {
+					double a = i * Math.PI / 2 + 0.4;
+					Unit u = match.spawnUnit(match.neutral, crew[i], s.pos().add(Math.cos(a) * 4, 0, Math.sin(a) * 4));
+					if (u != null) s.guards.add(u);
+				}
+			} else if (s.kind == Kind.DEN) {
+				for (int i = 0; i < 3; i++) {
+					double a = i * Math.PI * 2 / 3;
+					Unit u = match.spawnUnit(match.neutral, UnitType.WOLF, s.pos().add(Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5));
+					if (u != null) s.guards.add(u);
+				}
+			}
+		}
+	}
+
+	/** Levels a patch to its average ground height: foundation below, nothing above. Returns the floor y. */
+	private int pad(Site s, int minX, int minZ, int sx, int sz, Block floor, Block foundation) {
+		long sum = 0;
+		for (int x = minX; x < minX + sx; x++)
+			for (int z = minZ; z < minZ + sz; z++)
+				sum += match.groundBlockY(x, z);
+		int floorY = (int) Math.round(sum / (double) (sx * sz));
+		ServerLevel level = match.level;
+		for (int x = minX; x < minX + sx; x++) {
+			for (int z = minZ; z < minZ + sz; z++) {
+				int g = match.groundBlockY(x, z);
+				for (int y = g + 1; y < floorY; y++) level.setBlock(new BlockPos(x, y, z), foundation.defaultBlockState(), 2);
+				for (int y = floorY + 1; y <= Math.max(g, floorY) + 10; y++) {
+					BlockPos p = new BlockPos(x, y, z);
+					if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+				}
+				level.setBlock(new BlockPos(x, floorY, z), floor.defaultBlockState(), 2);
+			}
+		}
+		s.footprints.add(new int[]{minX, minZ, minX + sx - 1, minZ + sz - 1});
+		return floorY;
+	}
+
+	private void set(int x, int y, int z, Block b) {
+		match.level.setBlock(new BlockPos(x, y, z), b.defaultBlockState(), 2);
+	}
+
+	/** A small hut: cobblestone floor, log corners, plank walls, a doorway on one side, windows, a flat roof. */
+	private void hut(Site s, int minX, int minZ, char door) {
+		int y0 = pad(s, minX, minZ, 5, 5, Blocks.COBBLESTONE, Blocks.DIRT);
+		for (int dx = 0; dx < 5; dx++) {
+			for (int dz = 0; dz < 5; dz++) {
+				boolean edge = dx == 0 || dx == 4 || dz == 0 || dz == 4;
+				boolean corner = (dx == 0 || dx == 4) && (dz == 0 || dz == 4);
+				for (int y = 1; y <= 3; y++) {
+					if (!edge) continue;
+					set(minX + dx, y0 + y, minZ + dz, corner ? Blocks.OAK_LOG : Blocks.OAK_PLANKS);
+				}
+				set(minX + dx, y0 + 4, minZ + dz, edge ? Blocks.OAK_SLAB : Blocks.OAK_PLANKS);
+			}
+		}
+		// windows in the middle of each wall, then the doorway
+		set(minX + 2, y0 + 2, minZ, Blocks.GLASS_PANE);
+		set(minX + 2, y0 + 2, minZ + 4, Blocks.GLASS_PANE);
+		set(minX, y0 + 2, minZ + 2, Blocks.GLASS_PANE);
+		set(minX + 4, y0 + 2, minZ + 2, Blocks.GLASS_PANE);
+		int ddx = door == 'E' ? 4 : door == 'W' ? 0 : 2, ddz = door == 'S' ? 4 : door == 'N' ? 0 : 2;
+		set(minX + ddx, y0 + 1, minZ + ddz, Blocks.AIR);
+		set(minX + ddx, y0 + 2, minZ + ddz, Blocks.AIR);
+		set(minX + 2, y0 + 3, minZ + 2, Blocks.LANTERN);
+	}
+
+	private void buildVillage(Site s) {
+		int cx = s.center.getX(), cz = s.center.getZ();
+		int y0 = pad(s, cx - 2, cz - 2, 5, 5, Blocks.DIRT_PATH, Blocks.DIRT);
+		s.center = new BlockPos(cx, y0, cz);
+		set(cx, y0, cz, Blocks.COBBLESTONE);
+		set(cx, y0 + 1, cz, Blocks.BELL);
+		// the owner's flag on a post at the corner of the square
+		for (int y = 1; y <= 3; y++) set(cx + 2, y0 + y, cz + 2, Blocks.OAK_FENCE);
+		s.flag = new BlockPos(cx + 2, y0 + 4, cz + 2);
+		setFlag(s);
+		hut(s, cx - 8, cz - 7, 'E');
+		hut(s, cx + 4, cz + 3, 'W');
+		hut(s, cx - 7, cz + 4, 'N');
+		set(cx + 5, y0 + 1, cz - 4, Blocks.HAY_BLOCK);
+		set(cx + 6, y0 + 1, cz - 4, Blocks.HAY_BLOCK);
+		set(cx + 5, y0 + 2, cz - 4, Blocks.HAY_BLOCK);
+		set(cx + 6, y0 + 1, cz - 5, Blocks.COMPOSTER);
+		s.footprints.add(new int[]{cx + 5, cz - 5, cx + 6, cz - 4});
+		spawnDecor(s, false);
+	}
+
+	private void buildOutpost(Site s) {
+		int cx = s.center.getX(), cz = s.center.getZ();
+		int y0 = pad(s, cx - 2, cz - 2, 5, 5, Blocks.COBBLESTONE, Blocks.COBBLESTONE);
+		s.center = new BlockPos(cx, y0, cz);
+		for (int y = 1; y <= 8; y++) {
+			set(cx - 2, y0 + y, cz - 2, Blocks.DARK_OAK_LOG);
+			set(cx + 2, y0 + y, cz - 2, Blocks.DARK_OAK_LOG);
+			set(cx - 2, y0 + y, cz + 2, Blocks.DARK_OAK_LOG);
+			set(cx + 2, y0 + y, cz + 2, Blocks.DARK_OAK_LOG);
+		}
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -2; dz <= 2; dz++) {
+				set(cx + dx, y0 + 5, cz + dz, Blocks.DARK_OAK_PLANKS);
+				boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+				if (edge && Math.abs(dx) + Math.abs(dz) < 4) set(cx + dx, y0 + 6, cz + dz, Blocks.DARK_OAK_FENCE);
+				set(cx + dx, y0 + 9, cz + dz, Blocks.DARK_OAK_SLAB);
+			}
+		}
+		set(cx, y0 + 10, cz, Blocks.DARK_OAK_FENCE);
+		set(cx, y0 + 11, cz, Blocks.DARK_OAK_FENCE);
+		s.flag = new BlockPos(cx, y0 + 12, cz);
+		setFlag(s);
+		// the loot, and a target dummy, beside the tower
+		int lx = cx + 4;
+		int ly = pad(s, lx, cz - 1, 3, 3, Blocks.COARSE_DIRT, Blocks.DIRT);
+		s.chest = new BlockPos(lx + 1, ly + 1, cz);
+		match.level.setBlock(s.chest, Blocks.CHEST.defaultBlockState(), 2);
+		set(lx + 1, ly + 1, cz + 1, Blocks.BARREL);
+		set(lx + 1, ly + 1, cz - 1, Blocks.TARGET);
+	}
+
+	private void buildDen(Site s) {
+		int cx = s.center.getX(), cz = s.center.getZ();
+		int[][] rocks = {{-3, -1}, {-2, -2}, {3, 1}, {2, 3}, {0, -3}};
+		for (int[] r : rocks) {
+			int x = cx + r[0], z = cz + r[1];
+			int y = match.groundBlockY(x, z);
+			set(x, y + 1, z, Math.abs(r[0] + r[1]) % 2 == 0 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE);
+		}
+		int bx = cx + 1, bz = cz - 2;
+		set(bx, match.groundBlockY(bx, bz) + 1, bz, Blocks.BONE_BLOCK);
+		set(cx - 1, match.groundBlockY(cx - 1, cz + 2) + 1, cz + 2, Blocks.SPRUCE_LOG);
+	}
+
+	private void setFlag(Site s) {
+		if (s.flag == null) return;
+		Block b = s.owner == Side.HEARTH ? Blocks.WOOL.yellow() : s.owner == Side.BLIGHT ? Blocks.WOOL.purple()
+				: s.kind == Kind.OUTPOST ? Blocks.WOOL.gray() : Blocks.WOOL.white();
+		match.level.setBlock(s.flag, b.defaultBlockState(), 3);
+	}
+
+	/** Villagers standing about the square (zombie villagers once the Blight has it). Scenery, not units. */
+	private void spawnDecor(Site s, boolean infected) {
+		for (Mob m : s.decor) {
+			decorIds.remove(m.getId());
+			m.discard();
+		}
+		s.decor.clear();
+		double[][] spots = {{-1.5, 1.5}, {1.5, -1.2}, {-0.5, -2.5}};
+		for (double[] p : spots) {
+			Mob m = (infected ? EntityTypes.ZOMBIE_VILLAGER : EntityTypes.VILLAGER).create(match.level, EntitySpawnReason.COMMAND);
+			if (m == null) continue;
+			double x = s.center.getX() + 0.5 + p[0], z = s.center.getZ() + 0.5 + p[1];
+			m.snapTo(new Vec3(x, match.surfaceY((int) Math.floor(x), (int) Math.floor(z)), z), (float) (Math.random() * 360), 0);
+			m.setNoAi(true);
+			m.setInvulnerable(true);
+			m.setPersistenceRequired();
+			m.setSilent(true);
+			if (m.isBaby()) m.setBaby(false);
+			if (infected) m.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); // no burning in the sun
+			match.level.addFreshEntity(m);
+			s.decor.add(m);
+			decorIds.add(m.getId());
+		}
+	}
+
+	public void cleanup() {
+		for (Site s : list) {
+			for (Mob m : s.decor) m.discard();
+			s.decor.clear();
+		}
+		decorIds.clear();
+	}
+
+	// =================================================================== holding the ground
+
+	/** Units that hold ground: fighters, healers, engineers, sappers on foot. Not harvesters, transports or flyers. */
+	private static boolean holds(Unit u) {
+		if (!u.alive() || u.type.isFlyer()) return false;
+		UnitType.Role r = u.type.role;
+		return r != UnitType.Role.HARVESTER && r != UnitType.Role.DEPLOYER && r != UnitType.Role.TRANSPORT;
+	}
+
+	/** Called once a second. */
+	public void tick() {
+		for (Site s : list) tickSite(s);
+		expireMercenaries();
+	}
+
+	private void tickSite(Site s) {
+		s.guards.removeIf(u -> !u.alive() || u.faction != match.neutral);
+		s.volunteers.removeIf(u -> !u.alive());
+		if (s.kind != Kind.VILLAGE && !s.cleared && s.guards.isEmpty()) {
+			s.cleared = true;
+			if (s.kind == Kind.OUTPOST) clearOutpost(s, null);
+		}
+
+		int hearth = 0, blight = 0;
+		boolean cleric = false;
+		for (Faction f : match.factions()) {
+			for (Unit u : f.units) {
+				if (!holds(u) || s.distanceTo(u.pos()) > s.kind.radius) continue;
+				if (f.side == Side.HEARTH) {
+					hearth++;
+					if (u.type == UnitType.CLERIC) cleric = true;
+				} else {
+					blight++;
+				}
+			}
+		}
+		s.contested = hearth > 0 && blight > 0;
+		Side taker = hearth > 0 && blight == 0 ? Side.HEARTH : blight > 0 && hearth == 0 ? Side.BLIGHT : null;
+		if (s.kind == Kind.OUTPOST && !s.cleared) taker = null; // the guards have to go first
+		if (s.kind == Kind.DEN && (s.cleared || taker != Side.HEARTH)) taker = null; // only the Hearth tames wolves
+		if (s.kind == Kind.VILLAGE && taker == Side.HEARTH && s.owner == Side.BLIGHT && !cleric) {
+			taker = null;
+			if (!s.clericHintGiven) {
+				s.clericHintGiven = true;
+				match.announce(match.faction(Side.HEARTH), "This village is infected: bring a Cleric to cure it", "");
+			}
+		}
+		if (taker != null && taker != s.owner) {
+			if (s.capturing != taker) {
+				s.capturing = taker;
+				s.progress = 0;
+			}
+			int n = taker == Side.HEARTH ? hearth : blight;
+			s.progress += Math.min(1.6, 1 + 0.15 * (n - 1));
+			if (s.progress >= s.kind.seconds) capture(s, taker);
+		} else if (!s.contested && s.capturing != null) {
+			s.progress = Math.max(0, s.progress - 0.5);
+			if (s.progress == 0) s.capturing = null;
+		}
+
+		if (s.kind == Kind.VILLAGE && s.owner != null) {
+			Faction owner = match.faction(s.owner);
+			owner.earn(VILLAGE_INCOME);
+			if (match.tick >= s.nextVolunteerTick && s.volunteers.size() < VILLAGE_VOLUNTEERS) {
+				s.nextVolunteerTick = match.tick + 20 * VOLUNTEER_SECONDS;
+				UnitType t = s.owner == Side.HEARTH ? UnitType.MILITIA : UnitType.ZOMBIE;
+				if (owner.pop() + t.pop <= Faction.POP_CAP) {
+					Unit u = match.spawnUnit(owner, t, s.pos().add(match.level.getRandom().nextDouble() * 4 - 2, 0, 3));
+					if (u != null) {
+						s.volunteers.add(u);
+						u.anchor = s.pos().add(match.level.getRandom().nextDouble() * 6 - 3, 0, match.level.getRandom().nextDouble() * 6 - 3);
+					}
+				}
+			}
+		}
+		// infected villagers keep their hats (so they don't burn in the sun)
+		for (Mob m : s.decor) {
+			ItemStack hat = m.getItemBySlot(EquipmentSlot.HEAD);
+			if (!hat.isEmpty()) hat.setDamageValue(0);
+		}
+	}
+
+	private void capture(Site s, Side side) {
+		Side before = s.owner;
+		s.owner = side;
+		s.capturing = null;
+		s.progress = 0;
+		captures++;
+		Faction f = match.faction(side), enemy = f.enemy();
+		ServerLevel level = match.level;
+		Fx.burst(level, ParticleTypes.HAPPY_VILLAGER, s.pos().add(0, 1.5, 0), 20, 2.5, 0.05);
+		switch (s.kind) {
+			case VILLAGE -> {
+				setFlag(s);
+				spawnDecor(s, side == Side.BLIGHT);
+				s.nextVolunteerTick = match.tick + 20 * 20;
+				s.clericHintGiven = false;
+				if (side == Side.HEARTH) {
+					Fx.sound(level, s.pos(), before == Side.BLIGHT ? SoundEvents.ZOMBIE_VILLAGER_CURE : SoundEvents.BELL_BLOCK, 3f, 1.0f);
+					match.announce(f, before == Side.BLIGHT ? "Village cured: it's ours again"
+							: "Village recruited: +1 Starshard a second, light against the creep, and volunteers to defend it", "block.bell.use");
+					match.announce(enemy, before == Side.BLIGHT ? "We've lost a village: the Hearth cured it" : "The Hearth has recruited a village", "");
+				} else {
+					Fx.sound(level, s.pos(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 3f, 0.8f);
+					Fx.burst(level, ParticleTypes.SCULK_SOUL, s.pos().add(0, 1, 0), 30, 3, 0.03);
+					match.announce(f, "Village infected: +1 Starshard a second, and its dead rise for us", "entity.zombie_villager.converted");
+					match.announce(enemy, before == Side.HEARTH ? "We've lost a village: the Blight infected it" : "The Blight has infected a village", "");
+				}
+			}
+			case OUTPOST -> {
+				setFlag(s);
+				Fx.sound(level, s.pos(), SoundEvents.RAID_HORN.value(), 2f, 1.2f);
+				match.announce(f, "Pillager outpost taken: hire mercenaries there from the Units tab", "block.bell.use");
+				match.announce(enemy, "The enemy holds a pillager outpost", "");
+			}
+			case DEN -> {
+				int tamed = 0;
+				for (Unit w : new ArrayList<>(s.guards)) {
+					if (match.changeOwner(w, f) != null) tamed++;
+				}
+				s.guards.clear();
+				s.cleared = true;
+				Fx.burst(level, ParticleTypes.HEART, s.pos().add(0, 1, 0), 10, 2, 0.05);
+				Fx.sound(level, s.pos(), SoundEvents.AMETHYST_BLOCK_CHIME, 2f, 0.7f);
+				match.announce(f, tamed + (tamed == 1 ? " wild wolf joins you" : " wild wolves join you"), "entity.player.levelup");
+			}
+		}
+		LightVsBlight.LOGGER.info("LVB AI: {} took site {} ({}) from {}", side, s.index, s.kind, before == null ? "nobody" : before);
+	}
+
+	/** A neutral unit died: if it was an outpost's last guard, whoever killed it gets the loot. */
+	public void onNeutralKilled(Unit victim, Faction killer) {
+		for (Site s : list) {
+			if (s.kind != Kind.OUTPOST || s.cleared || !s.guards.contains(victim)) continue;
+			s.guards.remove(victim);
+			s.guards.removeIf(u -> !u.alive());
+			if (s.guards.isEmpty()) {
+				s.cleared = true;
+				clearOutpost(s, killer);
+			}
+		}
+	}
+
+	private void clearOutpost(Site s, Faction killer) {
+		if (s.chest != null) {
+			match.level.setBlock(s.chest, Blocks.AIR.defaultBlockState(), 3);
+			Fx.burst(match.level, ParticleTypes.END_ROD, Vec3.atCenterOf(s.chest), 20, 0.6, 0.08);
+		}
+		if (killer == null || killer.enemy() == null) return;
+		killer.shards += OUTPOST_LOOT;
+		match.announce(killer, "Outpost cleared: +" + OUTPOST_LOOT + " Starshard from its loot. Hold it to hire mercenaries", "entity.player.levelup");
+		match.announce(killer.enemy(), "The enemy has cleared a pillager outpost", "");
+		LightVsBlight.LOGGER.info("LVB AI: {} cleared outpost {}", killer.side, s.index);
+	}
+
+	// =================================================================== mercenaries
+
+	/** Hires a band at an outpost the faction holds. Returns an error message, or null when hired. */
+	public String hire(Faction f, Band band) {
+		Site s = outpostOf(f.side);
+		if (s == null) return "Hold a pillager outpost to hire mercenaries";
+		if (f.shards < band.cost) return "Not enough Starshard";
+		if (f.pop() + band.pop() > Faction.POP_CAP) return "Not enough room in your army";
+		f.shards -= band.cost;
+		for (int i = 0; i < band.count; i++) {
+			Unit u = match.spawnUnit(f, band.type, s.pos().add(i * 1.5 - 1.5, 0, 4));
+			if (u == null) continue;
+			u.expiresAt = match.tick + 20 * MERC_SECONDS;
+			u.anchor = s.pos().add(i * 1.5 - 1.5, 0, 5);
+		}
+		hires++;
+		Fx.sound(match.level, s.pos(), SoundEvents.RAID_HORN.value(), 2f, 1.0f);
+		match.announce(f, band.label + " hired at the outpost for " + MERC_SECONDS / 60 + " minutes", "");
+		return null;
+	}
+
+	private void expireMercenaries() {
+		for (Faction f : match.factions()) {
+			int gone = 0;
+			for (Unit u : new ArrayList<>(f.units)) {
+				if (u.expiresAt < 0 || match.tick < u.expiresAt || !u.alive()) continue;
+				Fx.burst(match.level, ParticleTypes.POOF, u.pos().add(0, 1, 0), 12, 0.5, 0.02);
+				u.mob.discard();
+				gone++;
+			}
+			if (gone > 0) match.announce(f, "Mercenary contract over: " + gone + (gone == 1 ? " raider has" : " raiders have") + " gone home", "");
+		}
+	}
+}

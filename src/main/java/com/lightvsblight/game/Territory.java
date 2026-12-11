@@ -114,6 +114,10 @@ public class Territory {
 			if (isDarkened(b.centerX(), b.centerZ())) continue;
 			lights.add(new LightZone(b.centerX(), b.centerZ(), b.type.lightRadius));
 		}
+		// a village the Hearth holds keeps the creep away
+		for (Sites.Site s : match.sites.list) {
+			if (s.kind == Sites.Kind.VILLAGE && s.owner == Side.HEARTH) lights.add(new LightZone(s.center.getX() + 0.5, s.center.getZ() + 0.5, 12));
+		}
 
 		// --- creep sources: connected to the Heart through a chain of overlapping circles
 		sources.keySet().removeIf(b -> b.destroyed);

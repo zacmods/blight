@@ -120,7 +120,8 @@ public class Faction {
 		}
 	}
 
+	/** The other player side; null for the neutral faction (it has no single enemy: see Match.hostile). */
 	public Faction enemy() {
-		return match.faction(side.opposite());
+		return side == Side.NEUTRAL ? null : match.faction(side.opposite());
 	}
 }

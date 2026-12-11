@@ -79,6 +79,97 @@ public class AiCommander {
 		manageWalls();
 		manageTaps();
 		manageAirRaid();
+		manageSites();
+		manageMercenaries();
+	}
+
+	// ------------------------------------------------------------ neutral sites
+
+	private final List<Unit> siteSquad = new ArrayList<>();
+	private Sites.Site siteTarget;
+	private int siteSince;
+	private int siteRegroup;
+	private int nextSiteCheck = 20 * 75;
+	private int nextHire = 20 * 120;
+	/** Squads sent to take a site (self-test reads this). */
+	public int siteSquadsSent;
+
+	/** Sends a squad to hold a village, an outpost or (Hearth) a wolf den, then leaves it there on guard. */
+	private void manageSites() {
+		siteSquad.removeIf(u -> !u.alive());
+		if (siteTarget != null) {
+			boolean taken = siteTarget.owner == f.side || (siteTarget.kind == Sites.Kind.DEN && siteTarget.cleared);
+			if (taken || siteSquad.size() < 2 || match.playTicks - siteSince > 20 * 150) {
+				// whoever is left keeps guarding it (their post is there now) but is free for attack waves again
+				attackers.removeAll(siteSquad);
+				siteSquad.clear();
+				siteTarget = null;
+				nextSiteCheck = match.playTicks + 20 * 30;
+			} else if (++siteRegroup % 8 == 0) {
+				Vec3 at = siteTarget.pos();
+				for (Unit u : siteSquad) {
+					if (u.order == Unit.Order.IDLE && siteTarget.distanceTo(u.pos()) > siteTarget.kind.radius - 2) {
+						u.orderMove(at.add((random.nextDouble() - 0.5) * 5, 0, (random.nextDouble() - 0.5) * 5), true);
+					}
+				}
+			}
+			return;
+		}
+		if (match.playTicks < nextSiteCheck || f.basePos == null || f.enemy().basePos == null) return;
+		nextSiteCheck = match.playTicks + 20 * 20;
+		List<Unit> pool = new ArrayList<>();
+		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u) && !u.type.isFlyer()) pool.add(u);
+		if (pool.size() < 6) return;
+		Sites.Site best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (Sites.Site s : match.sites.list) {
+			if (s.owner == f.side) continue;
+			if (s.kind == Sites.Kind.DEN && (f.side != Side.HEARTH || s.cleared)) continue;
+			if (s.kind == Sites.Kind.OUTPOST && !difficulty.tricks) continue;
+			if (s.kind == Sites.Kind.OUTPOST && !s.cleared && pool.size() < 9) continue; // the guards need a real squad
+			if (s.kind == Sites.Kind.VILLAGE && f.side == Side.HEARTH && s.owner == Side.BLIGHT && freeCleric() == null) continue;
+			double home = s.distanceTo(f.basePos), away = s.distanceTo(f.enemy().basePos);
+			double score = home - (s.kind == Sites.Kind.VILLAGE ? 25 : 0) + (away < home ? 60 : 0);
+			if (score < bestScore) {
+				bestScore = score;
+				best = s;
+			}
+		}
+		if (best == null) return;
+		Sites.Site target = best;
+		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST && !target.cleared ? 9 : 5;
+		pool.sort(java.util.Comparator.comparingDouble(u -> target.distanceTo(u.pos())));
+		siteSquad.clear();
+		if (target.kind == Sites.Kind.VILLAGE && target.owner == Side.BLIGHT && f.side == Side.HEARTH) siteSquad.add(freeCleric());
+		for (Unit u : pool) {
+			if (siteSquad.size() >= want) break;
+			if (!siteSquad.contains(u)) siteSquad.add(u);
+		}
+		Vec3 at = target.pos();
+		for (Unit u : siteSquad) {
+			u.orderMove(at.add((random.nextDouble() - 0.5) * 5, 0, (random.nextDouble() - 0.5) * 5), true);
+			attackers.add(u);
+		}
+		siteTarget = target;
+		siteSince = match.playTicks;
+		siteSquadsSent++;
+		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} sends {} units to take site {} ({})", f.side, siteSquad.size(), target.index, target.kind);
+	}
+
+	private Unit freeCleric() {
+		for (Unit u : f.units) if (u.alive() && u.type == UnitType.CLERIC && !attackers.contains(u)) return u;
+		return null;
+	}
+
+	/** Holding an outpost and flush with Starshard: hire a band. */
+	private void manageMercenaries() {
+		if (!difficulty.tricks || match.playTicks < nextHire || match.sites.outpostOf(f.side) == null) return;
+		Sites.Band band = f.shards > 2400 ? Sites.Band.RAVAGER : f.shards > 1000 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
+		if (band == null) return;
+		if (match.sites.hire(f, band) == null) {
+			nextHire = match.playTicks + 20 * 150;
+			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} hires {}", f.side, band);
+		}
 	}
 
 	// ------------------------------------------------------------ airship raids

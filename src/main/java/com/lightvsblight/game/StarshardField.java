@@ -43,9 +43,22 @@ public class StarshardField {
 		return tick < dormantUntil;
 	}
 
+	/** How many crystals the field tries to grow, and the chance per second that each grows a stage. */
+	public final int size;
+	public final float growth;
+	/** The Motherlode: the big, fast-growing field in the middle of the map. */
+	public final boolean rich;
+
 	public StarshardField(int index, BlockPos core) {
+		this(index, core, 18, 0.11f, false);
+	}
+
+	public StarshardField(int index, BlockPos core, int size, float growth, boolean rich) {
 		this.index = index;
 		this.core = core;
+		this.size = size;
+		this.growth = growth;
+		this.rich = rich;
 	}
 
 	/** Places the core and seeds crystals on the surrounding ground. */
@@ -53,14 +66,16 @@ public class StarshardField {
 		ServerLevel level = match.level;
 		level.setBlock(core, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
 		level.setBlock(core.above(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+		if (rich) level.setBlock(core.above(2), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
 		for (BlockPos p : new BlockPos[]{core.north(), core.south(), core.east(), core.west()}) {
 			level.setBlock(p, Blocks.CALCITE.defaultBlockState(), 3);
 		}
 		List<BlockPos> picked = new ArrayList<>();
 		int attempts = 0;
-		while (picked.size() < 18 && attempts++ < 400) {
+		double reach = size > 20 ? 5.5 : 4.3;
+		while (picked.size() < size && attempts++ < 600) {
 			double ang = random.nextDouble() * Math.PI * 2;
-			double r = 2.2 + random.nextDouble() * 4.3;
+			double r = 2.2 + random.nextDouble() * reach;
 			int x = core.getX() + (int) Math.round(Math.cos(ang) * r);
 			int z = core.getZ() + (int) Math.round(Math.sin(ang) * r);
 			boolean dup = false;
@@ -102,7 +117,7 @@ public class StarshardField {
 			if (reservedBy[i] != null && (!reservedBy[i].alive() || reservedBy[i].harvestTarget != this)) reservedBy[i] = null;
 			// Make sure the crystal is still there (an explosion or another mod could remove it).
 			if (!level.getBlockState(crystals.get(i)).is(STAGES[stage[i]])) setBlock(level, i);
-			if (!dormant && stage[i] < RIPE && random.nextFloat() < 0.11f) {
+			if (!dormant && stage[i] < RIPE && random.nextFloat() < growth) {
 				stage[i]++;
 				setBlock(level, i);
 				if (stage[i] == RIPE) {

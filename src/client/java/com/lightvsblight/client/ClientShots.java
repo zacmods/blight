@@ -49,6 +49,9 @@ public final class ClientShots {
 		SCENES.add(new Scene(44, "05_forest_pan1", (mc, v) -> forest(mc, v, 3), 6));
 		SCENES.add(new Scene(46, "05_forest_pan2", (mc, v) -> forest(mc, v, 6), 6));
 		SCENES.add(new Scene(48, "05_forest_pan3", (mc, v) -> forest(mc, v, 9), 6));
+		SCENES.add(new Scene(60, "05x_village", (mc, v) -> site(v, 0, 0, 30), 60));
+		SCENES.add(new Scene(68, "05y_outpost", (mc, v) -> site(v, 1, 0, 32), 60));
+		SCENES.add(new Scene(76, "05z_wolf_den", (mc, v) -> site(v, 2, 0, 24), 50));
 		SCENES.add(new Scene(110, "06_base_2min", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(130, "07_harvest", (mc, v) -> field(v, 22), 60));
 		SCENES.add(new Scene(150, "08a_army_selected", (mc, v) -> selectArmy(mc, v, 24), 40));
@@ -67,6 +70,8 @@ public final class ClientShots {
 		SCENES.add(new Scene(212, "10_night_base", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(225, "11_night_battle", (mc, v) -> battle(mc, v, 26), 40));
 		SCENES.add(new Scene(240, "12_rotated", (mc, v) -> base(v, true, 34, 1), 60));
+		SCENES.add(new Scene(258, "12x_village_late", (mc, v) -> site(v, 0, 1, 30), 50));
+		SCENES.add(new Scene(266, "12y_outpost_late", (mc, v) -> site(v, 1, 1, 32), 50));
 		SCENES.add(new Scene(275, "13_final_base", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(285, "14_final_battle", (mc, v) -> battle(mc, v, 24), 40));
 		SCENES.add(new Scene(292, "15_options_panel", (mc, v) -> {
@@ -194,6 +199,16 @@ public final class ClientShots {
 	}
 
 	// ------------------------------------------------------------------ aiming
+
+	/** The n-th site of a kind (0 village, 1 outpost, 2 den), seen from a little south of it. */
+	private static boolean site(MatchView v, int kind, int n, double height) {
+		int seen = 0;
+		for (MatchView.SiteEntry s : v.sites) {
+			if (s.kind() != kind) continue;
+			if (seen++ == n) return at(s.x() + 0.5, s.z() + 4.5, height, 0);
+		}
+		return false;
+	}
 
 	private static boolean at(double x, double z, double height, int yaw) {
 		CommanderCamera.focus(x, z);

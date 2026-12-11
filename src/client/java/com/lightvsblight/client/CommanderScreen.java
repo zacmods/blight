@@ -42,6 +42,17 @@ public class CommanderScreen extends Screen {
 	private static final int C_WARN = 0xFFE8B84A;
 	private static final int C_SELECT = 0xFF6CF0FF;
 	private static final int C_CRYSTAL = 0xFFB67CFF;
+	private static final int C_NEUTRAL = 0xFFC8B89A;
+
+	/** Colour for something owned by side ordinal {@code side}: yours in your colour, enemy red, neutral sand. */
+	private static int ownerColor(int side) {
+		if (side == Side.NEUTRAL.ordinal()) return C_NEUTRAL;
+		return ClientMatch.mine(side) ? Side.values()[side].color : C_BAD;
+	}
+
+	private static final String[] SITE_NAMES = {"Village", "Pillager Outpost", "Wolf Den"};
+	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
+	private String siteTip;
 
 	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL }
 
@@ -131,6 +142,7 @@ public class CommanderScreen extends Screen {
 		this.mouseY = my;
 		buttons.clear();
 		hoverTip = "";
+		siteTip = null;
 		Minecraft mc = Minecraft.getInstance();
 		MatchView view = ClientMatch.view;
 		if (mc.player == null) return;
@@ -157,6 +169,7 @@ public class CommanderScreen extends Screen {
 		for (Btn b : buttons) {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
 		}
+		if (hoverTip.isEmpty() && siteTip != null && !overUi(mx, my)) hoverTip = siteTip;
 		if (!hoverTip.isEmpty()) drawTooltip(g, hoverTip, mx, my);
 	}
 
@@ -175,6 +188,7 @@ public class CommanderScreen extends Screen {
 				g.centeredText(font, f.ripe() + "/" + f.total(), (int) s[0], (int) s[1], C_CRYSTAL);
 			}
 		}
+		drawSites(g, view);
 		// light zones: faint rings so you can see where the creep can't go
 		for (MatchView.BuildingEntry b : view.buildings) {
 			BuildingType bt = BuildingType.values()[b.type()];
@@ -214,9 +228,8 @@ public class CommanderScreen extends Screen {
 			double[] head = project(e.getPosition(CommanderCamera.lastPartialTick).add(0, e.getBbHeight() + 0.4, 0));
 			double[] feet = project(e.getPosition(CommanderCamera.lastPartialTick));
 			if (head == null || feet == null) continue;
-			boolean mine = ClientMatch.mine(u.side());
 			boolean selected = ClientMatch.selectedUnits.contains(u.entityId());
-			int color = mine ? Side.values()[u.side()].color : C_BAD;
+			int color = ownerColor(u.side());
 			double h = Math.max(6, feet[1] - head[1]);
 			double w = Math.max(5, h * e.getBbWidth() / Math.max(0.5, e.getBbHeight() + 0.4));
 			double[] rect = {head[0] - w / 2, head[1], head[0] + w / 2, feet[1]};
@@ -541,6 +554,7 @@ public class CommanderScreen extends Screen {
 		for (BuildingType t : BuildingType.values()) if (!unitsTab && t.side == side && t.buildable) buttonCount++;
 		for (UnitType t : UnitType.values()) if (unitsTab && t.side == side && t.trainable()) buttonCount++;
 		int buttonRows = (buttonCount + 1) / 2;
+		if (unitsTab && view.mercs) buttonRows += 3; // a heading and the bands (one per row)
 		int needed = 15 + buttonRows * 20 + 18;
 		int mapSize = Math.max(48, Math.min(SIDEBAR_W - 8, this.height - y - 6 - needed));
 		int mx = x + 4, my = y + 2;
@@ -579,6 +593,14 @@ public class CommanderScreen extends Screen {
 			}
 		}
 		if (col != 0) y += bh + 2;
+		if (unitsTab && view.mercs) {
+			g.text(font, "Mercenaries (3 min)", x + 4, y + 2, C_NEUTRAL);
+			y += 12;
+			for (String band : new String[]{"PILLAGERS", "VINDICATORS", "RAVAGER"}) {
+				mercButton(g, view, band, x + 4, y, SIDEBAR_W - 8, 14);
+				y += 16;
+			}
+		}
 
 		// leave
 		int ly = this.height - 14;
@@ -668,6 +690,89 @@ public class CommanderScreen extends Screen {
 		}, () -> send(Net.ActionPayload.simple("cancel_unit", t.name())), tip));
 	}
 
+	private void mercButton(GuiGraphicsExtractor g, MatchView view, String band, int x, int y, int w, int h) {
+		String label;
+		int cost;
+		String tip;
+		switch (band) {
+			case "PILLAGERS" -> {
+				label = "3 Pillagers";
+				cost = 300;
+				tip = "Three crossbow raiders. They fight for you for 3 minutes, then go home.";
+			}
+			case "VINDICATORS" -> {
+				label = "2 Vindicators";
+				cost = 350;
+				tip = "Two axe raiders who hit hard up close. They fight for you for 3 minutes, then go home.";
+			}
+			default -> {
+				label = "Ravager";
+				cost = 700;
+				tip = "The raiders' war beast: huge and tough. It fights for you for 3 minutes, then goes home.";
+			}
+		}
+		boolean afford = view.shards >= cost;
+		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+		g.fill(x, y, x + w, y + h, hover && afford ? 0xFF3A3428 : afford ? 0xE0282418 : 0xFF181A1C);
+		g.text(font, label, x + 3, y + 3, afford ? C_TEXT : C_DIM);
+		String c = "\u2726" + cost;
+		g.text(font, c, x + w - 3 - font.width(c), y + 3, afford ? C_CRYSTAL : C_DIM);
+		buttons.add(new Btn(x, y, w, h, () -> {
+			if (afford) send(Net.ActionPayload.simple("hire", band));
+		}, null, tip + " Hired at the pillager outpost you hold."));
+	}
+
+	/** Villages, outposts and dens: a name in the owner's colour, the ground they're held from, and the capture bar. */
+	private void drawSites(GuiGraphicsExtractor g, MatchView view) {
+		for (MatchView.SiteEntry s : view.sites) {
+			int ringColor = s.owner() < 0 ? 0x40FFFFFF : (ownerColor(s.owner()) & 0x00FFFFFF) | 0x60000000;
+			if (s.kind() != 2 || s.guards() > 0) circle(g, s.x() + 0.5, s.y() + 1, s.z() + 0.5, s.radius(), ringColor);
+			double[] p = project(new Vec3(s.x() + 0.5, s.y() + (s.kind() == 1 ? 13.5 : 4.5), s.z() + 0.5));
+			if (p == null || p[0] > sidebarX() - 30) continue;
+			int px = (int) p[0], py = (int) p[1];
+			String name = SITE_NAMES[s.kind()];
+			String status;
+			int color;
+			if (s.owner() >= 0) {
+				color = ownerColor(s.owner());
+				status = s.kind() == 2 ? "tamed" : ClientMatch.mine(s.owner()) ? "yours" : "enemy";
+				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
+			} else if (s.kind() == 1 && s.guards() > 0) {
+				color = 0xFFE07050;
+				status = s.guards() + " guards";
+			} else if (s.kind() == 2) {
+				if (s.guards() == 0) continue;
+				color = C_NEUTRAL;
+				status = s.guards() + (s.guards() == 1 ? " wolf" : " wolves");
+			} else {
+				color = 0xFFE0E0E0;
+				status = "unclaimed";
+			}
+			String text = name + ": " + status;
+			int w = font.width(text);
+			g.fill(px - w / 2 - 2, py - 2, px + w / 2 + 2, py + 9, 0x90000000);
+			g.centeredText(font, text, px, py, color);
+			if (s.capturing() >= 0 && s.progress() > 0) {
+				int bw = 44;
+				g.fill(px - bw / 2 - 1, py + 10, px + bw / 2 + 1, py + 14, 0xC0000000);
+				g.fill(px - bw / 2, py + 11, px - bw / 2 + (int) (bw * s.progress()), py + 13, ownerColor(s.capturing()));
+			}
+			if (s.contested()) g.centeredText(font, "contested", px, py + 16, C_WARN);
+			if (Math.abs(mouseX - px) <= w / 2 + 2 && mouseY >= py - 2 && mouseY <= py + 14) siteTip = siteTip(s);
+		}
+	}
+
+	private String siteTip(MatchView.SiteEntry s) {
+		return switch (s.kind()) {
+			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
+					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight. "
+					+ "Curing an infected village takes a Cleric.";
+			case 1 -> "Pillager outpost. Its raiders attack anyone who comes near; whoever kills the last one gets the loot (+400 Starshard). "
+					+ "Then hold the ground to take it, and hire mercenaries there from the Units tab.";
+			default -> "Wolf den. Wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.";
+		};
+	}
+
 	/** Shroud colours: never seen, and seen before but out of sight now. */
 
 	/**
@@ -752,6 +857,17 @@ public class CommanderScreen extends Screen {
 			int fx = x + (int) ((f.x() - view.arenaMinX) * scale), fz = y + (int) ((f.z() - view.arenaMinZ) * scale);
 			g.fill(fx - 2, fz - 2, fx + 3, fz + 3, C_CRYSTAL);
 		}
+		for (MatchView.SiteEntry s : view.sites) {
+			int sx = x + (int) ((s.x() - view.arenaMinX) * scale), sz = y + (int) ((s.z() - view.arenaMinZ) * scale);
+			int c = s.owner() < 0 ? (s.guards() > 0 && s.kind() == 1 ? 0xFF903020 : 0xFFE0E0E0) : ownerColor(s.owner());
+			if (s.kind() == 2) {
+				if (s.guards() > 0 || s.owner() >= 0) g.fill(sx - 1, sz - 1, sx + 2, sz + 2, s.owner() >= 0 ? c : 0xFF8A6A48);
+			} else {
+				g.fill(sx - 3, sz - 3, sx + 4, sz + 4, 0xFF000000);
+				g.fill(sx - 2, sz - 2, sx + 3, sz + 3, c);
+				if (s.kind() == 1) g.fill(sx, sz - 2, sx + 1, sz + 3, 0xFF000000); // outposts: a tower stroke
+			}
+		}
 		for (MatchView.BuildingEntry b : view.buildings) {
 			int bx1 = x + (int) ((b.minX() - view.arenaMinX) * scale), bz1 = y + (int) ((b.minZ() - view.arenaMinZ) * scale);
 			int bx2 = x + (int) ((b.maxX() + 1 - view.arenaMinX) * scale), bz2 = y + (int) ((b.maxZ() + 1 - view.arenaMinZ) * scale);
@@ -763,7 +879,7 @@ public class CommanderScreen extends Screen {
 			Entity e = mc.level == null ? null : mc.level.getEntity(u.entityId());
 			if (e == null) continue;
 			int ux = x + (int) ((e.getX() - view.arenaMinX) * scale), uz = y + (int) ((e.getZ() - view.arenaMinZ) * scale);
-			int c = ClientMatch.selectedUnits.contains(u.entityId()) ? C_SELECT : ClientMatch.mine(u.side()) ? Side.values()[u.side()].color : C_BAD;
+			int c = ClientMatch.selectedUnits.contains(u.entityId()) ? C_SELECT : ownerColor(u.side());
 			g.fill(ux, uz, ux + 1, uz + 1, c);
 		}
 		int cx = x + (int) ((CommanderCamera.focusX - view.arenaMinX) * scale);

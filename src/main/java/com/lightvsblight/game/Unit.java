@@ -388,7 +388,7 @@ public class Unit {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 					Fx.sound(level, eye, SoundEvents.SKELETON_SHOOT, 1.5f, 1.0f);
 				}
-				case CROSSBOWMAN -> {
+				case CROSSBOWMAN, PILLAGER -> {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 					Fx.sound(level, eye, SoundEvents.CROSSBOW_SHOOT, 1.5f, 1.0f);
 				}
@@ -409,6 +409,11 @@ public class Unit {
 				level.broadcastEntityEvent(mob, (byte) 4);
 				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : 1.0f);
 			}
+			if (type == UnitType.RAVAGER) {
+				level.broadcastEntityEvent(mob, (byte) 4);
+				Fx.sound(level, eye, SoundEvents.RAVAGER_ATTACK, 1.5f, 1.0f);
+			}
+			if (type == UnitType.VINDICATOR) Fx.sound(level, eye, SoundEvents.VINDICATOR_CELEBRATE, 0.6f, 1.3f);
 			Fx.burst(level, ParticleTypes.SWEEP_ATTACK, aim, 1, 0, 0);
 		}
 		if (type.splash() > 0) {
@@ -420,11 +425,11 @@ public class Unit {
 			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
 			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
 			double r = type.splash();
-			for (Unit u : new java.util.ArrayList<>(faction.enemy().units)) {
+			for (Unit u : match.foesOf(faction)) {
 				double d = u.pos().distanceTo(aim);
 				if (d <= r) match.damageUnit(u, dmg * (float) (1 - 0.5 * d / r), this);
 			}
-			for (Building b : new java.util.ArrayList<>(faction.enemy().buildings)) {
+			for (Building b : faction.enemy() == null ? java.util.List.<Building>of() : new java.util.ArrayList<>(faction.enemy().buildings)) {
 				if (b.distanceTo(aim) <= r - 0.5) match.damageBuilding(b, dmg * 2.5f, faction);
 			}
 			return;
@@ -694,6 +699,9 @@ public class Unit {
 
 	/** Times the pathfinder found no path at all (diagnostics). */
 	public int noPathCount;
+
+	/** Mercenaries: the match tick their contract runs out (they leave then); -1 for everyone else. */
+	public int expiresAt = -1;
 
 	/** A walk over the board survey (WalkMap.route) toward routeGoal, used when the straight line is blocked. */
 	private java.util.List<int[]> route;
@@ -968,7 +976,7 @@ public class Unit {
 		if (faction.side == Side.HEARTH) {
 			if (onCreep) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
 			if (dark && match.tick % 20 == 0) mob.hurtServer(level, level.damageSources().magic(), 3);
-		} else {
+		} else if (faction.side == Side.BLIGHT) {
 			if (onCreep && !lit) {
 				mob.heal(1.0f);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));

@@ -58,6 +58,8 @@ public class WalkMap {
 			}
 		}
 		java.util.Arrays.fill(comp, -1);
+		mainComp = -1;
+		mainSize = 0; // the survey can be taken again (after the neutral sites are built)
 		int[] queue = new int[size * size];
 		int label = 0;
 		for (int start = 0; start < size * size; start++) {
@@ -242,6 +244,11 @@ public class WalkMap {
 	}
 
 	public int[] goodFieldSpot(int nx, int nz, java.util.Set<Long> avoid) {
+		return goodFieldSpot(nx, nz, avoid, null);
+	}
+
+	/** As above, also requiring {@code extra} (when given) to accept the spot (e.g. far enough from bases and sites). */
+	public int[] goodFieldSpot(int nx, int nz, java.util.Set<Long> avoid, java.util.function.BiPredicate<Integer, Integer> extra) {
 		for (double need : new double[]{0.85, 0.7, 0.5}) {
 			for (int r = 0; r <= 48; r += 2) {
 				int steps = Math.max(1, r * 3);
@@ -250,6 +257,7 @@ public class WalkMap {
 					int x = nx + (int) Math.round(Math.cos(ang) * r), z = nz + (int) Math.round(Math.sin(ang) * r);
 					if (!match.inArena(x - 10, z - 10) || !match.inArena(x + 10, z + 10)) continue;
 					if (!dryReachable(x, z) || avoid.contains(((long) x << 32) | (z & 0xFFFFFFFFL))) continue;
+					if (extra != null && !extra.test(x, z)) continue;
 					if (reachableShare(x, z, 6) >= need) return new int[]{x, z};
 				}
 			}

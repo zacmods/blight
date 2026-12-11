@@ -72,6 +72,7 @@ public final class MatchManager {
 	private static final java.util.List<Unit> testPassengers = new java.util.ArrayList<>();
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
+	private static Sites.Site testVillageH, testVillageB, testDen;
 
 	public static Match current() {
 		return current;
@@ -163,6 +164,7 @@ public final class MatchManager {
 		}
 		if (m.playTicks > 0 && m.playTicks % 400 == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: {}", summary(m));
 		selftestNewUnits(m);
+		selftestSites(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
 			double x = 0, z = 0;
@@ -205,7 +207,7 @@ public final class MatchManager {
 		}
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
-			for (Side side : Side.values()) {
+			for (Side side : Side.PLAYERS) {
 				if (peakBuildings[side.ordinal()] < 4) problems.append(side).append(" peaked at ").append(peakBuildings[side.ordinal()]).append(" buildings; ");
 			}
 			if (m.deliveries == 0) problems.append("no Starshard was ever delivered; ");
@@ -226,6 +228,16 @@ public final class MatchManager {
 				}
 			}
 			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
+			if (m.sites.list.size() < 6) problems.append("only ").append(m.sites.list.size()).append(" of 6 sites were placed; ");
+			for (Sites.Site s : m.sites.list) {
+				boolean reach = m.walk.reachable(s.center.getX(), s.center.getZ() + 3) || m.walk.reachable(s.center.getX() + 3, s.center.getZ());
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site {} {} at {},{} owner={} cleared={} guards={} reachable={}", s.index, s.kind,
+						s.center.getX() - m.x0, s.center.getZ() - m.z0, s.owner, s.cleared, s.guards.size(), reach);
+				if (!reach) problems.append("site ").append(s.index).append(" (").append(s.kind).append(") is off the walkable region; ");
+			}
+			LightVsBlight.LOGGER.info("LVB SELFTEST: sites changed hands {} times, mercenary bands hired {}, AI site squads hearth={} blight={}",
+					m.sites.captures, m.sites.hires, m.faction(Side.HEARTH).ai == null ? -1 : m.faction(Side.HEARTH).ai.siteSquadsSent,
+					m.faction(Side.BLIGHT).ai == null ? -1 : m.faction(Side.BLIGHT).ai.siteSquadsSent);
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
 			if (!Boolean.TRUE.equals(dayNightOk)) problems.append("night didn't turn back into day with the world clock paused; ");
@@ -244,6 +256,49 @@ public final class MatchManager {
 					String.format("%.2f", hs / (double) Math.max(1, bs)), m.winner == null ? "none" : m.winner);
 			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
 		}
+	}
+
+	/**
+	 * Holding the ground: three Militia walk into the Hearth's village and three zombies into the Blight's, and two
+	 * Militia into the Hearth's wolf den; by 65 s the villages should be recruited and infected and the wolves tamed.
+	 */
+	private static void selftestSites(Match m) {
+		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		if (m.playTicks == 20 * 32) {
+			testVillageH = nearestSite(m, Sites.Kind.VILLAGE, hearth.basePos);
+			testVillageB = nearestSite(m, Sites.Kind.VILLAGE, blight.basePos);
+			testDen = nearestSite(m, Sites.Kind.DEN, hearth.basePos);
+			if (testVillageH != null) for (int i = 0; i < 3; i++) m.spawnUnit(hearth, UnitType.MILITIA, testVillageH.pos().add(i * 1.5 - 1.5, 0, 2));
+			if (testVillageB != null && testVillageB != testVillageH) for (int i = 0; i < 3; i++) m.spawnUnit(blight, UnitType.ZOMBIE, testVillageB.pos().add(i * 1.5 - 1.5, 0, 2));
+			if (testDen != null) for (int i = 0; i < 2; i++) m.spawnUnit(hearth, UnitType.MILITIA, testDen.pos().add(i * 1.5, 0, 1.5));
+			LightVsBlight.LOGGER.info("LVB SELFTEST: site check, squads sent to villages {} and {}, den {}", testVillageH == null ? -1 : testVillageH.index,
+					testVillageB == null ? -1 : testVillageB.index, testDen == null ? -1 : testDen.index);
+		}
+		if (m.playTicks == 20 * 65) {
+			if (testVillageH != null) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, Hearth village {} owner={} progress={}", testVillageH.index, testVillageH.owner, testVillageH.progress);
+				if (testVillageH.owner != Side.HEARTH) unitProblems.add("Hearth militia holding a village didn't recruit it");
+			} else {
+				unitProblems.add("no village to test");
+			}
+			if (testVillageB != null && testVillageB != testVillageH) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, Blight village {} owner={} progress={}", testVillageB.index, testVillageB.owner, testVillageB.progress);
+				if (testVillageB.owner != Side.BLIGHT) unitProblems.add("zombies holding a village didn't infect it");
+			}
+			if (testDen != null) {
+				int wolves = hearth.countUnits(UnitType.WOLF);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} owner={} cleared={} Hearth wolves={}", testDen.index, testDen.owner, testDen.cleared, wolves);
+				if (testDen.owner != Side.HEARTH && !testDen.cleared) unitProblems.add("Hearth militia holding a wolf den didn't tame the wolves");
+			}
+		}
+	}
+
+	private static Sites.Site nearestSite(Match m, Sites.Kind kind, Vec3 from) {
+		Sites.Site best = null;
+		for (Sites.Site s : m.sites.list) {
+			if (s.kind == kind && (best == null || s.distanceTo(from) < best.distanceTo(from))) best = s;
+		}
+		return best;
 	}
 
 	/** Rough strength: banked Starshard plus the cost of everything still standing. */

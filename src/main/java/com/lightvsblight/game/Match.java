@@ -100,11 +100,49 @@ public class Match {
 		this.settings = settings;
 		this.territory = new Territory(this);
 		this.vision = new Vision(this, settings.fog());
-		for (Side s : Side.values()) {
+		for (Side s : Side.PLAYERS) {
 			Faction f = new Faction(this, s);
 			f.shards = settings.startShards();
 			factions.put(s, f);
 		}
+		this.neutral = new Faction(this, Side.NEUTRAL);
+		this.neutral.shards = 0;
+		this.sites = new Sites(this);
+	}
+
+	/** Outpost guards and wild wolves. Not one of the two sides: never wins, never loses, has no buildings. */
+	public final Faction neutral;
+	/** Villages, pillager outposts and wolf dens. */
+	public final Sites sites;
+
+	/** The two sides, then the neutrals: everything that owns units. */
+	public List<Faction> unitOwners() {
+		return List.of(factions.get(Side.HEARTH), factions.get(Side.BLIGHT), neutral);
+	}
+
+	/**
+	 * Whether a unit of faction {@code a} treats unit {@code b} as a foe. The two sides always fight; outpost guards
+	 * fight everyone; wild wolves only fight the Blight (they hunt the undead, as in vanilla) unless provoked.
+	 */
+	public boolean hostile(Faction a, Unit b) {
+		if (b.faction == a) return false;
+		if (a == neutral) return b.faction.side == Side.BLIGHT || !isWildWolf(b.type);
+		if (b.faction == neutral) return a.side == Side.BLIGHT || !isWildWolf(b.type);
+		return true;
+	}
+
+	private static boolean isWildWolf(UnitType t) {
+		return t == UnitType.WOLF;
+	}
+
+	/** Every unit that faction {@code f} could fight (live or not; callers check). */
+	public List<Unit> foesOf(Faction f) {
+		List<Unit> out = new ArrayList<>();
+		for (Faction o : unitOwners()) {
+			if (o == f) continue;
+			for (Unit u : o.units) if (hostile(f, u)) out.add(u);
+		}
+		return out;
 	}
 
 	public Faction faction(Side side) {
@@ -154,6 +192,7 @@ public class Match {
 	}
 
 	public boolean isProtectedColumn(int x, int z) {
+		if (sites.protects(x, z)) return true;
 		for (Building b : buildings) {
 			if (!b.destroyed && b.containsColumn(x, z, 0)) return true;
 		}
@@ -234,22 +273,58 @@ public class Match {
 		LightVsBlight.LOGGER.info("LVB AI: base sites (arena coords) hearth={},{} blight={},{}", (int) hearthBase.x - x0,
 				(int) hearthBase.z - z0, (int) blightBase.x - x0, (int) blightBase.z - z0);
 
-		int[][] fieldOffsets = {{-70, 44}, {70, -44}, {-18, -62}, {18, 62}};
-		for (int i = 0; i < fieldOffsets.length; i++) {
+		// The map is mirrored through its centre so neither side gets the better half. Each side has a home field near
+		// its base and, out on its own flank, a village with a field beside it; a pillager outpost sits on each half and
+		// a wolf den on each far flank; the big Motherlode is in the middle, between the bases.
+		taken.clear();
+		taken.add(new double[]{hearthBase.x, hearthBase.z, 24});
+		taken.add(new double[]{blightBase.x, blightBase.z, 24});
+		int[][] villages = {{-40, -80}, {40, 80}}, outposts = {{-12, 92}, {12, -92}}, dens = {{-62, 86}, {62, -86}};
+		List<Sites.Site> villageSites = new ArrayList<>();
+		for (int[] o : villages) {
+			int[] p = spotFor(cx + o[0], cz + o[1], 13);
+			villageSites.add(sites.add(Sites.Kind.VILLAGE, p[0], p[1]));
+		}
+		for (int[] o : outposts) {
+			// wide berth: the guards go for anything within about 20 blocks, and harvesters shouldn't walk into them
+			int[] p = spotFor(cx + o[0], cz + o[1], 16);
+			sites.add(Sites.Kind.OUTPOST, p[0], p[1]);
+		}
+		for (int[] o : dens) {
+			int[] p = spotFor(cx + o[0], cz + o[1], 7);
+			sites.add(Sites.Kind.DEN, p[0], p[1]);
+		}
+		// the sites' buildings changed the ground: survey it again before placing fields and units
+		walk.build();
+
+		List<double[]> fieldPlan = new ArrayList<>(); // nominal x, z, crystals, growth, rich
+		fieldPlan.add(new double[]{cx - 66, cz + 34, 14, 0.11, 0});
+		fieldPlan.add(new double[]{cx + 66, cz - 34, 14, 0.11, 0});
+		for (Sites.Site v : villageSites) {
+			// beside the village, on the side facing the middle of the map
+			double dx = cx - v.center.getX(), dz = cz - v.center.getZ(), len = Math.max(1, Math.hypot(dx, dz));
+			fieldPlan.add(new double[]{v.center.getX() + dx / len * 22, v.center.getZ() + dz / len * 22, 18, 0.11, 0});
+		}
+		fieldPlan.add(new double[]{cx, cz, 26, 0.15, 1});
+		for (int i = 0; i < fieldPlan.size(); i++) {
+			double[] plan = fieldPlan.get(i);
+			int size = (int) plan[2];
 			// Move the field onto ground both armies can walk to (no fields stranded on cliffs or across ravines).
 			java.util.Set<Long> tried = new java.util.HashSet<>();
 			StarshardField field = null;
 			for (int attempt = 0; attempt < 5; attempt++) {
-				int[] spot = walk.goodFieldSpot(cx + fieldOffsets[i][0], cz + fieldOffsets[i][1], tried);
+				int[] spot = walk.goodFieldSpot((int) plan[0], (int) plan[1], tried, (x, z) -> clearOfTaken(x, z, 9));
 				int fx = spot[0], fz = spot[1];
 				tried.add(((long) fx << 32) | (fz & 0xFFFFFFFFL));
 				if (field != null) field.clear(level); // the last try came up short: take it back
-				field = new StarshardField(i, new BlockPos(fx, groundBlockY(fx, fz), fz));
+				field = new StarshardField(i, new BlockPos(fx, groundBlockY(fx, fz), fz), size, (float) plan[3], plan[4] > 0);
 				field.generate(this, random);
-				if (field.crystals.size() >= 12) break;
+				if (field.crystals.size() >= size * 2 / 3) break;
 			}
 			fields.add(field);
+			taken.add(new double[]{field.core.getX(), field.core.getZ(), 9});
 		}
+		sites.populate();
 
 		spawnStartingForces(faction(Side.HEARTH));
 		spawnStartingForces(faction(Side.BLIGHT));
@@ -279,6 +354,22 @@ public class Match {
 					? "Battlefield ready. Select your Llama Caravan and press G to deploy the Town Hall."
 					: "Battlefield ready. Select your Rift Seed and press G to open The Heart.", "block.beacon.activate");
 		}
+	}
+
+	/** Things already on the map at setup (x, z, radius): bases, sites, fields. New things keep clear of them. */
+	private final List<double[]> taken = new ArrayList<>();
+
+	private boolean clearOfTaken(int x, int z, double r) {
+		if (!inArena(x - (int) r - 4, z - (int) r - 4) || !inArena(x + (int) r + 4, z + (int) r + 4)) return false;
+		for (double[] t : taken) if (Math.hypot(x - t[0], z - t[1]) < t[2] + r) return false;
+		return true;
+	}
+
+	/** A reachable spot near the nominal one, clear of everything already placed; it's then taken too. */
+	private int[] spotFor(int nx, int nz, double r) {
+		int[] spot = walk.goodFieldSpot(nx, nz, java.util.Set.of(), (x, z) -> clearOfTaken(x, z, r));
+		taken.add(new double[]{spot[0], spot[1], r});
+		return spot;
 	}
 
 	/** Nearest dry, fairly flat spot to the nominal base position, with room for the yard and its escorts. */
@@ -358,7 +449,8 @@ public class Match {
 	public void cleanup() {
 		if (restoreDifficulty != null) command("difficulty " + restoreDifficulty);
 		if (clockAtStart != Long.MIN_VALUE) setClock(clockAtStart);
-		for (Faction f : factions.values()) {
+		sites.cleanup();
+		for (Faction f : unitOwners()) {
 			for (Unit u : f.units) {
 				if (u.mob != null && !u.mob.isRemoved()) u.mob.discard();
 			}
@@ -384,7 +476,7 @@ public class Match {
 
 		// units
 		// Iterate over snapshots: a unit's action can add or remove units (spawns, conversions, deaths).
-		for (Faction f : factions.values()) {
+		for (Faction f : unitOwners()) {
 			for (Unit u : new ArrayList<>(f.units)) {
 				if (!u.alive()) {
 					if (u.type == UnitType.AIRSHIP) {
@@ -439,6 +531,7 @@ public class Match {
 			}
 		}
 		if (tick % 20 == 0) creepIncome();
+		if (tick % 20 == 0 && phase == Phase.PLAYING) sites.tick();
 		if (tick % 40 == 0) purgeStrays();
 		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
 		if (tick % 10 == 0) {
@@ -516,7 +609,7 @@ public class Match {
 			if (e instanceof ServerPlayer) continue;
 			if (!inArena(e.getX(), e.getZ(), 0)) continue;
 			if (e instanceof Mob) {
-				if (!unitsByEntity.containsKey(e.getId()) && !riders.containsValue(e)) remove.add(e);
+				if (!unitsByEntity.containsKey(e.getId()) && !riders.containsValue(e) && !sites.isDecor(e)) remove.add(e);
 			} else if (e.getType() == EntityTypes.ITEM || e.getType() == EntityTypes.EXPERIENCE_ORB) {
 				remove.add(e);
 			}
@@ -578,10 +671,13 @@ public class Match {
 			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(f.research.contains(Research.IRON_HELMS) ? Items.IRON_HELMET : Items.LEATHER_HELMET));
 		}
 		if (type == UnitType.SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		if (type == UnitType.PILLAGER) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+		if (type == UnitType.VINDICATOR) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
-		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.SIEGE_GOLEM ? 1.0 : 0.5);
+		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.SIEGE_GOLEM
+				|| type == UnitType.RAVAGER ? 1.0 : 0.5);
 		if (type.scale() != 1.0) setAttr(mob, Attributes.SCALE, type.scale());
 		mob.setHealth(type.maxHp);
 		stripAi(mob);
@@ -687,7 +783,7 @@ public class Match {
 	public Unit nearestEnemyUnit(Unit from, double radius, java.util.Set<Unit> ignore) {
 		Unit best = null;
 		double bestD = radius * radius;
-		for (Unit u : from.faction.enemy().units) {
+		for (Unit u : foesOf(from.faction)) {
 			if (!u.alive() || ignore.contains(u)) continue;
 			double d = u.pos().distanceToSqr(from.pos());
 			if (d <= bestD) {
@@ -736,6 +832,7 @@ public class Match {
 	}
 
 	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius) {
+		if (f.enemy() == null) return null; // neutrals leave buildings alone
 		Building best = null;
 		double bestD = radius;
 		for (Building b : f.enemy().buildings) {
@@ -876,6 +973,18 @@ public class Match {
 		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
 			killer.earn(victim.type.cost * 0.25);
 		}
+		if (victim.faction == neutral) sites.onNeutralKilled(victim, killer);
+	}
+
+	/** Hands a unit (the same mob) to another faction: tamed wolves. Returns the new unit, or null. */
+	public Unit changeOwner(Unit u, Faction to) {
+		if (!u.alive()) return null;
+		u.faction.units.remove(u);
+		Unit n = new Unit(u.mob, u.type, to, this);
+		n.anchor = u.pos();
+		to.units.add(n);
+		unitsByEntity.put(u.mob.getId(), n);
+		return n;
 	}
 
 	public void damageBuilding(Building b, float amount, Faction attacker) {
@@ -954,6 +1063,7 @@ public class Match {
 		}
 		if (hi - lo > 7) return "Ground is too steep";
 		if (water * 4 > cols) return "Can't build on water";
+		if (sites.overlaps(minX, minZ, maxX, maxZ)) return "Too close to a village, outpost or den";
 
 		if (f.side == Side.HEARTH) {
 			if (type.isWall()) {
@@ -1584,6 +1694,9 @@ public class Match {
 			}
 			if (count > 0) v.unitQueues.add(new MatchView.QueueEntry(t.name(), count, progress));
 		}
+		for (Unit u : neutral.units) {
+			if (u.alive() && vision.canSee(f.side, u.pos().x, u.pos().z)) v.units.add(new MatchView.UnitEntry(u.mob.getId(), u.type.ordinal(), Side.NEUTRAL.ordinal()));
+		}
 		for (Faction any : factions.values()) {
 			for (Unit u : any.units) {
 				if (!u.alive()) continue;
@@ -1600,6 +1713,12 @@ public class Match {
 						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0)));
 			}
 		}
+		for (Sites.Site s : sites.list) {
+			v.sites.add(new MatchView.SiteEntry(s.kind.ordinal(), s.center.getX(), s.center.getY(), s.center.getZ(),
+					s.owner == null ? -1 : s.owner.ordinal(), s.capturing == null ? -1 : s.capturing.ordinal(),
+					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius));
+		}
+		v.mercs = sites.outpostOf(f.side) != null;
 		v.fog = vision.packed(f.side);
 		v.fogCells = vision.enabled ? vision.cells() : 0;
 		for (StarshardField field : fields) {
@@ -1842,6 +1961,12 @@ public class Match {
 				}
 			}
 			case "surrender" -> beginEnding(f.side.opposite());
+			case "hire" -> {
+				Sites.Band band = null;
+				for (Sites.Band x : Sites.Band.values()) if (x.name().equals(a.arg())) band = x;
+				String err = band == null ? "Unknown mercenaries" : sites.hire(f, band);
+				if (err != null) announce(f, err, "");
+			}
 			default -> {}
 		}
 	}
