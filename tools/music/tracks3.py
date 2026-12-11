@@ -216,10 +216,10 @@ def t14():
     finish(mx, '14', {
         'drone': {'lp': 600}, 'piano': {'lp': 4800, 'rev': [('big', 0.4)]}, 'pad': {'rev': [('big', 0.4)]},
         'kick': {'lp': 3500, 'rev': [('hall', 0.15)]}, 'snare': {'lp': 7000, 'rev': [('hall', 0.22)]},
-        'gtr': {'rev': [('big', 0.4)]}, 'tom': {'rev': [('hall', 0.25)]}, 'metal': {'rev': [('hall', 0.35)]},
+        'gtr': {'rev': [('big', 0.4)]}, 'tom': {'rev': [('hall', 0.25)]}, 'metal': {'lp': 5000, 'rev': [('hall', 0.5)]},
         'bass': {'lp': 500, 'sc': 0.2}, 'chug': {'rev': [('hall', 0.15)]}, 'stab': {'rev': [('hall', 0.3)]},
         'lead': {'rev': [('hall', 0.3)]},
-    }, {'drone': -26, 'piano': -18, 'pad': -26, 'kick': -20, 'snare': -21, 'gtr': -22, 'tom': -18, 'metal': -25,
+    }, {'drone': -26, 'piano': -18, 'pad': -26, 'kick': -20, 'snare': -21, 'gtr': -22, 'tom': -18, 'metal': -33,
         'bass': -20, 'chug': -22, 'stab': -22, 'lead': -20}, dict(drive=1.6, wow=0.0010))
 
 

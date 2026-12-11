@@ -39,6 +39,7 @@ Victory / Defeat / Match start stingers.
 
 The first nine of those now have full-length versions in `remaster.py` (R1-R9): Ironworks without the bounce,
 Supply Line without the record scratches, Sculkwake without the bells. Use those, not the batch-1/2 sketches.
+All nine remasters were approved by Zac (Dec 2026). Lantern Line's high anvil clank was turned down 8 dB at his request.
 
 Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),
 Starfall Drift (fast airy breakbeat), Overgrowth (sounds like an adventure game), Signal Fire (too upbeat),
