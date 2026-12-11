@@ -26,6 +26,7 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 | `tracks2.py` | Batch 2 (tracks 7-12) |
 | `tracks3.py` | Batch 3 (tracks 13-18) and the three stingers |
 | `remaster.py` | Full-length remasters of the early keepers |
+| `tracks4.py` | Batch 4 (tracks 19-25): more Hearth, Blight and night tracks |
 | `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
 | `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
 | `lanternlight.py`, `hearth.py` | Lanternlight and Hearthlight (both superseded, kept for reference) |

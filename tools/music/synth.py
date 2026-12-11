@@ -656,3 +656,52 @@ def tek(vel=0.6, p=0.2):
     x = np.sin(2 * np.pi * 620 * t) * np.exp(-t / 0.025) * 0.6
     x += bp(rng.standard_normal(len(t)), 1800, 7000) * np.exp(-t / 0.008)
     return pan(x * vel, p)
+
+
+# ---------------------------------------------------------------- batch 4
+
+FORMANTS = {'ah': [(700, 1.0, 110), (1220, 0.5, 120), (2600, 0.25, 160)],
+            'oh': [(450, 1.0, 90), (800, 0.5, 100), (2830, 0.15, 150)],
+            'oo': [(300, 1.0, 80), (870, 0.35, 100), (2240, 0.1, 150)]}
+
+
+def choir(ms, dur, vol=0.3, vowel='ah', attack=1.0, release=1.5):
+    """Wordless choir pad: detuned saws through vowel formants, slow vibrato."""
+    t = t_axis(dur + release)
+    out = np.zeros((len(t), 2))
+    for c in range(2):
+        src = np.zeros_like(t)
+        for i, m in enumerate(ms):
+            f = mtof(m)
+            for d in (0.994, 1.0, 1.006):
+                vib = 1 + 0.004 * np.sin(2 * np.pi * (4.6 + 0.3 * i + c * 0.2) * t + rng.uniform(0, 6))
+                ph = 2 * np.pi * np.cumsum(f * d * (1 + 0.002 * c) * vib) / SR
+                src += sum(np.sin(k * ph) / k for k in range(1, 24))
+        y = np.zeros_like(t)
+        for fc, a, bw in FORMANTS[vowel]:
+            y += a * bp(src, fc - bw, fc + bw)
+        out[:, c] = y
+    out /= (len(ms) * 3)
+    env = adsr(len(t), attack, 0.5, 0.9, release, dur)
+    return out * env[:, None] * vol * 4
+
+
+def lead_gtr(m, dur, vel=0.6, p=0.15, slide=0.3):
+    """Sustained distorted lead guitar: slides into the note, vibrato after the attack."""
+    t = t_axis(dur + 0.3)
+    f = mtof(m)
+    bend = 2 ** (-slide * np.exp(-t / 0.04) / 12)
+    vib = 1 + 0.008 * np.sin(2 * np.pi * 5.5 * t) * np.clip((t - 0.25) / 0.3, 0, 1)
+    x = np.zeros_like(t)
+    for d in (1.0, 1.004):
+        ph = 2 * np.pi * np.cumsum(f * d * bend * vib) / SR
+        x += sum(np.sin(k * ph) / k for k in range(1, 30))
+    x = np.tanh(x * 10) * 0.5
+    x = hp(x, 120)
+    x = lp(x, 3800, 4)
+    x = x + 0.5 * bp(x, 1200, 2600)
+    env = adsr(len(t), 0.005, 0.15, 0.85, 0.15, dur)
+    y = x * env * vel
+    st = pan(y, p)
+    st[:, 1] = np.roll(st[:, 1], 300)
+    return st
