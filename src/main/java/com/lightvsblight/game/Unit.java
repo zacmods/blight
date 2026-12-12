@@ -476,7 +476,9 @@ public class Unit {
 				if (type == UnitType.BLAZE && !match.territory.isWet(fightUnit.pos().x, fightUnit.pos().z)) fightUnit.mob.igniteForSeconds(4);
 				if (type == UnitType.HOGLIN && !fightUnit.type.isGolem()) {
 					Vec3 push = fightUnit.pos().subtract(pos());
-					fightUnit.mob.knockback(0.9, -push.x, -push.z);
+					Vec3 away = new Vec3(push.x, 0, push.z).normalize().scale(0.8);
+					fightUnit.mob.push(away.x, 0.35, away.z);
+					fightUnit.mob.hurtMarked = true;
 				}
 			}
 			if (type == UnitType.CAVE_SPIDER && fightUnit.alive() && !fightUnit.type.isGolem()) {
