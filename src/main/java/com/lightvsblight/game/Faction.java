@@ -27,6 +27,8 @@ public class Faction {
 	public float levelProgress;
 	/** Blight: match tick when Storm Call may be used again. */
 	public int stormReadyAt;
+	/** Hearth: match tick when the Rainstorm may be called again. */
+	public int rainReadyAt;
 	/** Tick each level was reached (self-test and logs). */
 	public final int[] levelReachedAt = new int[4];
 
@@ -118,7 +120,7 @@ public class Faction {
 		if (level >= Tech.max(side)) return "Already at the top level";
 		if (levelling) return "Already upgrading";
 		Building yard = constructionYard();
-		if (yard == null || !yard.complete) return "No " + (side == Side.HEARTH ? "Town Hall" : "Heart");
+		if (yard == null || !yard.complete) return "No " + Match.yardOf(side).displayName;
 		boolean ok = false;
 		for (BuildingType t : Tech.needs(side, level + 1)) ok |= has(t);
 		if (!ok) return "Needs a " + Tech.needsText(side, level + 1);
@@ -145,13 +147,14 @@ public class Faction {
 	public void announceUnderAttack(Vec3 where) {
 		if (match.tick - lastAttackAnnounce > 300) {
 			lastAttackAnnounce = match.tick;
-			match.announce(this, side == Side.HEARTH ? "Our base is under attack!" : "The Heart senses intruders!", "block.bell.use");
+			match.announce(this, side == Side.HEARTH ? "Our base is under attack!" : side == Side.BLIGHT ? "The Heart senses intruders!"
+					: "Intruders in the Nether's halls!", "block.bell.use");
 			match.focusHint(this, where);
 		}
 	}
 
 	/** The other player side; null for the neutral faction (it has no single enemy: see Match.hostile). */
 	public Faction enemy() {
-		return side == Side.NEUTRAL ? null : match.faction(side.opposite());
+		return match.opponent(this);
 	}
 }

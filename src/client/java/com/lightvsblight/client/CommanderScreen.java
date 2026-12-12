@@ -55,7 +55,7 @@ public class CommanderScreen extends Screen {
 	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
 	private String siteTip;
 
-	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM, HIRE }
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM, HIRE, RAIN }
 	/** The mercenary band waiting for its target (Mode.HIRE). */
 	private String hireBand = "";
 
@@ -177,9 +177,9 @@ public class CommanderScreen extends Screen {
 		drawDragBox(g);
 		drawPlacementGhost(g, mc, view);
 		drawWallGhost(g, mc, view);
-		if (mode == Mode.STORM && view != null && !overUi(mouseX, mouseY)) {
+		if ((mode == Mode.STORM || mode == Mode.RAIN) && view != null && !overUi(mouseX, mouseY)) {
 			Vec3 hit = CommanderCamera.pickGround(mc, basis, mouseX, mouseY, this.width, this.height);
-			if (hit != null) circle(g, hit.x, hit.y + 0.2, hit.z, Tech.STORM_RADIUS, 0xC080C0FF);
+			if (hit != null) circle(g, hit.x, hit.y + 0.2, hit.z, mode == Mode.RAIN ? Tech.RAIN_RADIUS : Tech.STORM_RADIUS, mode == Mode.RAIN ? 0xC060A0FF : 0xC080C0FF);
 		}
 		drawAnnouncements(g);
 		if (view != null && view.paused) {
@@ -252,7 +252,7 @@ public class CommanderScreen extends Screen {
 			if (b.status() == MatchView.BuildingEntry.STATUS_BUILDING) {
 				g.centeredText(font, (int) (b.progress() * 100) + "%", cx, top - 10, C_WARN);
 			} else if (b.status() == MatchView.BuildingEntry.STATUS_OFFLINE && mine && !BuildingType.values()[b.type()].isWall()) {
-				g.centeredText(font, ClientMatch.side == Side.HEARTH ? "NO POWER" : "STARVING", cx, top - 10, C_BAD);
+				g.centeredText(font, ClientMatch.side == Side.HEARTH ? "NO POWER" : ClientMatch.side == Side.NETHER ? "OFF THE NETHERRACK" : "STARVING", cx, top - 10, C_BAD);
 			} else if (mine && b.queueSize() > 0) {
 				g.fill(cx - 16, top - 4, cx - 16 + (int) (32 * b.queueProgress()), top - 2, C_GOOD);
 			}
@@ -394,7 +394,7 @@ public class CommanderScreen extends Screen {
 		for (MatchView.FieldEntry f : view.fields) {
 			if (f.x() >= minX - 7 && f.x() <= maxX + 7 && f.z() >= minZ - 7 && f.z() <= maxZ + 7 && type != BuildingType.TAP) return false;
 		}
-		if (ClientMatch.side == Side.HEARTH && type != BuildingType.TOWN_HALL) {
+		if (ClientMatch.side == Side.HEARTH && type != BuildingType.TOWN_HALL && !type.isWall()) {
 			double cx = (minX + maxX + 1) / 2.0, cz = (minZ + maxZ + 1) / 2.0;
 			boolean near = false;
 			for (MatchView.BuildingEntry b : view.buildings) {
@@ -487,6 +487,7 @@ public class CommanderScreen extends Screen {
 			case ATTACK_MOVE -> "Attack-move: left-click a destination";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			case STORM -> "Storm Call: click among your creepers";
+			case RAIN -> "Rainstorm: click where the rain should fall";
 			case HIRE -> "Pick the band's target: an enemy building or position (Esc cancels)";
 			default -> "";
 		};
@@ -641,6 +642,8 @@ public class CommanderScreen extends Screen {
 			g.fill(bx, y + 2, bx + bw, y + 6, 0xFF303030);
 			float frac = view.powerMade == 0 ? 1 : Math.min(1f, view.powerUsed / (float) view.powerMade);
 			g.fill(bx, y + 2, bx + (int) (bw * frac), y + 6, low ? C_BAD : C_GOOD);
+		} else if (side == Side.NETHER) {
+			g.text(font, "Netherrack " + view.groundCells + " blocks", x + 4, y, 0xFFE8603A);
 		} else {
 			g.text(font, "Creep income +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
@@ -650,10 +653,14 @@ public class CommanderScreen extends Screen {
 			if (view.levelProgress >= 0) lv += " > " + Tech.name(side, view.level + 1) + " " + (int) (view.levelProgress * 100) + "%";
 			g.text(font, lv, x + 4, y, view.levelProgress >= 0 ? C_WARN : C_TEXT);
 			buttons.add(new Btn(x + 4, y - 1, font.width(lv), 10, () -> {}, null,
-					Tech.name(side, view.level) + ": " + Tech.bonusText(side, view.level) + " Upgrade at your " + (side == Side.HEARTH ? "Town Hall." : "Heart.")));
+					Tech.name(side, view.level) + ": " + Tech.bonusText(side, view.level) + " Upgrade at your " + Tech.yard(side).displayName + "."));
 			if (side == Side.BLIGHT && view.stormSeconds >= 0) {
 				String st = view.stormSeconds == 0 ? "Storm READY" : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60);
 				g.text(font, st, this.width - 4 - font.width(st), y, view.stormSeconds == 0 ? C_WARN : C_DIM);
+			}
+			if (side == Side.HEARTH && view.rainSeconds >= 0) {
+				String st = view.rainSeconds == 0 ? "Rain READY" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60);
+				g.text(font, st, this.width - 4 - font.width(st), y, view.rainSeconds == 0 ? C_WARN : C_DIM);
 			}
 			y += 11;
 		}
@@ -920,9 +927,10 @@ public class CommanderScreen extends Screen {
 
 	private String siteTip(MatchView.SiteEntry s) {
 		return switch (s.kind()) {
+
 			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
-					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight. "
-					+ "Curing an infected village takes a Cleric.";
+					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight, piglins "
+					+ "for the Nether (safe from turning there). Curing an infected village takes a Cleric.";
 			case 1 -> ClientMatch.side == Side.BLIGHT
 					? "Pillager outpost. The raiders keep to themselves unless attacked. Hold the ground around the tower to consume it: "
 							+ "the raiders are gone and their Starshard is yours (+500). They won't deal with the Blight."
@@ -1139,6 +1147,15 @@ public class CommanderScreen extends Screen {
 						if (go) send(Net.ActionPayload.simple("levelup", ""));
 					});
 				}
+				if (sd == Side.HEARTH && view.rainSeconds >= 0) {
+					boolean ready = view.rainSeconds == 0;
+					labels.add(ready ? "Rainstorm" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60));
+					tips.add("Call " + Tech.RAIN_SECONDS + " seconds of rain over the spot you pick: it burns Nether units, holds back netherrack and puts out fires. Every "
+							+ Tech.RAIN_COOLDOWN_SECONDS / 60 + " minutes.");
+					actions.add(() -> {
+						if (ready) mode = Mode.RAIN;
+					});
+				}
 				if (sd == Side.BLIGHT && view.stormSeconds >= 0) {
 					boolean ready = view.stormSeconds == 0;
 					labels.add(ready ? "Storm Call" : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60));
@@ -1238,7 +1255,7 @@ public class CommanderScreen extends Screen {
 				labels.add("Attack-move (F)");
 				tips.add("Move and fight anything met on the way.");
 				actions.add(() -> mode = Mode.ATTACK_MOVE);
-				if (counts.containsKey(UnitType.CARAVAN) || counts.containsKey(UnitType.RIFT_SEED)) {
+				if (counts.containsKey(UnitType.CARAVAN) || counts.containsKey(UnitType.RIFT_SEED) || counts.containsKey(UnitType.EMBER_CORE)) {
 					labels.add("Deploy (G)");
 					tips.add("Unpack into your construction yard right here.");
 					actions.add(() -> sendSelected("deploy", 0, 0, 0, -1, -1));
@@ -1255,7 +1272,7 @@ public class CommanderScreen extends Screen {
 					tips.add("Walk to your nearest airship and climb aboard. You can also right-click an airship.");
 					actions.add(() -> sendSelected("load", 0, 0, 0, -1, -1));
 				}
-				if (counts.containsKey(UnitType.COPPER_GOLEM)) {
+				if (counts.containsKey(UnitType.COPPER_GOLEM) || counts.containsKey(UnitType.STRIDER_HAULER)) {
 					labels.add("Harvest (H)");
 					tips.add("Go back to harvesting Starshard.");
 					actions.add(() -> sendSelected("harvest", 0, 0, 0, -1, -1));
@@ -1398,6 +1415,12 @@ public class CommanderScreen extends Screen {
 					mode = Mode.NONE;
 					return true;
 				}
+				case RAIN -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("rain", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
 				case STORM -> {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 					if (hit != null) send(new Net.ActionPayload("storm", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
@@ -1470,7 +1493,7 @@ public class CommanderScreen extends Screen {
 		boolean golems = false;
 		for (int id : ClientMatch.selectedUnits) {
 			MatchView.UnitEntry s = ClientMatch.unit(id);
-			if (s != null && s.type() == UnitType.COPPER_GOLEM.ordinal()) golems = true;
+			if (s != null && (s.type() == UnitType.COPPER_GOLEM.ordinal() || s.type() == UnitType.STRIDER_HAULER.ordinal())) golems = true;
 		}
 		if (golems && fieldAt(mx, my)) {
 			sendSelected("harvest", 0, 0, 0, -1, -1);

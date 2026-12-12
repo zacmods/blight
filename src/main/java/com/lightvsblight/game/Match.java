@@ -100,7 +100,7 @@ public class Match {
 		this.settings = settings;
 		this.territory = new Territory(this);
 		this.vision = new Vision(this, settings.fog());
-		for (Side s : Side.PLAYERS) {
+		for (Side s : settings.sides()) {
 			Faction f = new Faction(this, s);
 			f.shards = settings.startShards();
 			factions.put(s, f);
@@ -117,7 +117,21 @@ public class Match {
 
 	/** The two sides, then the neutrals: everything that owns units. */
 	public List<Faction> unitOwners() {
-		return List.of(factions.get(Side.HEARTH), factions.get(Side.BLIGHT), neutral);
+		List<Faction> out = new ArrayList<>(factions.values());
+		out.add(neutral);
+		return out;
+	}
+
+	/** The other side of the match; null for the neutrals. */
+	public Faction opponent(Faction f) {
+		if (f == null || f.side == Side.NEUTRAL) return null;
+		for (Faction o : factions.values()) if (o != f) return o;
+		return null;
+	}
+
+	/** True if this side plays in the match. */
+	public boolean has(Side side) {
+		return factions.containsKey(side);
 	}
 
 	/**
@@ -147,6 +161,11 @@ public class Match {
 
 	public Faction faction(Side side) {
 		return factions.get(side);
+	}
+
+	/** The main building (construction yard) each side deploys. */
+	public static BuildingType yardOf(Side side) {
+		return Tech.yard(side);
 	}
 
 	public Iterable<Faction> factions() {
@@ -276,13 +295,18 @@ public class Match {
 
 	private void perfLog() {
 		if (perfTicks == 0) return;
-		StringBuilder sb = new StringBuilder("LVB PERF t=" + playTicks / 20 + "s units=" + (faction(Side.HEARTH).units.size()
-				+ faction(Side.BLIGHT).units.size() + neutral.units.size()) + " max tick " + String.format("%.1f", perfMax / 1e6) + " ms; average ms:");
+		StringBuilder sb = new StringBuilder("LVB PERF t=" + playTicks / 20 + "s units=" + unitCount() + " max tick " + String.format("%.1f", perfMax / 1e6) + " ms; average ms:");
 		for (int i = 0; i < perf.length; i++) sb.append(' ').append(PERF_PARTS[i]).append('=').append(String.format("%.2f", perf[i] / 1e6 / perfTicks));
 		LightVsBlight.LOGGER.info(sb.toString());
 		java.util.Arrays.fill(perf, 0);
 		perfMax = 0;
 		perfTicks = 0;
+	}
+
+	private int unitCount() {
+		int n = 0;
+		for (Faction f : unitOwners()) n += f.units.size();
+		return n;
 	}
 
 	public void tick() {
@@ -334,12 +358,13 @@ public class Match {
 		walk.build();
 		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
 				Math.round(walk.coverage() * 100), walk.packedSnow);
-		Vec3 hearthBase = findBaseSite(cx - 92, cz, BuildingType.TOWN_HALL);
-		Vec3 blightBase = findBaseSite(cx + 92, cz, BuildingType.HEART);
-		faction(Side.HEARTH).basePos = withSurface(hearthBase);
-		faction(Side.BLIGHT).basePos = withSurface(blightBase);
-		LightVsBlight.LOGGER.info("LVB AI: base sites (arena coords) hearth={},{} blight={},{}", (int) hearthBase.x - x0,
-				(int) hearthBase.z - z0, (int) blightBase.x - x0, (int) blightBase.z - z0);
+		Side[] pair = settings.sides();
+		Vec3 hearthBase = findBaseSite(cx - 92, cz, yardOf(pair[0]));
+		Vec3 blightBase = findBaseSite(cx + 92, cz, yardOf(pair[1]));
+		faction(pair[0]).basePos = withSurface(hearthBase);
+		faction(pair[1]).basePos = withSurface(blightBase);
+		LightVsBlight.LOGGER.info("LVB AI: base sites (arena coords) {}={},{} {}={},{}", pair[0], (int) hearthBase.x - x0,
+				(int) hearthBase.z - z0, pair[1], (int) blightBase.x - x0, (int) blightBase.z - z0);
 
 		// The map is mirrored through its centre so neither side gets the better half. Each side has a home field near
 		// its base and, out on its own flank, a village with a field beside it; a pillager outpost sits on each half and
@@ -403,8 +428,7 @@ public class Match {
 				felled, pruned, settings.forests().label, Math.round(walk.coverage() * 100));
 		sites.populate();
 
-		spawnStartingForces(faction(Side.HEARTH));
-		spawnStartingForces(faction(Side.BLIGHT));
+		for (Faction f : factions.values()) spawnStartingForces(f);
 		startClock();
 
 		for (Faction f : factions.values()) {
@@ -504,6 +528,13 @@ public class Match {
 			spawnUnit(f, UnitType.CROSSBOWMAN, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.WOLF, e.add(4, 0, 2));
 			spawnUnit(f, UnitType.COPPER_GOLEM, e.add(-4, 0, 2));
+		} else if (f.side == Side.NETHER) {
+			spawnUnit(f, UnitType.EMBER_CORE, b);
+			spawnUnit(f, UnitType.PIGLIN, e.add(2, 0, 0));
+			spawnUnit(f, UnitType.PIGLIN, e.add(-2, 0, 0));
+			spawnUnit(f, UnitType.PIGLIN_CROSSBOW, e.add(0, 0, 2));
+			spawnUnit(f, UnitType.HOGLIN, e.add(4, 0, 2));
+			spawnUnit(f, UnitType.STRIDER_HAULER, e.add(-4, 0, 2));
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
 			spawnUnit(f, UnitType.ZOMBIE, e.add(2, 0, 0));
@@ -567,6 +598,7 @@ public class Match {
 						Fx.sound(level, u.pos(), Sounds.AIRSHIP_DOWN, 3f, 0.6f);
 						Fx.sound(level, u.pos(), Sounds.AIRSHIP_CREAK, 3f, 0.5f);
 					}
+					if (u.type == UnitType.MAGMA_CUBE && u.mob.isDeadOrDying()) splitMagma(u);
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -611,6 +643,8 @@ public class Match {
 		perf[2] += p3 - p2;
 		tickDefenses();
 		tickStrikes();
+		tickWithers();
+		if (tick % 5 == 0) tickRain();
 		if (tick % 10 == 0) tickGates();
 		if (tick % 20 == 0) tickWebNests();
 
@@ -724,7 +758,7 @@ public class Match {
 			}
 			if (!alive) {
 				f.defeated = true;
-				beginEnding(f.side.opposite());
+				beginEnding(opponent(f).side);
 				return;
 			}
 		}
@@ -740,6 +774,15 @@ public class Match {
 			LightVsBlight.LOGGER.warn("Could not strip goals from {}", mob, t);
 		}
 		mob.getBrain().removeAllBehaviors();
+	}
+
+	/** Calls a public one-boolean method by name (mob classes whose package moved between versions). */
+	static void call(Object target, String method, boolean arg) {
+		try {
+			target.getClass().getMethod(method, boolean.class).invoke(target, arg);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			LightVsBlight.LOGGER.warn("LVB: {}.{} not available: {}", target.getClass().getSimpleName(), method, e.toString());
+		}
 	}
 
 	private static void setAttr(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr, double value) {
@@ -769,6 +812,11 @@ public class Match {
 		if (type == UnitType.SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 		if (type == UnitType.PILLAGER) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
 		if (type == UnitType.VINDICATOR) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+		if (type == UnitType.PIGLIN || type == UnitType.ZOMBIFIED_PIGLIN) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD));
+		if (type == UnitType.PIGLIN_CROSSBOW) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+		if (type == UnitType.PIGLIN_BRUTE) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
+		if (type == UnitType.WITHER_SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
+		if (type.zombifies()) call(mob, "setImmuneToZombification", true); // our own timer decides (see Unit.tickEffects)
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
@@ -887,7 +935,7 @@ public class Match {
 	/** Gear that shows a unit's tech level, and the level's health. Called at spawn and on each level-up. */
 	public void equipForLevel(Unit u) {
 		Faction f = u.faction;
-		if (f.side != Side.HEARTH && f.side != Side.BLIGHT) return;
+		if (f.side == Side.NEUTRAL) return;
 		int lvl = f.level;
 		float newMax = u.type.maxHp * f.hpMult();
 		float oldMax = u.mob.getMaxHealth();
@@ -900,6 +948,10 @@ public class Match {
 			u.mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(lvl >= 3 ? Items.DIAMOND_HORSE_ARMOR : lvl >= 2 ? Items.IRON_HORSE_ARMOR : Items.LEATHER_HORSE_ARMOR));
 		}
 		if (u.type == UnitType.WOLF && lvl >= 2) u.mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+		if (f.side == Side.NETHER && lvl >= 1 && (u.type == UnitType.PIGLIN || u.type == UnitType.PIGLIN_CROSSBOW || u.type == UnitType.PIGLIN_BRUTE)) {
+			u.mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+			if (lvl >= 2) u.mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE));
+		}
 		if (f.side == Side.BLIGHT && lvl >= 1) {
 			List<Mob> dressed = new ArrayList<>();
 			if (u.type == UnitType.ZOMBIE || u.type == UnitType.SKELETON) dressed.add(u.mob);
@@ -937,7 +989,7 @@ public class Match {
 		Building yard = f.constructionYard();
 		if (yard == null || !yard.complete) return;
 		f.levelProgress += (f.lowPower() ? 0.5f : 1f) * f.speedMult;
-		if (tick % 10 == 0) Fx.burst(level, f.side == Side.HEARTH ? ParticleTypes.WAX_ON : ParticleTypes.SCULK_SOUL, yard.top(), 3, yard.type.sizeX / 3.0, 0.02);
+		if (tick % 10 == 0) Fx.burst(level, sideParticle(f.side), yard.top(), 3, yard.type.sizeX / 3.0, 0.02);
 		if (f.levelProgress >= Tech.seconds(f.side, f.level + 1) * 20) levelUp(f);
 	}
 
@@ -960,9 +1012,10 @@ public class Match {
 		Building yard = f.constructionYard();
 		if (yard != null) {
 			Fx.burst(level, ParticleTypes.TOTEM_OF_UNDYING, yard.top(), 60, 2.0, 0.3);
-			Fx.sound(level, yard.center(), f.side == Side.HEARTH ? SoundEvents.PLAYER_LEVELUP : SoundEvents.SCULK_SHRIEKER_SHRIEK, 3f, 0.8f);
+			Fx.sound(level, yard.center(), f.side == Side.HEARTH ? SoundEvents.PLAYER_LEVELUP : f.side == Side.NETHER ? SoundEvents.BLAZE_SHOOT
+					: SoundEvents.SCULK_SHRIEKER_SHRIEK, 3f, 0.8f);
 		}
-		announce(f, (f.side == Side.HEARTH ? "The Hearth reaches " : "The Blight digs down to ") + Tech.name(f.side, f.level) + ". " + Tech.bonusText(f.side, f.level),
+		announce(f, (f.side == Side.HEARTH ? "The Hearth reaches " : f.side == Side.NETHER ? "The Nether rises to the " : "The Blight digs down to ") + Tech.name(f.side, f.level) + ". " + Tech.bonusText(f.side, f.level),
 				"ui.toast.challenge_complete");
 		Faction foe = f.enemy();
 		if (foe != null) announce(foe, "The enemy reached " + Tech.name(f.side, f.level), "");
@@ -970,6 +1023,137 @@ public class Match {
 	}
 
 	public int stormCalls;
+
+	/** Each side's signature particle (building rise, level-up, restyle). */
+	public static net.minecraft.core.particles.ParticleOptions sideParticle(Side side) {
+		return side == Side.HEARTH ? ParticleTypes.WAX_ON : side == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL;
+	}
+
+	// =================================================================== the Nether (v0.16)
+
+	public int zombified;
+
+	/** A piglin or hoglin stayed too long off netherrack: it turns zombified and fights for nobody. */
+	public void zombify(Unit u) {
+		if (!u.alive()) return;
+		UnitType to = u.type == UnitType.HOGLIN ? UnitType.ZOGLIN : UnitType.ZOMBIFIED_PIGLIN;
+		Vec3 p = u.pos();
+		float share = u.mob.getHealth() / Math.max(1f, u.mob.getMaxHealth());
+		Faction owner = u.faction;
+		u.mob.discard();
+		Unit z = spawnUnit(neutral, to, p);
+		if (z != null) {
+			z.mob.setHealth(Math.max(1f, z.mob.getMaxHealth() * share));
+			z.anchor = p;
+		}
+		zombified++;
+		Fx.burst(level, ParticleTypes.SMOKE, p.add(0, 1, 0), 15, 0.4, 0.03);
+		Fx.sound(level, p, SoundEvents.PIGLIN_CONVERTED_TO_ZOMBIFIED, 1.5f, 1f);
+		announce(owner, "A " + u.type.displayName + " turned zombified away from the netherrack", "");
+	}
+
+	private void splitMagma(Unit u) {
+		Vec3 p = u.pos();
+		for (int i = 0; i < 2; i++) {
+			Unit s = spawnUnit(u.faction, UnitType.MAGMA_SPLIT, p.add(i == 0 ? -0.8 : 0.8, 0, 0));
+			if (s != null) {
+				s.anchor = p;
+				if (u.lastAttacker != null && u.lastAttacker.alive()) s.orderAttack(u.lastAttacker);
+			}
+		}
+	}
+
+	/** The Nether's portal network: the faction's completed portals (and Great Portal). */
+	private List<Building> portals(Faction f) {
+		List<Building> out = new ArrayList<>();
+		for (Building b : f.buildings) {
+			if (!b.destroyed && b.complete && (b.type == BuildingType.PORTAL || b.type == BuildingType.GREAT_PORTAL)) out.add(b);
+		}
+		return out;
+	}
+
+	/** Standing in (or right by) one of the faction's own buildings. */
+	public boolean inOwnFootprint(Faction f, Vec3 p) {
+		int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
+		for (Building b : f.buildings) if (!b.destroyed && b.containsColumn(x, z, 2)) return true;
+		return false;
+	}
+
+	public int portalJumps;
+
+	/**
+	 * Nether units walking far go through the portal network when it saves at least a quarter of the walk: returns
+	 * the portal to walk to first, or null to walk on as usual (it also does the jump when the unit is at the portal).
+	 */
+	public Vec3 portalHop(Unit u, Vec3 goal) {
+		if (u.faction.side != Side.NETHER || u.type.isFlyer() || tick < u.portalCooldownUntil) return null;
+		Vec3 p = u.pos();
+		double direct = Math.hypot(goal.x - p.x, goal.z - p.z);
+		if (direct < 40) return null;
+		List<Building> ps = portals(u.faction);
+		if (ps.size() < 2) return null;
+		Building in = null, out = null;
+		double best = direct * 0.75;
+		for (Building a : ps) {
+			Vec3 da = a.door();
+			double toA = Math.hypot(da.x - p.x, da.z - p.z);
+			if (toA >= best) continue;
+			for (Building b : ps) {
+				if (b == a) continue;
+				Vec3 db = b.door();
+				double cost = toA + Math.hypot(goal.x - db.x, goal.z - db.z) + 6;
+				if (cost < best) {
+					best = cost;
+					in = a;
+					out = b;
+				}
+			}
+		}
+		if (in == null) return null;
+		Vec3 door = in.door();
+		if (Math.hypot(door.x - p.x, door.z - p.z) > 2.5) return door;
+		Vec3 exit = out.door().add((random.nextDouble() - 0.5) * 2, 0, 0.5 + random.nextDouble());
+		Fx.burst(level, ParticleTypes.PORTAL, p.add(0, 1, 0), 30, 0.5, 0.5);
+		u.mob.teleportTo(exit.x, surfaceY((int) Math.floor(exit.x), (int) Math.floor(exit.z)), exit.z);
+		Fx.burst(level, ParticleTypes.PORTAL, exit.add(0, 1, 0), 30, 0.5, 0.5);
+		Fx.sound(level, exit, SoundEvents.PORTAL_TRAVEL, 0.4f, 1.4f);
+		u.portalCooldownUntil = tick + 100;
+		u.afterTeleport();
+		portalJumps++;
+		return null;
+	}
+
+	/** Hearth, Redstone: rain over a circle for 30 s. Nether units under it are hurt; netherrack and fires are held back. */
+	public String rainstorm(Faction f, Vec3 at) {
+		if (f.side != Side.HEARTH || f.level < Tech.RAIN_LEVEL) return "The Rainstorm needs the Redstone level";
+		if (tick < f.rainReadyAt) return "The Rainstorm is gathering: " + (f.rainReadyAt - tick) / 20 + " s";
+		territory.rainZones.add(new Territory.RainZone(at.x, at.z, Tech.RAIN_RADIUS, tick + Tech.RAIN_SECONDS * 20));
+		f.rainReadyAt = tick + Tech.RAIN_COOLDOWN_SECONDS * 20;
+		rainstorms++;
+		Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 6f, 1.3f);
+		announce(f, "Rainstorm called: 30 seconds of rain", "");
+		Faction foe = f.enemy();
+		if (foe != null) announce(foe, foe.side == Side.NETHER ? "Rain! It burns us: get out from under it" : "The Hearth called a rainstorm", "");
+		return null;
+	}
+
+	public int rainstorms;
+
+	/** Rain falls (particles) in every live Rainstorm. */
+	private void tickRain() {
+		for (Territory.RainZone r : territory.rainZones) {
+			for (int i = 0; i < 24; i++) {
+				double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * r.radius();
+				double x = r.x() + Math.cos(a) * d, z = r.z() + Math.sin(a) * d;
+				int y = surfaceY((int) Math.floor(x), (int) Math.floor(z));
+				level.sendParticles(ParticleTypes.FALLING_WATER, true, true, x, y + 6 + random.nextDouble() * 4, z, 1, 0, 0, 0, 0);
+				if (i % 4 == 0) level.sendParticles(ParticleTypes.SPLASH, true, true, x, y + 0.1, z, 2, 0.2, 0, 0.2, 0);
+			}
+			if (random.nextInt(4) == 0) {
+				level.sendParticles(ParticleTypes.CLOUD, true, true, r.x(), surfaceY((int) r.x(), (int) r.z()) + 11, r.z(), 6, r.radius() / 2, 0.3, r.radius() / 2, 0);
+			}
+		}
+	}
 
 	/** Creepers charged by Storm Call (alive). */
 	public int chargedCreepers(Faction f) {
@@ -1075,6 +1259,7 @@ public class Match {
 		if (old.faction.side == Side.HEARTH) {
 			converted.discard();
 			Faction blight = faction(Side.BLIGHT);
+			if (blight == null) return; // no Blight here (a zombified piglin's victim): the villager just dies
 			Unit z = spawnUnit(blight, UnitType.ZOMBIE, converted.position());
 			if (z != null) announce(blight, "A villager has joined the dead", "entity.zombie_villager.converted");
 		} else {
@@ -1175,7 +1360,7 @@ public class Match {
 		Building best = null;
 		double bestD = Double.MAX_VALUE;
 		for (Building b : f.buildings) {
-			if (b.type != BuildingType.DEPOT || b.destroyed || !b.complete) continue;
+			if (!b.type.isDepot() || b.destroyed || !b.complete) continue;
 			double d = b.distanceTo(p);
 			if (d < bestD) {
 				bestD = d;
@@ -1353,6 +1538,12 @@ public class Match {
 
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
+		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level == 0 && !b.type.isWall()
+				&& !territory.isWet(b.centerX(), b.centerZ())) {
+			// fire takes hold of a wooden village
+			amount *= 1.5f;
+			if (random.nextInt(3) == 0) Fx.burst(level, ParticleTypes.FLAME, b.center().add(0, 2, 0), 8, b.type.sizeX / 3.0, 0.03);
+		}
 		b.hp -= amount;
 		buildingHits++;
 		b.lastHurtTick = tick;
@@ -1442,7 +1633,7 @@ public class Match {
 				lo = Math.min(lo, y);
 				hi = Math.max(hi, y);
 				if (!level.getBlockState(new BlockPos(x, y, z)).getFluidState().isEmpty()) water++;
-				if (territory.isCreep(x, z)) creep++;
+				if (territory.isGround(f.side, x, z)) creep++;
 				cols++;
 			}
 		}
@@ -1454,6 +1645,17 @@ public class Match {
 			if (type.isWall()) {
 				if (!nearGrid(f, cx + 0.5, cz + 0.5, GRID_RADIUS + 10)) return "Walls must be within " + (GRID_RADIUS + 10) + " blocks of the Town Hall or a Copper Pylon";
 			} else if (type != BuildingType.TOWN_HALL && !nearGrid(f, cx + 0.5, cz + 0.5)) return "Must be within " + GRID_RADIUS + " blocks of the Town Hall or a powered Copper Pylon";
+		} else if (f.side == Side.NETHER) {
+			if (territory.isWet(cx + 0.5, cz + 0.5)) return "Water here puts the fire out";
+			switch (type) {
+				case GREAT_PORTAL -> {}
+				case PORTAL -> {
+					if (!groundNear(f.side, cx, cz, 4)) return "Portals must touch the netherrack";
+				}
+				default -> {
+					if (creep * 2 < cols) return "Nether structures must be built on netherrack";
+				}
+			}
 		} else {
 			if (territory.isLit(cx + 0.5, cz + 0.5)) return "The light here burns the creep away";
 			switch (type) {
@@ -1473,6 +1675,13 @@ public class Match {
 			}
 		}
 		return null;
+	}
+
+	public boolean groundNear(Side side, int cx, int cz, int r) {
+		for (int dx = -r; dx <= r; dx++)
+			for (int dz = -r; dz <= r; dz++)
+				if (territory.isGround(side, cx + dx, cz + dz)) return true;
+		return false;
 	}
 
 	public boolean creepNear(int cx, int cz, int r) {
@@ -1572,7 +1781,7 @@ public class Match {
 		int floorY = (int) Math.round(sum / (double) n);
 		BlockPos origin = new BlockPos(minX, floorY, minZ);
 		Building b = new Building(nextBuildingId++, type, f, origin);
-		BlockState foundation = (f.side == Side.HEARTH ? Blocks.DIRT : Blocks.DEEPSLATE).defaultBlockState();
+		BlockState foundation = (f.side == Side.HEARTH ? Blocks.DIRT : f.side == Side.NETHER ? Blocks.NETHERRACK : Blocks.DEEPSLATE).defaultBlockState();
 		for (int x = minX; x < minX + type.sizeX; x++) {
 			for (int z = minZ; z < minZ + type.sizeZ; z++) {
 				int g = groundBlockY(x, z);
@@ -1593,7 +1802,8 @@ public class Match {
 			StarshardField field = fieldNear(cx, cz, TAP_RANGE);
 			if (field != null) tapFields.put(b, field);
 		}
-		Fx.sound(level, b.center(), f.side == Side.HEARTH ? SoundEvents.ANVIL_USE : SoundEvents.SCULK_BLOCK_SPREAD, 2.0f, 0.8f);
+		Fx.sound(level, b.center(), f.side == Side.HEARTH ? SoundEvents.ANVIL_USE : f.side == Side.NETHER ? SoundEvents.FIRECHARGE_USE
+				: SoundEvents.SCULK_BLOCK_SPREAD, 2.0f, 0.8f);
 		return b;
 	}
 
@@ -1633,18 +1843,18 @@ public class Match {
 
 	private void onBuildingComplete(Building b) {
 		Faction f = b.faction;
-		if (b.type == BuildingType.DEPOT) {
-			Unit g = spawnUnit(f, UnitType.COPPER_GOLEM, b.door());
+		if (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT) {
+			Unit g = spawnUnit(f, b.type == BuildingType.DEPOT ? UnitType.COPPER_GOLEM : UnitType.STRIDER_HAULER, b.door());
 			if (g != null) g.orderHarvest();
 		}
-		if (f.commander != null && b.type != BuildingType.PYLON && b.type != BuildingType.HEART_NODE) {
+		if (f.commander != null && b.type != BuildingType.PYLON && b.type != BuildingType.HEART_NODE && b.type != BuildingType.PORTAL) {
 			announce(f, b.type.displayName + " online", "");
 		}
 	}
 
 	public boolean deploy(Unit u) {
 		if (u.type.role != UnitType.Role.DEPLOYER) return false;
-		BuildingType yard = u.faction.side == Side.HEARTH ? BuildingType.TOWN_HALL : BuildingType.HEART;
+		BuildingType yard = yardOf(u.faction.side);
 		int cx = (int) Math.floor(u.pos().x), cz = (int) Math.floor(u.pos().z);
 		String err = canPlace(u.faction, yard, cx, cz);
 		if (err != null) {
@@ -1672,7 +1882,11 @@ public class Match {
 		u.faction.units.remove(u);
 		Building b = place(u.faction, yard, cx, cz);
 		u.faction.basePos = b.center();
-		announce(u.faction, u.faction.side == Side.HEARTH ? "Town Hall deploying" : "The Heart awakens", u.faction.side == Side.HEARTH ? "block.bell.use" : "entity.warden.heartbeat");
+		switch (u.faction.side) {
+			case HEARTH -> announce(u.faction, "Town Hall deploying", "block.bell.use");
+			case NETHER -> announce(u.faction, "The Great Portal opens", "block.portal.trigger");
+			default -> announce(u.faction, "The Heart awakens", "entity.warden.heartbeat");
+		}
 		return true;
 	}
 
@@ -1721,12 +1935,12 @@ public class Match {
 		} else {
 			for (Building b : new ArrayList<>(f.buildings)) {
 				if (b.destroyed) continue;
-				if (b.type == BuildingType.HEART) {
+				if (b.type.isConstructionYard()) {
 					b.active = true;
 				} else if (b.type.creepRadius > 0) {
-					b.active = territory.isFedByCreep(b.centerX(), b.centerZ()) || territory.sourceRadius(b) > 1;
+					b.active = territory.isFed(f, b.centerX(), b.centerZ()) || territory.sourceRadius(b) > 1;
 				} else {
-					b.active = territory.isFedByCreep(b.centerX(), b.centerZ());
+					b.active = territory.isFed(f, b.centerX(), b.centerZ());
 					if (!b.active && b.complete && tick % 20 == 0) b.hp -= 2; // starving
 					if (b.hp <= 0) destroyBuilding(b);
 				}
@@ -1841,6 +2055,8 @@ public class Match {
 				if (b.type == BuildingType.BEACON_LANCE) {
 					strikes.add(new Strike(b.type, f, target, tick + 50));
 					announce(f.enemy(), "Warning: Beacon Lance incoming!", "block.beacon.activate");
+				} else if (b.type == BuildingType.WITHER_ALTAR) {
+					startWither(f, target);
 				} else {
 					strikes.add(new Strike(b.type, f, target, tick));
 				}
@@ -1848,6 +2064,60 @@ public class Match {
 			}
 		}
 		return false;
+	}
+
+	/** The Wither's visit: the boss hovers over the target and rains skulls on the area for 20 seconds. */
+	private record WitherRaid(Faction owner, Vec3 at, Mob boss, int untilTick) {}
+
+	private final List<WitherRaid> withers = new ArrayList<>();
+
+	private void startWither(Faction f, Vec3 at) {
+		Mob boss = EntityTypes.WITHER.create(level, EntitySpawnReason.TRIGGERED);
+		if (boss != null) {
+			boss.snapTo(at.add(0, 11, 0));
+			boss.setNoAi(true);
+			boss.setPersistenceRequired();
+			level.addFreshEntity(boss);
+		}
+		withers.add(new WitherRaid(f, at, boss, tick + 20 * 20));
+		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 1f);
+		announce(f, "The Wither descends", "");
+		announce(f.enemy(), "The Wither! Get out from under it", "entity.wither.spawn");
+	}
+
+	private void tickWithers() {
+		Iterator<WitherRaid> it = withers.iterator();
+		while (it.hasNext()) {
+			WitherRaid w = it.next();
+			if (tick >= w.untilTick()) {
+				if (w.boss() != null && !w.boss().isRemoved()) {
+					Fx.burst(level, ParticleTypes.LARGE_SMOKE, w.boss().position().add(0, 2, 0), 60, 1.5, 0.05);
+					w.boss().discard();
+				}
+				it.remove();
+				continue;
+			}
+			if (tick % 8 != 0) continue;
+			double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * 10;
+			double x = w.at().x + Math.cos(a) * d, z = w.at().z + Math.sin(a) * d;
+			Vec3 hit = new Vec3(x, surfaceY((int) Math.floor(x), (int) Math.floor(z)), z);
+			Vec3 from = w.boss() != null ? w.boss().getEyePosition() : w.at().add(0, 11, 0);
+			Fx.line(level, ParticleTypes.SMOKE, from, hit, 0.8);
+			Fx.burst(level, ParticleTypes.EXPLOSION, hit.add(0, 0.5, 0), 2, 0.6, 0);
+			Fx.burst(level, ParticleTypes.SOUL, hit.add(0, 0.5, 0), 6, 1.0, 0.03);
+			Fx.sound(level, hit, SoundEvents.WITHER_SHOOT, 2f, 1f);
+			Faction foe = w.owner().enemy();
+			for (Faction o : unitOwners()) {
+				if (o == w.owner()) continue;
+				for (Unit u : new ArrayList<>(o.units)) {
+					if (!u.alive() || u.pos().distanceTo(hit) > 3.5) continue;
+					((EntityAccessor) u.mob).lvb$setInvulnerableTime(0);
+					u.mob.hurtServer(level, level.damageSources().magic(), 9f);
+					u.mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.WITHER, 80, 1, false, true));
+				}
+			}
+			if (foe != null) for (Building b : new ArrayList<>(foe.buildings)) if (b.distanceTo(hit) <= 3) damageBuilding(b, 45, w.owner());
+		}
 	}
 
 	private void tickStrikes() {
@@ -1893,7 +2163,7 @@ public class Match {
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
-		announce(s.owner(), "The Eclipse falls. Hearth lights are out in the target area for 90 seconds.", "");
+		announce(s.owner(), "The Eclipse falls. Enemy lights are out in the target area for 90 seconds.", "");
 		announce(s.owner().enemy(), "Eclipse! Our lights are out, and the dark drains our units: move them out of the circle", "entity.elder_guardian.curse");
 	}
 
@@ -1905,7 +2175,7 @@ public class Match {
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
-		if (blight.constructionYard() == null) return;
+		if (blight == null || blight.constructionYard() == null) return;
 		blight.earn(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD));
 	}
 
@@ -1970,6 +2240,7 @@ public class Match {
 		for (Building b : new ArrayList<>(buildings)) {
 			if (b.type.attackDamage <= 0 || !b.complete || b.destroyed || !b.active) continue;
 			if (b.type == BuildingType.LANTERN_TOWER && (b.faction.lowPower() || territory.isDarkened(b.centerX(), b.centerZ()))) continue;
+			if (b.type == BuildingType.BRAZIER && territory.isDarkened(b.centerX(), b.centerZ())) continue; // the Eclipse snuffs braziers too
 			if (b.attackCooldown > 0) {
 				b.attackCooldown--;
 				continue;
@@ -1988,8 +2259,11 @@ public class Match {
 			b.attackCooldown = b.type.attackCooldown;
 			Vec3 from = b.top();
 			Vec3 to = target.pos().add(0, target.mob.getBbHeight() * 0.6, 0);
-			Fx.line(level, b.faction.side == Side.HEARTH ? ParticleTypes.END_ROD : ParticleTypes.SCULK_SOUL, from, to, 0.7);
-			Fx.sound(level, from, b.faction.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.SKELETON_SHOOT, 1.5f, 1.4f);
+			Side bs = b.faction.side;
+			Fx.line(level, bs == Side.HEARTH ? ParticleTypes.END_ROD : bs == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL, from, to, 0.7);
+			Fx.sound(level, from, bs == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : bs == Side.NETHER ? SoundEvents.BLAZE_SHOOT : SoundEvents.SKELETON_SHOOT,
+					1.5f, 1.4f);
+			if (bs == Side.NETHER && !territory.isWet(target.pos().x, target.pos().z)) target.mob.igniteForSeconds(3);
 			((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
 			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage);
 		}
@@ -2052,7 +2326,7 @@ public class Match {
 		v.phase = phase.name();
 		v.shards = f.shards;
 		// For the Blight, "power made" carries its creep income per minute instead.
-		v.powerMade = f.side == Side.BLIGHT ? creepIncomePerMinute() : f.powerMade;
+		v.powerMade = f.side == Side.BLIGHT ? creepIncomePerMinute() : f.side == Side.NETHER ? 0 : f.powerMade;
 		v.powerUsed = f.powerUsed;
 		v.night = night;
 		v.timeSeconds = playTicks / 20;
@@ -2071,6 +2345,8 @@ public class Match {
 		v.levelProgress = f.levelling ? Math.min(1f, f.levelProgress / (Tech.seconds(f.side, f.level + 1) * 20f)) : -1f;
 		v.stormSeconds = f.side == Side.BLIGHT && f.level >= Tech.STORM_LEVEL ? Math.max(0, (f.stormReadyAt - tick + 19) / 20) : -1;
 		v.charged = chargedCreepers(f);
+		v.rainSeconds = f.side == Side.HEARTH && f.level >= Tech.RAIN_LEVEL ? Math.max(0, (f.rainReadyAt - tick + 19) / 20) : -1;
+		v.groundCells = territory.groundCount(f.side);
 		v.readyBuilding = f.readyToPlace == null ? "" : f.readyToPlace.name();
 		v.buildingInProgress = f.building == null ? "" : f.building.name();
 		v.buildingProgress = f.building == null ? 0 : Math.min(1f, f.buildingProgress / (float) (f.building.buildTicks * 2));
@@ -2355,6 +2631,10 @@ public class Match {
 			}
 			case "levelup" -> startLevelUp(f);
 			case "cancel_levelup" -> cancelLevelUp(f);
+			case "rain" -> {
+				String err = rainstorm(f, point);
+				if (err != null) announce(f, err, "entity.villager.no");
+			}
 			case "storm" -> {
 				String err = stormCall(f, point);
 				if (err != null) announce(f, err, "entity.villager.no");
@@ -2369,7 +2649,7 @@ public class Match {
 					destroyBuilding(b);
 				}
 			}
-			case "surrender" -> beginEnding(f.side.opposite());
+			case "surrender" -> beginEnding(opponent(f).side);
 			case "speed" -> {
 				try {
 					setSpeed(Float.parseFloat(a.arg()));

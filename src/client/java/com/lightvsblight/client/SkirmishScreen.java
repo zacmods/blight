@@ -66,18 +66,40 @@ public class SkirmishScreen extends Screen {
 		return all[Math.floorMod(e.ordinal() + dir, all.length)];
 	}
 
+	private static Side cyclePlayer(Side s, int dir) {
+		Side[] all = Side.PLAYERS;
+		int i = 0;
+		for (int k = 0; k < all.length; k++) if (all[k] == s) i = k;
+		return all[Math.floorMod(i + dir, all.length)];
+	}
+
 	private void cycleSide(int dir) {
-		set(settings.withSide(cycle(settings.side(), dir)));
+		set(settings.withSide(cyclePlayer(settings.side(), dir)));
+	}
+
+	private void cycleEnemy(int dir) {
+		Side e = cyclePlayer(settings.opponent(), dir);
+		if (e == settings.side()) e = cyclePlayer(e, dir);
+		set(settings.withEnemy(e));
+	}
+
+	private static String blurb(Side side) {
+		return switch (side) {
+			case HEARTH -> "The Hearth: villagers, golems and light. Strong walls, few expensive units.";
+			case BLIGHT -> "The Blight: hostile mobs and creep. Many cheap units that heal on their creep.";
+			default -> "The Nether: piglins, beasts and fire on spreading netherrack, a portal network, no care for day or night. "
+					+ "Piglins and hoglins turn zombified off netherrack; water and rain burn them.";
+		};
 	}
 
 	private void cycleDifficulty(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests(), s.speed()));
+		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
 	private void cycleDay(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests(), s.speed()));
+		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
 	private void cycleShards(int dir) {
@@ -85,17 +107,17 @@ public class SkirmishScreen extends Screen {
 		int[] c = MatchSettings.SHARD_CHOICES;
 		int i = 0;
 		for (int k = 0; k < c.length; k++) if (c[k] == s.startShards()) i = k;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests(), s.speed()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
 	private void toggleFog() {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests(), s.speed()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
 	private void cycleForests(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir), s.speed()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir), s.speed(), s.opponent()));
 	}
 
 	private void start() {
@@ -122,7 +144,7 @@ public class SkirmishScreen extends Screen {
 		List<String> info = new ArrayList<>(wrap(settings.difficulty().describe(), w - 24));
 		info.add("");
 		info.addAll(wrap("Day and night: " + settings.dayLength().description, w - 24));
-		int h = 200 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
+		int h = 216 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
 		int cx = this.width / 2, x = cx - w / 2, y = Math.max(6, this.height / 2 - h / 2);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
 		g.fill(x, y, x + w, y + h, 0xF0101418);
@@ -135,9 +157,10 @@ public class SkirmishScreen extends Screen {
 
 		int rx = x + 10, rw = w - 20, ry = y + 38;
 		Side side = settings.side();
-		row(g, rx, ry, rw, "Play as", "The " + side.displayName, side.color, () -> cycleSide(1), () -> cycleSide(-1),
-				side == Side.HEARTH ? "The Hearth: villagers, golems and light. Strong walls, few expensive units."
-						: "The Blight: hostile mobs and creep. Many cheap units that heal on their creep.");
+		row(g, rx, ry, rw, "Play as", side.the(), side.color, () -> cycleSide(1), () -> cycleSide(-1), blurb(side));
+		ry += 16;
+		Side foe = settings.opponent();
+		row(g, rx, ry, rw, "Against", foe.the(), foe.color, () -> cycleEnemy(1), () -> cycleEnemy(-1), blurb(foe));
 		ry += 16;
 		Difficulty d = settings.difficulty();
 		row(g, rx, ry, rw, "AI difficulty", d.label, d == Difficulty.EASY ? 0xFF5BD16A : d == Difficulty.HARD ? 0xFFE0524A : C_TEXT,

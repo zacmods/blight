@@ -64,7 +64,12 @@ public class Unit {
 	public final java.util.List<Unit> cargo = new java.util.ArrayList<>();
 
 	public static double cruiseHeight(UnitType t) {
-		return t == UnitType.AIRSHIP ? 11 : 9;
+		return switch (t) {
+			case AIRSHIP -> 11;
+			case GHAST -> 13;
+			case BLAZE -> 4;
+			default -> 9;
+		};
 	}
 
 	// harvesting
@@ -184,6 +189,7 @@ public class Unit {
 		if (mob.isPassenger()) return; // riding in an airship: nothing to do until unloaded
 		if (boardShip != null) tickBoarding();
 		if (type.isFlyer()) tickFlight();
+		if (type.isSlime()) steerSlime();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
@@ -394,6 +400,14 @@ public class Unit {
 			// visuals handled with the splash below
 		} else if (type.isRanged() || type == UnitType.WITCH) {
 			switch (type) {
+				case BLAZE -> {
+					Fx.line(level, ParticleTypes.FLAME, eye, aim, 0.6);
+					Fx.sound(level, eye, SoundEvents.BLAZE_SHOOT, 1.5f, 1.0f);
+				}
+				case PIGLIN_CROSSBOW -> {
+					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
+					Fx.sound(level, eye, SoundEvents.CROSSBOW_SHOOT, 1.5f, 0.9f);
+				}
 				case SKELETON, SKELETON_HORSEMAN -> {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 					Fx.sound(level, eye, SoundEvents.SKELETON_SHOOT, 1.5f, 1.0f);
@@ -429,15 +443,24 @@ public class Unit {
 		if (type.splash() > 0) {
 			// Artillery: a lobbed shell that bursts where it lands.
 			ServerLevel lv = level();
-			Fx.line(lv, ParticleTypes.SMOKE, eye.add(0, 1.5, 0), aim.add(0, 4, 0), 1.0);
-			Fx.line(lv, ParticleTypes.FLAME, aim.add(0, 4, 0), aim, 0.8);
-			Fx.sound(lv, eye, SoundEvents.DISPENSER_LAUNCH, 3f, 0.6f);
+			if (type == UnitType.GHAST) {
+				Fx.line(lv, ParticleTypes.FLAME, eye, aim, 0.6);
+				Fx.line(lv, ParticleTypes.LARGE_SMOKE, eye, aim, 1.5);
+				Fx.sound(lv, eye, SoundEvents.GHAST_SHOOT, 3f, 1.0f);
+			} else {
+				Fx.line(lv, ParticleTypes.SMOKE, eye.add(0, 1.5, 0), aim.add(0, 4, 0), 1.0);
+				Fx.line(lv, ParticleTypes.FLAME, aim.add(0, 4, 0), aim, 0.8);
+				Fx.sound(lv, eye, SoundEvents.DISPENSER_LAUNCH, 3f, 0.6f);
+			}
 			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
 			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
 			double r = type.splash();
 			for (Unit u : match.foesOf(this)) {
 				double d = u.pos().distanceTo(aim);
-				if (d <= r) match.damageUnit(u, dmg * (float) (1 - 0.5 * d / r), this);
+				if (d <= r) {
+					match.damageUnit(u, dmg * (float) (1 - 0.5 * d / r), this);
+					if (type == UnitType.GHAST && u.alive() && !match.territory.isWet(u.pos().x, u.pos().z)) u.mob.igniteForSeconds(3);
+				}
 			}
 			for (Building b : faction.enemy() == null ? java.util.List.<Building>of() : new java.util.ArrayList<>(faction.enemy().buildings)) {
 				if (b.distanceTo(aim) <= r - 0.5) match.damageBuilding(b, dmg * 2.5f, faction);
@@ -445,7 +468,17 @@ public class Unit {
 			return;
 		}
 		if (fightUnit != null) {
+			// snowballs against fire mobs: the Hearth's Snow Golems are its answer to the Nether
+			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= 2.5f;
 			match.damageUnit(fightUnit, dmg, this);
+			if (fightUnit.alive()) {
+				if (type == UnitType.WITHER_SKELETON) fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0, false, true));
+				if (type == UnitType.BLAZE && !match.territory.isWet(fightUnit.pos().x, fightUnit.pos().z)) fightUnit.mob.igniteForSeconds(4);
+				if (type == UnitType.HOGLIN && !fightUnit.type.isGolem()) {
+					Vec3 push = fightUnit.pos().subtract(pos());
+					fightUnit.mob.knockback(0.9, -push.x, -push.z);
+				}
+			}
 			if (type == UnitType.CAVE_SPIDER && fightUnit.alive() && !fightUnit.type.isGolem()) {
 				fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true));
 			}
@@ -465,6 +498,8 @@ public class Unit {
 			case IRON_GOLEM, WARDEN -> 1.5f;
 			case ZOMBIE -> 1.2f;
 			case SNOW_GOLEM, WITCH -> 0.4f;
+			case GHAST -> 2.5f;
+			case PIGLIN_BRUTE -> 1.3f;
 			default -> 1.0f;
 		};
 	}
@@ -652,6 +687,54 @@ public class Unit {
 
 	// ------------------------------------------------------------ movement
 
+	/** Ticks this piglin or hoglin has spent off netherrack (it turns zombified at Tech.ZOMBIFY_SECONDS). */
+	public int offRackTicks;
+	/** No portal jumps before this tick (no bouncing between portals). */
+	public int portalCooldownUntil;
+
+	/** After a teleport (portal jump): forget the old path and route, measure stuck progress afresh. */
+	public void afterTeleport() {
+		pathGoal = null;
+		route = null;
+		lastProgressPos = null;
+		goalWatch = null;
+		noProgressTicks = 0;
+		noGoalTicks = 0;
+		mob.getNavigation().stop();
+	}
+
+	private static java.lang.reflect.Method slimeSteer;
+	private static boolean slimeSteerLooked;
+
+	/**
+	 * Magma cubes hop: their move control only follows a direction set by their (stripped) attack goal, so we point it
+	 * at wherever the pathfinder wants to go each tick.
+	 */
+	private void steerSlime() {
+		net.minecraft.world.entity.ai.control.MoveControl mc = mob.getMoveControl();
+		if (!mc.hasWanted()) return;
+		double dx = mc.getWantedX() - mob.getX(), dz = mc.getWantedZ() - mob.getZ();
+		if (dx * dx + dz * dz < 0.04) return;
+		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
+		try {
+			if (!slimeSteerLooked) {
+				slimeSteerLooked = true;
+				for (Class<?> c = mc.getClass(); c != null && slimeSteer == null; c = c.getSuperclass()) {
+					for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+						if (m.getName().equals("setDirection") && m.getParameterCount() == 2) {
+							m.setAccessible(true);
+							slimeSteer = m;
+						}
+					}
+				}
+				if (slimeSteer == null) com.lightvsblight.LightVsBlight.LOGGER.warn("LVB: slime move control has no setDirection; magma cubes won't steer");
+			}
+			if (slimeSteer != null) slimeSteer.invoke(mc, yaw, true);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			slimeSteer = null;
+		}
+	}
+
 	/** Walk towards a point. Returns true once within reach. */
 	private boolean arrive(Vec3 to, double reach) {
 		if (to == null) return true;
@@ -662,6 +745,8 @@ public class Unit {
 			unstickAttempts = 0;
 			return true;
 		}
+		Vec3 via = match.portalHop(this, to);
+		if (via != null) to = via;
 		if (!type.isFlyer() && unstuck(to)) return false;
 		navigate(to);
 		return false;
@@ -1036,11 +1121,42 @@ public class Unit {
 		ServerLevel level = level();
 		BlockPos below = mob.blockPosition().below();
 		boolean onCreep = level.getBlockState(below).is(Blocks.SCULK);
+		boolean onRack = level.getBlockState(below).is(Blocks.NETHERRACK);
 		Vec3 p = pos();
 		boolean lit = match.territory.isLit(p.x, p.z);
 		boolean dark = match.territory.isDarkened(p.x, p.z);
+		boolean wet = match.territory.isWet(p.x, p.z) || mob.isInWater();
+		if (wet && mob.isOnFire()) mob.clearFire();
+		// enemy ground slows you down: creep for the Hearth and the Nether, netherrack for the Hearth and the Blight
+		if ((onCreep && faction.side != Side.BLIGHT) || (onRack && faction.side != Side.NETHER)) {
+			mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
+		}
+		if (faction.side == Side.NETHER) {
+			if (onRack) {
+				mob.heal(1.0f);
+				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
+			}
+			// water and rain burn the Nether
+			if (wet && match.tick % 20 == 0) {
+				mob.hurtServer(level, level.damageSources().magic(), match.territory.isRaining(p.x, p.z) ? 2 : 1);
+				Fx.burst(level, ParticleTypes.CLOUD, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
+			}
+			if (dark && match.tick % 20 == 0) {
+				mob.hurtServer(level, level.damageSources().magic(), 1);
+				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
+			}
+			if (type.zombifies() && faction.constructionYard() != null) {
+				boolean home = onRack || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
+				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
+				else offRackTicks += 20;
+				if (offRackTicks >= Tech.ZOMBIFY_SECONDS * 20) {
+					match.zombify(this);
+					return;
+				}
+				if (offRackTicks >= Tech.ZOMBIFY_SECONDS * 10) Fx.burst(level, ParticleTypes.ANGRY_VILLAGER, p.add(0, mob.getBbHeight() + 0.3, 0), 1, 0.2, 0);
+			}
+		}
 		if (faction.side == Side.HEARTH) {
-			if (onCreep) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
 			// the Eclipse's dark drains Hearth units: slowly, and visibly, so they can be pulled out of the circle
 			if (dark && match.tick % 20 == 0) {
 				mob.hurtServer(level, level.damageSources().magic(), 1);
@@ -1064,7 +1180,8 @@ public class Unit {
 				}
 			}
 		}
-		if (type.isVillager() || type == UnitType.COPPER_GOLEM || type == UnitType.WARDEN) {
+		if (type.isVillager() || type == UnitType.COPPER_GOLEM || type == UnitType.WARDEN || type.zombifies() || type == UnitType.ZOGLIN
+				|| type == UnitType.ZOMBIFIED_PIGLIN) {
 			// Brain-driven mobs: make sure nothing re-enabled their vanilla behaviours.
 			if (match.tick % 100 == 0) mob.getBrain().removeAllBehaviors();
 		}

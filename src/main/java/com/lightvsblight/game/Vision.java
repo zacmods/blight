@@ -28,7 +28,7 @@ public final class Vision {
 		this.match = match;
 		this.enabled = enabled;
 		this.cells = Match.SIZE / CELL;
-		for (Side s : Side.PLAYERS) {
+		for (Side s : match.settings.sides()) {
 			explored.put(s, new BitSet(cells * cells));
 			visible.put(s, new BitSet(cells * cells));
 			seenBuildings.put(s, new HashSet<>());

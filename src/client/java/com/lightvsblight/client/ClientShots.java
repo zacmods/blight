@@ -238,7 +238,7 @@ public final class ClientShots {
 		for (MatchView.BuildingEntry b : v.buildings) {
 			if (ClientMatch.mine(b.side()) != mine) continue;
 			BuildingType t = BuildingType.values()[b.type()];
-			if (t == BuildingType.TOWN_HALL || t == BuildingType.HEART) return b;
+			if (t.isConstructionYard()) return b;
 			if (best == null) best = b;
 		}
 		return best;

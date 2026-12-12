@@ -50,9 +50,23 @@ public final class MatchManager {
 	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
+	/** Every pairing gets a map: 42 Hearth vs Blight, 7 Hearth vs Nether, 1234 Nether vs Blight (Hard, short days, natural forests). */
 	private static final MatchSettings SELFTEST_SETTINGS = SELFTEST_SEED == 1234L
-			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL, 1f)
-			: MatchSettings.defaults(Side.HEARTH);
+			? new MatchSettings(Side.NETHER, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL, 1f,
+					Side.BLIGHT)
+			: SELFTEST_SEED == 7L ? MatchSettings.defaults(Side.HEARTH).withEnemy(Side.NETHER) : MatchSettings.defaults(Side.HEARTH);
+
+	/** The two sides of the running match. */
+	private static Faction[] pair(Match m) {
+		java.util.List<Faction> l = new java.util.ArrayList<>();
+		for (Faction f : m.factions()) l.add(f);
+		return l.toArray(new Faction[0]);
+	}
+
+	/** A side's cheapest everyday fighter (tests). */
+	private static UnitType basicFighter(Side s) {
+		return s == Side.HEARTH ? UnitType.MILITIA : s == Side.NETHER ? UnitType.PIGLIN : UnitType.ZOMBIE;
+	}
 	private static int selftestTicks;
 	/** Screenshot run (CI): -Dlvb.shots=hearth starts a skirmish for the first player to join. */
 	private static final String SHOTS = System.getProperty("lvb.shots", "");
@@ -103,8 +117,12 @@ public final class MatchManager {
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (shotsDelay > 0 && --shotsDelay == 0 && shotsPlayer != null) {
-				Side side = Side.byName(SHOTS);
-				String err = start(shotsPlayer, side != null ? side : Side.HEARTH);
+				// "hearth" or "hearth:nether": the camera's side, then (optionally) the opponent
+				String[] parts = SHOTS.split(":");
+				Side side = Side.byName(parts[0]);
+				Side foe = parts.length > 1 ? Side.byName(parts[1]) : null;
+				if (side == null) side = Side.HEARTH;
+				String err = start(shotsPlayer, MatchSettings.defaults(side).withEnemy(foe != null && foe != side ? foe : side.defaultEnemy()));
 				LightVsBlight.LOGGER.info("LVB SHOTS: skirmish started {}", err == null ? "ok" : err);
 			}
 			if (current == null) return;
@@ -180,10 +198,11 @@ public final class MatchManager {
 		selftestMercenaries(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
+			Faction[] fs = pair(m);
 			double x = 0, z = 0;
 			int n = 0;
-			for (Unit u : m.faction(Side.HEARTH).units) {
-				if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) {
+			for (Unit u : fs[0].units) {
+				if (u.alive() && u.type.role == UnitType.Role.FIGHTER && !u.type.isFlyer()) {
 					x += u.pos().x;
 					z += u.pos().z;
 					n++;
@@ -191,9 +210,12 @@ public final class MatchManager {
 			}
 			if (n > 0) {
 				Vec3 c = new Vec3(x / n, 0, z / n);
-				passerby = m.spawnUnit(m.faction(Side.BLIGHT), UnitType.ZOMBIE, c.add(-18, 0, 8));
-				if (passerby != null) passerby.orderMove(c.add(18, 0, 8), false);
-				LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check, zombie walking past {} militia", n);
+				passerby = m.spawnUnit(fs[1], basicFighter(fs[1].side), c.add(-18, 0, 8));
+				if (passerby != null) {
+					passerby.aiIgnore = true;
+					passerby.orderMove(c.add(18, 0, 8), false);
+				}
+				LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check, a {} walking past {} {} fighters", basicFighter(fs[1].side), n, fs[0].side);
 			}
 		}
 		if (m.playTicks == 600 && passerby != null) {
@@ -220,7 +242,7 @@ public final class MatchManager {
 		}
 		if (m.playTicks >= SELFTEST_PLAY_TICKS || m.phase == Match.Phase.ENDING) {
 			StringBuilder problems = new StringBuilder();
-			for (Side side : Side.PLAYERS) {
+			for (Side side : m.settings.sides()) {
 				if (peakBuildings[side.ordinal()] < 4) problems.append(side).append(" peaked at ").append(peakBuildings[side.ordinal()]).append(" buildings; ");
 			}
 			if (m.deliveries == 0) problems.append("no Starshard was ever delivered; ");
@@ -252,8 +274,8 @@ public final class MatchManager {
 			}
 			LightVsBlight.LOGGER.info("LVB STUCK totals: {}", m.stuckCounts);
 			LightVsBlight.LOGGER.info("LVB SELFTEST: sites changed hands {} times, mercenary bands hired {}, AI site squads hearth={} blight={}",
-					m.sites.captures, m.sites.hires, m.faction(Side.HEARTH).ai == null ? -1 : m.faction(Side.HEARTH).ai.siteSquadsSent,
-					m.faction(Side.BLIGHT).ai == null ? -1 : m.faction(Side.BLIGHT).ai.siteSquadsSent);
+					m.sites.captures, m.sites.hires, pair(m)[0].ai == null ? -1 : pair(m)[0].ai.siteSquadsSent,
+					pair(m)[1].ai == null ? -1 : pair(m)[1].ai.siteSquadsSent);
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
 			for (Faction f : m.factions()) {
 				StringBuilder when = new StringBuilder();
@@ -281,20 +303,27 @@ public final class MatchManager {
 				if (off > 0) problems.append(off).append(' ').append(f.side).append(" units missed their tech-level health; ");
 				if (total > 0 && match < total * 0.8) problems.append(f.side).append(" base kept its old look (").append(match).append('/').append(total).append("); ");
 			}
-			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
+			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle fighters ignored an enemy walking past; ");
 			if (!Boolean.TRUE.equals(dayNightOk)) problems.append("night didn't turn back into day with the world clock paused; ");
 			for (String p : unitProblems) problems.append(p).append("; ");
 			if (gatePlaced && m.gateToggles == 0) problems.append("the test gate never closed on an enemy; ");
 			LightVsBlight.LOGGER.info("LVB SELFTEST: gate toggles={}", m.gateToggles);
-			LightVsBlight.LOGGER.info("LVB SELFTEST: explored at the end hearth={}% blight={}%, shriekers={}",
-					Math.round(m.vision.exploredShare(Side.HEARTH) * 100), Math.round(m.vision.exploredShare(Side.BLIGHT) * 100),
-					m.faction(Side.BLIGHT).count(BuildingType.SHRIEKER));
+			Faction[] fs = pair(m);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: explored at the end {}={}% {}={}%", fs[0].side, Math.round(m.vision.exploredShare(fs[0].side) * 100),
+					fs[1].side, Math.round(m.vision.exploredShare(fs[1].side) * 100));
 			Faction hf = m.faction(Side.HEARTH);
-			LightVsBlight.LOGGER.info("LVB SELFTEST: hearth air raids dropped={} dock={} airships={}", hf.ai != null ? hf.ai.raidsDropped : -1,
-					hf.count(BuildingType.GHAST_DOCK), hf.countUnits(UnitType.AIRSHIP));
+			if (hf != null) LightVsBlight.LOGGER.info("LVB SELFTEST: hearth air raids dropped={} dock={} airships={} rainstorms={}",
+					hf.ai != null ? hf.ai.raidsDropped : -1, hf.count(BuildingType.GHAST_DOCK), hf.countUnits(UnitType.AIRSHIP), m.rainstorms);
+			Faction nf = m.faction(Side.NETHER);
+			if (nf != null) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: nether netherrack={} portals={} portal jumps={} zombified={} haulers={} buildings={}",
+						m.territory.groundCount(Side.NETHER), nf.count(BuildingType.PORTAL), m.portalJumps, m.zombified,
+						nf.countUnits(UnitType.STRIDER_HAULER), nf.buildings.size());
+				if (m.territory.groundCount(Side.NETHER) < 200) problems.append("the Nether's netherrack never spread (").append(m.territory.groundCount(Side.NETHER)).append("); ");
+			}
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
-			int hs = score(m.faction(Side.HEARTH)), bs = score(m.faction(Side.BLIGHT));
-			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} hearth={} blight={} ratio={} winner={}", SELFTEST_SEED, hs, bs,
+			int hs = score(fs[0]), bs = score(fs[1]);
+			LightVsBlight.LOGGER.info("LVB SELFTEST SCORE seed={} {}={} {}={} ratio={} winner={}", SELFTEST_SEED, fs[0].side, hs, fs[1].side, bs,
 					String.format("%.2f", hs / (double) Math.max(1, bs)), m.winner == null ? "none" : m.winner);
 			selftestResult(server, problems.length() == 0, problems.length() == 0 ? "all checks passed" : problems.toString());
 		}
@@ -305,34 +334,47 @@ public final class MatchManager {
 	 * Militia into the Hearth's wolf den; by 65 s the villages should be recruited and infected and the wolves tamed.
 	 */
 	private static void selftestSites(Match m) {
-		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		Faction[] fs = pair(m);
+		Faction a = fs[0], b = fs[1], hearth = m.faction(Side.HEARTH);
 		if (m.playTicks == 20 * 32) {
-			testVillageH = nearestSite(m, Sites.Kind.VILLAGE, hearth.basePos);
-			testVillageB = nearestSite(m, Sites.Kind.VILLAGE, blight.basePos);
-			testDen = nearestSite(m, Sites.Kind.DEN, hearth.basePos);
-			if (testVillageH != null) for (int i = 0; i < 3; i++) m.spawnUnit(hearth, UnitType.MILITIA, testVillageH.pos().add(i * 1.5 - 1.5, 0, 2));
-			if (testVillageB != null && testVillageB != testVillageH) for (int i = 0; i < 3; i++) m.spawnUnit(blight, UnitType.ZOMBIE, testVillageB.pos().add(i * 1.5 - 1.5, 0, 2));
-			if (testDen != null) for (int i = 0; i < 2; i++) m.spawnUnit(hearth, UnitType.MILITIA, testDen.pos().add(i * 1.5, 0, 1.5));
-			LightVsBlight.LOGGER.info("LVB SELFTEST: site check, squads sent to villages {} and {}, den {}", testVillageH == null ? -1 : testVillageH.index,
-					testVillageB == null ? -1 : testVillageB.index, testDen == null ? -1 : testDen.index);
+			testVillageH = nearestSite(m, Sites.Kind.VILLAGE, a.basePos);
+			testVillageB = nearestSite(m, Sites.Kind.VILLAGE, b.basePos);
+			testDen = hearth == null ? null : nearestSite(m, Sites.Kind.DEN, hearth.basePos);
+			if (testVillageH != null) for (int i = 0; i < 3; i++) testSquad(m.spawnUnit(a, basicFighter(a.side), testVillageH.pos().add(i * 1.5 - 1.5, 0, 2)));
+			if (testVillageB != null && testVillageB != testVillageH) {
+				for (int i = 0; i < 3; i++) testSquad(m.spawnUnit(b, basicFighter(b.side), testVillageB.pos().add(i * 1.5 - 1.5, 0, 2)));
+			}
+			if (testDen != null) for (int i = 0; i < 2; i++) testSquad(m.spawnUnit(hearth, UnitType.MILITIA, testDen.pos().add(i * 1.5, 0, 1.5)));
+			LightVsBlight.LOGGER.info("LVB SELFTEST: site check, squads sent to villages {} ({}) and {} ({}), den {}", testVillageH == null ? -1 : testVillageH.index,
+					a.side, testVillageB == null ? -1 : testVillageB.index, b.side, testDen == null ? -1 : testDen.index);
 		}
 		if (m.playTicks == 20 * 65) {
 			if (testVillageH != null) {
-				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, Hearth village {} owner={} progress={}", testVillageH.index, testVillageH.owner, testVillageH.progress);
-				if (testVillageH.owner != Side.HEARTH) unitProblems.add("Hearth militia holding a village didn't recruit it");
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, {} village {} owner={} progress={}", a.side, testVillageH.index, testVillageH.owner, testVillageH.progress);
+				if (testVillageH.owner != a.side) unitProblems.add(a.side + " units holding a village didn't take it");
 			} else {
 				unitProblems.add("no village to test");
 			}
 			if (testVillageB != null && testVillageB != testVillageH) {
-				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, Blight village {} owner={} progress={}", testVillageB.index, testVillageB.owner, testVillageB.progress);
-				if (testVillageB.owner != Side.BLIGHT) unitProblems.add("zombies holding a village didn't infect it");
+				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, {} village {} owner={} progress={}", b.side, testVillageB.index, testVillageB.owner, testVillageB.progress);
+				if (testVillageB.owner != b.side) unitProblems.add(b.side + " units holding a village didn't take it");
 			}
 			if (testDen != null) {
 				int wolves = hearth.countUnits(UnitType.WOLF);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} owner={} cleared={} Hearth wolves={}", testDen.index, testDen.owner, testDen.cleared, wolves);
 				if (testDen.owner != Side.HEARTH && !testDen.cleared) unitProblems.add("Hearth militia holding a wolf den didn't tame the wolves");
 			}
+			for (Unit u : siteSquads) u.aiIgnore = false;
 		}
+	}
+
+	/** Site-test units stay put (the AI would march them off) until the check is done. */
+	private static final java.util.List<Unit> siteSquads = new java.util.ArrayList<>();
+
+	private static void testSquad(Unit u) {
+		if (u == null) return;
+		u.aiIgnore = true;
+		siteSquads.add(u);
 	}
 
 	/**
@@ -344,6 +386,7 @@ public final class MatchManager {
 	private static void selftestMercenaries(Match m) {
 		if (SELFTEST_SEED != 42L) return;
 		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		if (hearth == null || blight == null) return;
 		if (m.playTicks == 20 * 70) {
 			Sites.Site outpost = nearestSite(m, Sites.Kind.OUTPOST, hearth.basePos);
 			if (outpost != null && !outpost.cleared) {
@@ -412,10 +455,12 @@ public final class MatchManager {
 	 * of the map (about 90 blocks); by 180 s they must be well on their way. The AI keeps its hands off them.
 	 */
 	private static void selftestMarch(Match m) {
-		Faction hearth = m.faction(Side.HEARTH);
+		Faction hearth = m.faction(Side.HEARTH) != null ? m.faction(Side.HEARTH) : m.faction(Side.NETHER);
+		if (hearth == null) return;
 		if (m.playTicks == 20 * 90 && hearth.basePos != null) {
 			marchGoal = m.center();
-			UnitType[] kinds = {UnitType.LANCER, UnitType.LANCER, UnitType.SIEGE_GOLEM};
+			UnitType[] kinds = hearth.side == Side.HEARTH ? new UnitType[]{UnitType.LANCER, UnitType.LANCER, UnitType.SIEGE_GOLEM}
+					: new UnitType[]{UnitType.MAGMA_CUBE, UnitType.WITHER_SKELETON, UnitType.MAGMA_CUBE};
 			for (int i = 0; i < kinds.length; i++) {
 				Unit u = m.spawnUnit(hearth, kinds[i], hearth.basePos.add(6 + i * 3, 0, 10));
 				if (u == null) continue;
@@ -466,11 +511,13 @@ public final class MatchManager {
 	 * walk; once the Blight reaches Caves, Storm Call must charge two test creepers (and show the aura).
 	 */
 	private static void selftestTech(Match m) {
-		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
-		if (m.playTicks == 20 * 135 && hearth.basePos != null && blight.basePos != null) {
+		Faction blight = m.faction(Side.BLIGHT), nether = m.faction(Side.NETHER);
+		if (nether != null) selftestNether(m, nether);
+		if (m.playTicks == 20 * 135) {
 			Vec3 c = m.center();
-			for (Faction f : new Faction[]{hearth, blight}) {
-				UnitType t = f == hearth ? UnitType.CAMEL_RIDER : UnitType.SKELETON_HORSEMAN;
+			for (Faction f : pair(m)) {
+				if (f.side == Side.NETHER || f.basePos == null) continue;
+				UnitType t = f.side == Side.HEARTH ? UnitType.CAMEL_RIDER : UnitType.SKELETON_HORSEMAN;
 				Unit u = m.spawnUnit(f, t, f.basePos.add(-8, 0, 10));
 				if (u == null) {
 					unitProblems.add(t + " failed to spawn");
@@ -502,7 +549,7 @@ public final class MatchManager {
 			}
 		}
 		// Storm Call, the first second the Blight stands at Caves (and has had a minute there for its own use)
-		if (stormTestAt < 0 && blight.level >= Tech.STORM_LEVEL && blight.basePos != null && m.playTicks % 20 == 0) {
+		if (blight != null && stormTestAt < 0 && blight.level >= Tech.STORM_LEVEL && blight.basePos != null && m.playTicks % 20 == 0) {
 			stormTestAt = m.playTicks;
 			Vec3 at = blight.basePos.add(10, 0, -10);
 			for (int i = 0; i < 2; i++) {
@@ -533,6 +580,59 @@ public final class MatchManager {
 		}
 	}
 
+	private static Unit zombifyTest;
+	private static int zombifiedBefore;
+	private static Unit portalTest;
+	private static int portalJumpsBefore = -1;
+
+	/**
+	 * The Nether: a test piglin left in the middle of the map, off the netherrack, must turn zombified within its
+	 * minute and a bit; once the Nether has two portals far apart, a unit sent past the far one must jump through.
+	 */
+	private static void selftestNether(Match m, Faction nether) {
+		if (m.playTicks == 20 * 135) {
+			zombifyTest = m.spawnUnit(nether, UnitType.PIGLIN, m.center().add(0, 0, 20));
+			if (zombifyTest != null) {
+				zombifyTest.aiIgnore = true;
+				zombifyTest.orderStop();
+			}
+			zombifiedBefore = m.zombified;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, a test piglin waits off the netherrack");
+		}
+		if (m.playTicks == 20 * (135 + Tech.ZOMBIFY_SECONDS + 10) && zombifyTest != null) {
+			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, test piglin alive={} offRack={}s zombified total {} (was {})", zombifyTest.alive(),
+					zombifyTest.offRackTicks / 20, m.zombified, zombifiedBefore);
+			if (zombifyTest.alive() && zombifyTest.faction == nether) unitProblems.add("a piglin off the netherrack never turned zombified");
+		}
+		if (portalJumpsBefore < 0 && m.playTicks >= 20 * 200 && m.playTicks % 100 == 0) {
+			Building near = null, far = null;
+			for (Building b : nether.buildings) {
+				if (b.destroyed || !b.complete || (b.type != BuildingType.PORTAL && b.type != BuildingType.GREAT_PORTAL)) continue;
+				if (near == null || b.distanceTo(nether.basePos) < near.distanceTo(nether.basePos)) near = b;
+				if (far == null || b.distanceTo(nether.basePos) > far.distanceTo(nether.basePos)) far = b;
+			}
+			if (near != null && far != null && near != far && near.distanceTo(far.center()) > 30) {
+				portalTest = m.spawnUnit(nether, UnitType.WITHER_SKELETON, near.door());
+				if (portalTest != null) {
+					portalTest.aiIgnore = true;
+					Vec3 dir = far.center().subtract(near.center()).normalize();
+					portalTest.orderMove(far.door().add(dir.x * 30, 0, dir.z * 30), false);
+					portalJumpsBefore = m.portalJumps;
+					portalTestAt = m.playTicks;
+					LightVsBlight.LOGGER.info("LVB SELFTEST: portal check, portals {} blocks apart", Math.round(near.distanceTo(far.center())));
+				}
+			}
+		}
+		if (portalTest != null && m.playTicks == portalTestAt + 20 * 25) {
+			LightVsBlight.LOGGER.info("LVB SELFTEST: portal check, jumps {} (was {}), test unit alive={} {}", m.portalJumps, portalJumpsBefore, portalTest.alive(),
+					portalTest.pathDiag());
+			if (portalTest.alive() && m.portalJumps == portalJumpsBefore) unitProblems.add("the portal network didn't move a unit across");
+			portalTest.aiIgnore = false;
+		}
+	}
+
+	private static int portalTestAt;
+
 	private static Sites.Site nearestSite(Match m, Sites.Kind kind, Vec3 from) {
 		Sites.Site best = null;
 		for (Sites.Site s : m.sites.list) {
@@ -551,29 +651,32 @@ public final class MatchManager {
 
 	/** Spawns each new unit type, orders it to move, and checks it actually goes; also exercises the airship and a gate. */
 	private static void selftestNewUnits(Match m) {
-		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		Faction[] fs = pair(m);
+		Faction hearth = m.faction(Side.HEARTH);
 		Vec3 c = m.center();
 		if (m.playTicks == 20 * 20 && m.vision.enabled) {
-			// fog of war: the Hearth commander's view must leave out Blight units far from anything of the Hearth's
-			com.lightvsblight.net.MatchView hv = m.buildView(hearth);
+			// fog of war: the first side's view must leave out the other side's units far from anything of its own
+			com.lightvsblight.net.MatchView hv = m.buildView(fs[0]);
 			int listed = 0;
-			for (com.lightvsblight.net.MatchView.UnitEntry e : hv.units) if (e.side() == Side.BLIGHT.ordinal()) listed++;
+			for (com.lightvsblight.net.MatchView.UnitEntry e : hv.units) if (e.side() == fs[1].side.ordinal()) listed++;
 			int alive = 0;
-			for (Unit u : blight.units) if (u.alive()) alive++;
-			LightVsBlight.LOGGER.info("LVB SELFTEST: fog at 20s: Hearth view shows {} of {} Blight units, explored hearth={}% blight={}%",
-					listed, alive, Math.round(m.vision.exploredShare(Side.HEARTH) * 100), Math.round(m.vision.exploredShare(Side.BLIGHT) * 100));
-			if (alive > 0 && listed >= alive) unitProblems.add("fog of war didn't hide any Blight units at the start");
+			for (Unit u : fs[1].units) if (u.alive()) alive++;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: fog at 20s: {} view shows {} of {} {} units", fs[0].side, listed, alive, fs[1].side);
+			if (alive > 0 && listed >= alive) unitProblems.add("fog of war didn't hide any enemy units at the start");
 			if (hv.fog.length == 0) unitProblems.add("fog of war sent no fog map");
 		}
 		if (m.playTicks == 120) {
-			Vec3 hb = hearth.basePos.add(0, 0, -16), bb = blight.basePos.add(0, 0, -16);
-			for (UnitType t : new UnitType[]{UnitType.SIEGE_GOLEM, UnitType.LANCER}) {
-				Unit u = m.spawnUnit(hearth, t, hb.add(movers.size() * 3, 0, 0));
-				if (u != null) movers.put(u, u.pos());
-			}
-			for (UnitType t : new UnitType[]{UnitType.PHANTOM, UnitType.CAVE_SPIDER}) {
-				Unit u = m.spawnUnit(blight, t, bb.add(movers.size() * 3, 0, 0));
-				if (u != null) movers.put(u, u.pos());
+			for (Faction f : fs) {
+				Vec3 fb = f.basePos.add(0, 0, -16);
+				UnitType[] kinds = switch (f.side) {
+					case HEARTH -> new UnitType[]{UnitType.SIEGE_GOLEM, UnitType.LANCER};
+					case BLIGHT -> new UnitType[]{UnitType.PHANTOM, UnitType.CAVE_SPIDER};
+					default -> new UnitType[]{UnitType.MAGMA_CUBE, UnitType.BLAZE, UnitType.GHAST, UnitType.STRIDER_HAULER};
+				};
+				for (UnitType t : kinds) {
+					Unit u = m.spawnUnit(f, t, fb.add(movers.size() * 3, 0, 0));
+					if (u != null) movers.put(u, u.pos());
+				}
 			}
 			for (java.util.Map.Entry<Unit, Vec3> e : movers.entrySet()) {
 				e.getKey().aiIgnore = true;
@@ -594,7 +697,9 @@ public final class MatchManager {
 				}
 				e.getKey().orderMove(dest, false);
 			}
-			testShip = m.spawnUnit(hearth, UnitType.AIRSHIP, hb.add(-6, 0, -6));
+			Vec3 hb = hearth == null ? null : hearth.basePos.add(0, 0, -16);
+			testShip = hearth == null ? null : m.spawnUnit(hearth, UnitType.AIRSHIP, hb.add(-6, 0, -6));
+			if (hearth != null)
 			for (int i = 0; i < 2; i++) {
 				Unit p = m.spawnUnit(hearth, UnitType.MILITIA, hb.add(-6 + i * 2, 0, -3));
 				if (p != null) testPassengers.add(p);
@@ -608,10 +713,9 @@ public final class MatchManager {
 			// a gate right where the passing zombie will walk
 			double x = 0, z = 0;
 			int n = 0;
-			for (Unit u : hearth.units) if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) { x += u.pos().x; z += u.pos().z; n++; }
+			if (hearth != null) for (Unit u : hearth.units) if (u.type == UnitType.MILITIA || u.type == UnitType.CROSSBOWMAN) { x += u.pos().x; z += u.pos().z; n++; }
 			if (n > 0) {
-				hearth.shards += 400;
-				blight.shards += 400;
+				for (Faction f : fs) f.shards += 400;
 				int gx = (int) Math.floor(x / n), gz = (int) Math.floor(z / n) + 8;
 				gatePlaced = m.placeWall(hearth, BuildingType.GATE, gx - 2, gz, gx + 2, gz) > 0;
 				LightVsBlight.LOGGER.info("LVB SELFTEST: test gate placed={}", gatePlaced);
@@ -658,11 +762,11 @@ public final class MatchManager {
 		}
 		int ripe = 0;
 		for (StarshardField field : m.fields) ripe += field.ripeCount();
-		for (Unit u : m.faction(Side.HEARTH).units) {
-			if (u.type != UnitType.COPPER_GOLEM) continue;
-			Building depot = m.nearestDepot(m.faction(Side.HEARTH), u.pos());
+		for (Faction hf : m.factions()) for (Unit u : hf.units) {
+			if (u.type.role != UnitType.Role.HARVESTER) continue;
+			Building depot = m.nearestDepot(hf, u.pos());
 			if (depot != null && u == firstGolem(m)) sb.append(" | depot ").append((int) depot.centerX() - m.x0).append(',').append((int) depot.centerZ() - m.z0);
-			sb.append(" | golem ").append(u.order).append(" carry=").append(u.carry)
+			sb.append(" | ").append(u.type == UnitType.COPPER_GOLEM ? "golem " : "hauler ").append(u.order).append(" carry=").append(u.carry)
 					.append(" field=").append(u.harvestTarget == null ? "-" : u.harvestTarget.index)
 					.append(" idx=").append(u.harvestIndex)
 					.append(" pos=").append((int) u.pos().x - m.x0).append(',').append((int) u.pos().y).append(',').append((int) u.pos().z - m.z0)
@@ -674,7 +778,7 @@ public final class MatchManager {
 	}
 
 	private static Unit firstGolem(Match m) {
-		for (Unit u : m.faction(Side.HEARTH).units) if (u.type == UnitType.COPPER_GOLEM) return u;
+		for (Faction f : m.factions()) for (Unit u : f.units) if (u.type.role == UnitType.Role.HARVESTER) return u;
 		return null;
 	}
 

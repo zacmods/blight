@@ -65,6 +65,37 @@ public enum UnitType {
 	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 420, 26, 3.0, 40, 0.30, 16, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
 			"Super-unit from the Deep Dark. Only one at a time."),
 
+
+	// ---------------- Nether (v0.16) ----------------
+	EMBER_CORE(Side.NETHER, "Ember Core", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
+			"Deploy it (G) to raise the Great Portal, the Nether's construction yard."),
+	STRIDER_HAULER(Side.NETHER, "Strider Hauler", () -> EntityTypes.STRIDER, null, 150, 12, 90, 0, 0, 0, 0.36, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
+			"Harvester. Carries Starshard to the Great Portal or a Bastion Vault. Sturdy, and it never turns zombified."),
+	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 70, 7, 36, 5, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
+			"Cheap golden-sword infantry. Turns zombified (and fights for nobody) after a minute off netherrack."),
+	PIGLIN_CROSSBOW(Side.NETHER, "Piglin Crossbow", () -> EntityTypes.PIGLIN, null, 100, 8, 30, 4, 12, 30, 0.29, 14, BuildingType.BASTION, Role.FIGHTER, 1,
+			"Crossbow infantry. Turns zombified after a minute off netherrack."),
+	PIGLIN_BRUTE(Side.NETHER, "Piglin Brute", () -> EntityTypes.PIGLIN_BRUTE, null, 250, 12, 110, 11, 2.6, 24, 0.30, 14, BuildingType.BASTION, Role.FIGHTER, 2,
+			"Heavy axe infantry. Turns zombified after a minute off netherrack."),
+	HOGLIN(Side.NETHER, "Hoglin", () -> EntityTypes.HOGLIN, null, 200, 10, 80, 8, 2.6, 22, 0.40, 14, BuildingType.HOGLIN_PEN, Role.FIGHTER, 2,
+			"Fast beast whose tusks throw enemies back. Turns into a Zoglin (and fights for nobody) after a minute off netherrack."),
+	MAGMA_CUBE(Side.NETHER, "Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 120, 8, 60, 6, 2.4, 24, 0.30, 12, BuildingType.HOGLIN_PEN, Role.FIGHTER, 1,
+			"Bouncing tank that splits into two small cubes when it dies. Never zombifies."),
+	MAGMA_SPLIT(Side.NETHER, "Small Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 18, 3, 2.0, 18, 0.34, 10, null, Role.FIGHTER, 0,
+			"Half of a Magma Cube."),
+	WITHER_SKELETON(Side.NETHER, "Wither Skeleton", () -> EntityTypes.WITHER_SKELETON, null, 300, 14, 90, 12, 2.6, 24, 0.30, 14, BuildingType.FORTRESS, Role.FIGHTER, 2,
+			"Elite swordsman: its hits wither. Never zombifies."),
+	BLAZE(Side.NETHER, "Blaze", () -> EntityTypes.BLAZE, null, 225, 12, 40, 5, 11, 26, 0.30, 16, BuildingType.FORTRESS, Role.FIGHTER, 1,
+			"Hovering fire-thrower: flies over walls and sets what it hits alight. Hurt by water."),
+	GHAST(Side.NETHER, "Ghast", () -> EntityTypes.GHAST, null, 650, 24, 160, 22, 22, 80, 0.22, 24, BuildingType.GHAST_ROOST, Role.FIGHTER, 4,
+			"Air artillery: fireballs that burst over a wide area and wreck buildings."),
+
+	// ---------------- turned (neutral) ----------------
+	ZOMBIFIED_PIGLIN(Side.NEUTRAL, "Zombified Piglin", () -> EntityTypes.ZOMBIFIED_PIGLIN, null, 0, 0, 36, 5, 2.4, 20, 0.28, 12, null, Role.FIGHTER, 1,
+			"A piglin that stayed too long off netherrack: it fights anyone near it, for nobody."),
+	ZOGLIN(Side.NEUTRAL, "Zoglin", () -> EntityTypes.ZOGLIN, null, 0, 0, 80, 8, 2.6, 22, 0.36, 12, null, Role.FIGHTER, 2,
+			"A hoglin that stayed too long off netherrack: it fights anyone near it, for nobody."),
+
 	// ---------------- Neutral: pillager outpost guards, hired as mercenaries ----------------
 	PILLAGER(Side.NEUTRAL, "Pillager", () -> EntityTypes.PILLAGER, null, 100, 0, 32, 5, 12, 30, 0.30, 16, null, Role.FIGHTER, 1,
 			"Crossbow raider from a pillager outpost. Hire them where you hold an outpost; they fight for you for 3 minutes."),
@@ -123,7 +154,7 @@ public enum UnitType {
 
 	public boolean canBeLoaded() {
 		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER
-				&& this != RAVAGER && this != CAMEL_RIDER && this != SKELETON_HORSEMAN;
+				&& this != RAVAGER && this != CAMEL_RIDER && this != SKELETON_HORSEMAN && side != Side.NETHER;
 	}
 
 	public boolean isGolem() {
@@ -132,17 +163,24 @@ public enum UnitType {
 
 	/** Flyers ignore terrain: they're moved directly instead of pathfinding. */
 	public boolean isFlyer() {
-		return this == PHANTOM || this == AIRSHIP;
+		return this == PHANTOM || this == AIRSHIP || this == BLAZE || this == GHAST;
 	}
 
 	/** Size multiplier (vanilla scale attribute). */
 	public double scale() {
-		return this == SIEGE_GOLEM ? 2.0 : 1.0;
+		return switch (this) {
+			case SIEGE_GOLEM -> 2.0;
+			case EMBER_CORE -> 3.2; // magma cubes come at their smallest size: the scale makes them
+			case MAGMA_CUBE -> 2.4;
+			case MAGMA_SPLIT -> 1.3;
+			case GHAST -> 0.7;
+			default -> 1.0;
+		};
 	}
 
 	/** Splash radius for area attacks (0 = single target). */
 	public double splash() {
-		return this == SIEGE_GOLEM ? 3.0 : 0;
+		return this == SIEGE_GOLEM || this == GHAST ? 3.0 : 0;
 	}
 
 	/** Only trainable at night. */
@@ -161,6 +199,16 @@ public enum UnitType {
 	/** Pillager outpost units: guards there, mercenaries when hired. */
 	public boolean isRaider() {
 		return this == PILLAGER || this == VINDICATOR || this == RAVAGER;
+	}
+
+	/** Piglins and hoglins turn zombified after too long off netherrack. */
+	public boolean zombifies() {
+		return this == PIGLIN || this == PIGLIN_CROSSBOW || this == PIGLIN_BRUTE || this == HOGLIN;
+	}
+
+	/** Moved by hopping (slimes): steered each tick. */
+	public boolean isSlime() {
+		return this == MAGMA_CUBE || this == MAGMA_SPLIT || this == EMBER_CORE;
 	}
 
 	/** Mounted units: the mob is the mount, the riders are cosmetic (see Match.mountRiders). */

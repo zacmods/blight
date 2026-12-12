@@ -84,7 +84,7 @@ public final class Structures {
 	/** A building's blocks in its faction's look at a tech level (see Tech): same positions, different materials. */
 	public static List<Placement> template(BuildingType type, Side side, int level) {
 		List<Placement> base = template(type);
-		if (side != Side.HEARTH && side != Side.BLIGHT) return base;
+		if (side == Side.NEUTRAL) return base;
 		List<Placement> out = new ArrayList<>(base.size());
 		for (Placement p : base) out.add(new Placement(p.dx(), p.dy(), p.dz(), styled(type, side, level, p.state())));
 		return out;
@@ -132,6 +132,22 @@ public final class Structures {
 				// Redstone: copper roofs and redstone lamps
 				if (is(s, Blocks.DEEPSLATE_TILES) || is(s, Blocks.BRICKS)) s = st(Blocks.CUT_COPPER.weathering().unaffected());
 				else if (is(s, Blocks.GLOWSTONE)) s = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true);
+			}
+			return s;
+		}
+		if (side == Side.NETHER) {
+			// base templates show the Fortress level: Wastes is cruder (netherrack, wart), Soul Valley darker (blackstone, soul fire)
+			if (level == 0) {
+				if (is(s, Blocks.NETHER_BRICKS)) return st(Blocks.NETHERRACK);
+				if (is(s, Blocks.RED_NETHER_BRICKS)) return st(Blocks.NETHER_WART_BLOCK);
+				if (is(s, Blocks.POLISHED_BLACKSTONE_BRICKS)) return st(Blocks.BLACKSTONE);
+				return s;
+			}
+			if (level >= 2) {
+				if (is(s, Blocks.NETHER_BRICKS)) return st(Blocks.POLISHED_BLACKSTONE_BRICKS);
+				if (is(s, Blocks.RED_NETHER_BRICKS)) return st(Blocks.CRYING_OBSIDIAN);
+				if (is(s, Blocks.SHROOMLIGHT)) return st(Blocks.SOUL_LANTERN);
+				if (is(s, Blocks.NETHERRACK)) return st(Blocks.SOUL_SOIL);
 			}
 			return s;
 		}
@@ -280,12 +296,102 @@ public final class Structures {
 				t.corners(2, 3, Blocks.CUT_COPPER.weathering().unaffected());
 				t.set(0, 4, 0, Blocks.LIGHTNING_ROD.weathering().unaffected()).set(4, 4, 4, Blocks.LIGHTNING_ROD.weathering().unaffected());
 			}
+			case WELL -> {
+				t.floor(Blocks.COBBLESTONE);
+				t.walls(0, 1, 0, 2, 1, 2, Blocks.MOSSY_COBBLESTONE);
+				t.put(1, 1, 1, Blocks.WATER.defaultBlockState());
+				t.corners(2, 3, Blocks.OAK_FENCE);
+				t.fill(0, 4, 0, 2, 4, 2, Blocks.SPRUCE_SLAB);
+			}
 			case BEACON_LANCE -> {
 				t.floor(Blocks.POLISHED_ANDESITE);
 				t.fill(1, 1, 1, 3, 1, 3, Blocks.IRON_BLOCK);
 				t.set(2, 2, 2, Blocks.BEACON);
 				t.corners(1, 3, Blocks.CUT_COPPER.weathering().unaffected());
 				t.set(0, 4, 0, Blocks.END_ROD).set(4, 4, 0, Blocks.END_ROD).set(0, 4, 4, Blocks.END_ROD).set(4, 4, 4, Blocks.END_ROD);
+			}
+			case GREAT_PORTAL -> {
+				t.floor(Blocks.NETHER_BRICKS);
+				t.fill(1, 1, 3, 5, 1, 3, Blocks.OBSIDIAN);
+				t.fill(1, 2, 3, 1, 5, 3, Blocks.OBSIDIAN);
+				t.fill(5, 2, 3, 5, 5, 3, Blocks.OBSIDIAN);
+				t.fill(1, 6, 3, 5, 6, 3, Blocks.OBSIDIAN);
+				t.fill(2, 2, 3, 4, 5, 3, Blocks.STAINED_GLASS.purple());
+				t.set(1, 6, 3, Blocks.CRYING_OBSIDIAN).set(5, 6, 3, Blocks.CRYING_OBSIDIAN);
+				t.corners(1, 3, Blocks.NETHER_BRICK_FENCE);
+				t.set(0, 4, 0, Blocks.SHROOMLIGHT).set(6, 4, 0, Blocks.SHROOMLIGHT).set(0, 4, 6, Blocks.SHROOMLIGHT).set(6, 4, 6, Blocks.SHROOMLIGHT);
+				t.fill(1, 1, 1, 2, 1, 1, Blocks.RED_NETHER_BRICKS).fill(4, 1, 5, 5, 1, 5, Blocks.RED_NETHER_BRICKS);
+			}
+			case PORTAL -> {
+				t.floor(Blocks.NETHER_BRICKS);
+				t.fill(0, 1, 1, 2, 1, 1, Blocks.OBSIDIAN);
+				t.fill(0, 2, 1, 0, 3, 1, Blocks.OBSIDIAN);
+				t.fill(2, 2, 1, 2, 3, 1, Blocks.OBSIDIAN);
+				t.fill(0, 4, 1, 2, 4, 1, Blocks.OBSIDIAN);
+				t.set(1, 2, 1, Blocks.STAINED_GLASS.purple()).set(1, 3, 1, Blocks.STAINED_GLASS.purple());
+			}
+			case BASTION_VAULT -> {
+				t.floor(Blocks.POLISHED_BLACKSTONE_BRICKS);
+				t.walls(0, 1, 0, 4, 2, 4, Blocks.BLACKSTONE);
+				t.fill(1, 1, 1, 3, 1, 3, Blocks.GOLD_BLOCK);
+				t.set(2, 2, 2, Blocks.GILDED_BLACKSTONE);
+				t.set(2, 1, 4, Blocks.AIR).set(2, 2, 4, Blocks.AIR);
+				t.fill(0, 3, 0, 4, 3, 4, Blocks.POLISHED_BLACKSTONE_BRICKS);
+				t.set(2, 4, 2, Blocks.SHROOMLIGHT);
+			}
+			case BASTION -> {
+				t.floor(Blocks.BLACKSTONE);
+				t.walls(0, 1, 0, 6, 3, 6, Blocks.POLISHED_BLACKSTONE_BRICKS);
+				t.corners(1, 5, Blocks.BASALT);
+				t.set(3, 1, 6, Blocks.AIR).set(3, 2, 6, Blocks.AIR);
+				t.set(0, 2, 3, Blocks.GILDED_BLACKSTONE).set(6, 2, 3, Blocks.GILDED_BLACKSTONE);
+				t.fill(0, 4, 0, 6, 4, 6, Blocks.BLACKSTONE);
+				t.set(3, 5, 3, Blocks.GOLD_BLOCK);
+				t.set(1, 1, 1, Blocks.RED_NETHER_BRICKS).set(5, 1, 1, Blocks.RED_NETHER_BRICKS);
+			}
+			case HOGLIN_PEN -> {
+				t.floor(Blocks.NETHERRACK);
+				t.walls(0, 1, 0, 6, 1, 6, Blocks.CRIMSON_FENCE);
+				t.set(3, 1, 6, Blocks.AIR);
+				t.corners(1, 3, Blocks.CRIMSON_STEM);
+				t.fill(1, 1, 1, 2, 1, 1, Blocks.NETHER_WART_BLOCK);
+				t.set(5, 1, 1, Blocks.SHROOMLIGHT);
+				t.fill(0, 4, 0, 6, 4, 2, Blocks.CRIMSON_SLAB);
+			}
+			case BRAZIER -> {
+				t.floor(Blocks.NETHER_BRICKS);
+				t.fill(0, 1, 0, 2, 1, 2, Blocks.NETHER_BRICKS);
+				t.set(1, 2, 1, Blocks.NETHER_BRICK_FENCE).set(1, 3, 1, Blocks.NETHER_BRICK_FENCE);
+				t.set(1, 4, 1, Blocks.MAGMA_BLOCK);
+				t.set(0, 2, 0, Blocks.NETHER_BRICK_FENCE).set(2, 2, 2, Blocks.NETHER_BRICK_FENCE);
+				t.set(0, 2, 2, Blocks.SHROOMLIGHT).set(2, 2, 0, Blocks.SHROOMLIGHT);
+			}
+			case FORTRESS -> {
+				t.floor(Blocks.NETHER_BRICKS);
+				t.walls(0, 1, 0, 6, 4, 6, Blocks.NETHER_BRICKS);
+				t.set(0, 2, 3, Blocks.NETHER_BRICK_FENCE).set(6, 2, 3, Blocks.NETHER_BRICK_FENCE).set(3, 2, 0, Blocks.NETHER_BRICK_FENCE);
+				t.set(3, 1, 6, Blocks.AIR).set(3, 2, 6, Blocks.AIR);
+				t.corners(1, 6, Blocks.RED_NETHER_BRICKS);
+				t.fill(0, 5, 0, 6, 5, 6, Blocks.NETHER_BRICK_SLAB);
+				t.set(3, 6, 3, Blocks.WITHER_SKELETON_SKULL);
+				t.set(1, 1, 1, Blocks.SOUL_SAND).set(5, 1, 5, Blocks.SOUL_SAND);
+			}
+			case GHAST_ROOST -> {
+				t.floor(Blocks.POLISHED_BASALT);
+				t.corners(1, 7, Blocks.BASALT);
+				t.fill(0, 7, 0, 6, 7, 0, Blocks.BONE_BLOCK).fill(0, 7, 6, 6, 7, 6, Blocks.BONE_BLOCK);
+				t.fill(0, 7, 1, 0, 7, 5, Blocks.BONE_BLOCK).fill(6, 7, 1, 6, 7, 5, Blocks.BONE_BLOCK);
+				t.fill(2, 1, 2, 4, 1, 4, Blocks.SOUL_SAND);
+				t.set(3, 2, 3, Blocks.SOUL_CAMPFIRE);
+				t.set(0, 8, 0, Blocks.SHROOMLIGHT).set(6, 8, 6, Blocks.SHROOMLIGHT);
+			}
+			case WITHER_ALTAR -> {
+				t.floor(Blocks.SOUL_SOIL);
+				t.corners(1, 3, Blocks.CHISELED_POLISHED_BLACKSTONE);
+				t.set(2, 1, 2, Blocks.SOUL_SAND).set(2, 2, 2, Blocks.SOUL_SAND).set(1, 2, 2, Blocks.SOUL_SAND).set(3, 2, 2, Blocks.SOUL_SAND);
+				// two skulls, not three: a full wither pattern could summon a real Wither
+				t.set(1, 3, 2, Blocks.WITHER_SKELETON_SKULL).set(3, 3, 2, Blocks.WITHER_SKELETON_SKULL);
+				t.set(0, 4, 0, Blocks.SOUL_LANTERN).set(4, 4, 4, Blocks.SOUL_LANTERN);
 			}
 			case HEART -> {
 				t.floor(Blocks.DEEPSLATE);

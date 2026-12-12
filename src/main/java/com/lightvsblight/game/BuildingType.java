@@ -32,6 +32,8 @@ public enum BuildingType {
 	BEACON_LANCE(Side.HEARTH, "Beacon Lance", 2500, 30, 5, 5, 1200, -150, 0, 0, 0, 0, 0, true,
 			"Superweapon. Calls an orbital beacon beam down on a target."),
 
+	WELL(Side.HEARTH, "Well", 250, 10, 3, 3, 400, -10, 0, 0, 0, 0, 0, true,
+			"Water against fire: holds back netherrack and puts out burning within 12 blocks, and hurts Nether units there."),
 	// ---------------- Blight ----------------
 	HEART(Side.BLIGHT, "The Heart", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
 			"Construction yard. Spreads creep around it."),
@@ -54,7 +56,27 @@ public enum BuildingType {
 	DEEP_SHRIEKER(Side.BLIGHT, "Deep Shrieker", 1200, 20, 5, 5, 900, 0, 0, 0, 0, 0, 0, true,
 			"Calls up a Warden from the Deep Dark (one at a time)."),
 	ECLIPSE_ALTAR(Side.BLIGHT, "Eclipse Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
-			"Superweapon. Forces night and snuffs out every Hearth light in the target area.");
+			"Superweapon. Forces night and snuffs out every Hearth light in the target area."),
+
+	// ---------------- Nether (v0.16) ----------------
+	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
+			"Construction yard. Spreads netherrack and sends out Strider Haulers; they can deliver Starshard here."),
+	PORTAL(Side.NETHER, "Portal", 250, 8, 3, 3, 350, 0, 0, 11, 0, 0, 0, true,
+			"Spreads netherrack and joins the portal network: your units walking somewhere far step through whichever portal saves them the walk."),
+	BASTION_VAULT(Side.NETHER, "Bastion Vault", 500, 14, 5, 5, 800, 0, 0, 0, 0, 0, 0, true,
+			"Strider Haulers deliver Starshard here (and get a new Strider Hauler when it's built)."),
+	BASTION(Side.NETHER, "Bastion", 400, 12, 7, 7, 800, 0, 0, 0, 0, 0, 0, true,
+			"Trains Piglins, Piglin Crossbows and (Fortress level) Piglin Brutes."),
+	HOGLIN_PEN(Side.NETHER, "Hoglin Pen", 450, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,
+			"Raises Hoglins and Magma Cubes."),
+	BRAZIER(Side.NETHER, "Blaze Brazier", 300, 10, 3, 3, 500, 0, 8, 0, 6, 13, 40, true,
+			"Defense: hurls fire at enemies. Its flames burn back creep around it."),
+	FORTRESS(Side.NETHER, "Nether Fortress", 800, 18, 7, 7, 1000, 0, 0, 0, 0, 0, 0, true,
+			"Trains Blazes and Wither Skeletons."),
+	GHAST_ROOST(Side.NETHER, "Ghast Roost", 1000, 20, 7, 7, 900, 0, 0, 0, 0, 0, 0, true,
+			"Raises Ghasts."),
+	WITHER_ALTAR(Side.NETHER, "Wither Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
+			"Superweapon. Calls the Wither down on a target: it bombards the area with withering skulls for 20 seconds.");
 
 	public final Side side;
 	public final String displayName;
@@ -110,12 +132,17 @@ public enum BuildingType {
 			case BROOD_NEST, BONE_SPIRE, SHRIEKER -> new BuildingType[]{GRAVEYARD};
 			case COVEN -> new BuildingType[]{BROOD_NEST, TAP};
 			case DEEP_SHRIEKER, ECLIPSE_ALTAR -> new BuildingType[]{COVEN};
+			case WELL -> new BuildingType[]{TOWN_HALL};
+			case PORTAL, BASTION_VAULT, BASTION, HOGLIN_PEN -> new BuildingType[]{GREAT_PORTAL};
+			case BRAZIER -> new BuildingType[]{BASTION};
+			case FORTRESS -> new BuildingType[]{BASTION, HOGLIN_PEN};
+			case GHAST_ROOST, WITHER_ALTAR -> new BuildingType[]{FORTRESS};
 			default -> new BuildingType[0];
 		};
 	}
 
 	public boolean isConstructionYard() {
-		return this == TOWN_HALL || this == HEART;
+		return this == TOWN_HALL || this == HEART || this == GREAT_PORTAL;
 	}
 
 	public boolean isProducer() {
@@ -131,7 +158,7 @@ public enum BuildingType {
 	}
 
 	public boolean isSuperweapon() {
-		return this == BEACON_LANCE || this == ECLIPSE_ALTAR;
+		return this == BEACON_LANCE || this == ECLIPSE_ALTAR || this == WITHER_ALTAR;
 	}
 
 	/** Research this building offers, or null. */
@@ -142,6 +169,16 @@ public enum BuildingType {
 			case TAP -> Research.GREEDY_ROOTS;
 			default -> null;
 		};
+	}
+
+	/** Hearth Wells: radius of water that holds back netherrack. */
+	public int wetRadius() {
+		return this == WELL ? 12 : 0;
+	}
+
+	/** Where Strider Haulers (and Copper Golems) may unload. */
+	public boolean isDepot() {
+		return this == DEPOT || this == BASTION_VAULT || this == GREAT_PORTAL;
 	}
 
 	public static BuildingType byName(String name) {

@@ -39,6 +39,12 @@ public class AiCommander {
 			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.SHRIEKER, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
+	private static final BuildingType[] NETHER_ORDER = {
+			BuildingType.BASTION, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BASTION_VAULT, BuildingType.BRAZIER,
+			BuildingType.PORTAL, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BRAZIER, BuildingType.BASTION, BuildingType.PORTAL,
+			BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
+			BuildingType.BASTION_VAULT, BuildingType.PORTAL};
+
 	public AiCommander(Match match, Faction f) {
 		this.match = match;
 		this.f = f;
@@ -83,6 +89,28 @@ public class AiCommander {
 		manageSites();
 		manageMercenaries();
 		manageStorm();
+		manageRain();
+	}
+
+	/** Hearth against the Nether: call the Rainstorm on a crowd of Nether units. */
+	private void manageRain() {
+		if (f.side != Side.HEARTH || f.level < Tech.RAIN_LEVEL || match.tick < f.rainReadyAt) return;
+		Faction enemy = f.enemy();
+		if (enemy == null || enemy.side != Side.NETHER) return;
+		Unit best = null;
+		int bestN = 3;
+		for (Unit u : enemy.units) {
+			if (!u.alive()) continue;
+			int n = 0;
+			for (Unit o : enemy.units) if (o.alive() && o.pos().distanceTo(u.pos()) < 12) n++;
+			if (n > bestN) {
+				bestN = n;
+				best = u;
+			}
+		}
+		if (best != null && match.rainstorm(f, best.pos()) == null) {
+			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: HEARTH Rainstorm on {} Nether units", bestN);
+		}
 	}
 
 	// ------------------------------------------------------------ tech levels
@@ -416,7 +444,13 @@ public class AiCommander {
 			return BuildingType.GENERATOR;
 		}
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
-		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : BLIGHT_ORDER;
+		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : f.side == Side.NETHER ? NETHER_ORDER : BLIGHT_ORDER;
+		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
+			// against fire: every other Lantern Tower becomes a Well
+			order = order.clone();
+			int lanterns = 0;
+			for (int i = 0; i < order.length; i++) if (order[i] == BuildingType.LANTERN_TOWER && lanterns++ % 2 == 0) order[i] = BuildingType.WELL;
+		}
 		int[] seen = new int[BuildingType.values().length];
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
@@ -461,7 +495,7 @@ public class AiCommander {
 		}
 		// order exhausted: keep adding defenses and production slowly
 		if (random.nextInt(4) == 0) {
-			BuildingType extra = f.side == Side.HEARTH ? BuildingType.LANTERN_TOWER : BuildingType.BONE_SPIRE;
+			BuildingType extra = f.side == Side.HEARTH ? BuildingType.LANTERN_TOWER : f.side == Side.NETHER ? BuildingType.BRAZIER : BuildingType.BONE_SPIRE;
 			if (f.canBuild(extra) && f.shards > 1500) return extra;
 		}
 		return null;
@@ -538,7 +572,14 @@ public class AiCommander {
 	private int[] findSpot(BuildingType type) {
 		Vec3 goal = f.basePos;
 		double maxR = 42;
-		if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
+		if (type == BuildingType.PORTAL && f.enemy() != null && f.enemy().basePos != null) {
+			// portals reach out: every other one toward a field, the rest toward the enemy (forward posts for the network)
+			StarshardField fieldGoal = nearestUnclaimedField();
+			Vec3 e = f.enemy().basePos;
+			goal = f.count(BuildingType.PORTAL) % 2 == 0 && fieldGoal != null ? Vec3.atCenterOf(fieldGoal.core)
+					: f.basePos.add(e.subtract(f.basePos).scale(0.5));
+			maxR = 60;
+		} else if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
 				|| (type == BuildingType.PYLON)) {
 			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null
 					? freeFieldForTap() : nearestUnclaimedField();
@@ -586,6 +627,14 @@ public class AiCommander {
 	/** Quick rejection before the full placement check. */
 	private boolean plausible(BuildingType type, int cx, int cz) {
 		if (f.side == Side.HEARTH) return type == BuildingType.TOWN_HALL || match.nearGrid(f, cx + 0.5, cz + 0.5);
+		if (f.side == Side.NETHER) {
+			if (match.territory.isWet(cx + 0.5, cz + 0.5)) return false;
+			return switch (type) {
+				case GREAT_PORTAL -> true;
+				case PORTAL -> match.groundNear(Side.NETHER, cx, cz, 3);
+				default -> match.territory.isRack(cx, cz);
+			};
+		}
 		if (match.territory.isLit(cx + 0.5, cz + 0.5)) return false;
 		return switch (type) {
 			case HEART -> true;
@@ -628,6 +677,10 @@ public class AiCommander {
 			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
 			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
+		if (f.side == Side.NETHER) {
+			int vaults = f.count(BuildingType.BASTION_VAULT);
+			if (f.countUnits(UnitType.STRIDER_HAULER) < Math.min(6, vaults * 2 + 2)) queue(UnitType.STRIDER_HAULER);
+		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
 		int reserve = 0;
@@ -647,11 +700,16 @@ public class AiCommander {
 				case WOLF, SNOW_GOLEM -> 2;
 				case IRON_GOLEM, ENDERMAN, CREEPER, LANCER, PHANTOM, SKELETON_HORSEMAN -> 3;
 				case CAMEL_RIDER -> 2;
+				case PIGLIN -> 5;
+				case PIGLIN_CROSSBOW -> 4;
+				case HOGLIN, MAGMA_CUBE, PIGLIN_BRUTE, WITHER_SKELETON, BLAZE -> 3;
+				case GHAST -> 2;
 				case SIEGE_GOLEM -> 2;
 				case CLERIC, WITCH, ENGINEER -> 1;
 				case WARDEN -> 2;
 				default -> 1;
 			};
+			if (t == UnitType.SNOW_GOLEM && f.enemy() != null && f.enemy().side == Side.NETHER) weight += 3; // snowballs against fire
 			if (t == UnitType.CLERIC && f.countUnits(UnitType.CLERIC) >= 3) continue;
 			if (t == UnitType.ENGINEER && f.countUnits(UnitType.ENGINEER) >= 2) continue;
 			if (t == UnitType.WITCH && f.countUnits(UnitType.WITCH) >= 3) continue;
@@ -716,11 +774,16 @@ public class AiCommander {
 		List<Unit> home = new ArrayList<>();
 		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u)) home.add(u);
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
-		boolean goodTime = f.side == Side.HEARTH ? !match.night : match.night;
+		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
 		if (!go) return;
 		Vec3 target = pickTarget();
 		if (target == null) return;
+		if (f.side == Side.NETHER && !portalNear(target, 70)) {
+			// piglins and hoglins would turn zombified on a long march: they stay home until a portal reaches out there
+			home.removeIf(u -> u.type.zombifies());
+			if (home.size() < 3) return;
+		}
 		// keep a few defenders home
 		int keep = Math.min(3, home.size() / 5);
 		for (int i = keep; i < home.size(); i++) {
@@ -730,7 +793,15 @@ public class AiCommander {
 		}
 		wave++;
 		nextWaveCheck = match.playTicks + 20 * difficulty.waveGapSeconds;
-		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : "The Blight is coming", "");
+		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : f.side == Side.NETHER ? "The Nether is coming"
+				: "The Blight is coming", "");
+	}
+
+	private boolean portalNear(Vec3 p, double r) {
+		for (Building b : f.buildings) {
+			if (!b.destroyed && b.complete && (b.type == BuildingType.PORTAL || b.type == BuildingType.GREAT_PORTAL) && b.distanceTo(p) <= r) return true;
+		}
+		return false;
 	}
 
 	private Vec3 pickTarget() {

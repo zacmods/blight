@@ -1,6 +1,7 @@
 package com.lightvsblight.game;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,17 +10,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Light vs. creep. Creep is real sculk laid over the terrain; we remember what was underneath so it can recede.
- * Light zones are circles around powered Hearth light sources; they stop creep and burn it back.
+ * The ground the sides claim. Creep (the Blight) is real sculk laid over the terrain, netherrack (the Nether, v0.16)
+ * real netherrack; we remember what was underneath so either can recede. Neither spreads over the other.
+ * Light zones (powered Hearth lights, Nether braziers: fire is light) stop creep and burn it back; wet zones (Hearth
+ * Wells, the Rainstorm) do the same to netherrack.
  */
 public class Territory {
-	public record CreepCell(int y, BlockState original) {}
+	public record CreepCell(int y, BlockState original, Side owner) {}
 
-	/** A circle that is spreading creep. Radius grows while it is connected to the Heart and shrinks when cut off. */
+	/** A circle that is spreading ground. Radius grows while it is connected to its yard and shrinks when cut off. */
 	public static final class CreepSource {
 		public final Building building;
 		public double radius = 1.5;
@@ -34,12 +38,18 @@ public class Territory {
 
 	public record DarkZone(double x, double z, double radius, int untilTick) {}
 
+	/** Rainstorm (Hearth power): a circle of rain until a tick. */
+	public record RainZone(double x, double z, double radius, int untilTick) {}
+
 	private final Match match;
 	private final Map<Long, CreepCell> creep = new HashMap<>();
 	private final List<Long> creepKeys = new ArrayList<>();
+	private final EnumMap<Side, Integer> counts = new EnumMap<>(Side.class);
 	private final Map<Building, CreepSource> sources = new HashMap<>();
 	private final List<LightZone> lights = new ArrayList<>();
+	private final List<LightZone> wets = new ArrayList<>();
 	public final List<DarkZone> darkZones = new ArrayList<>();
+	public final List<RainZone> rainZones = new ArrayList<>();
 	private final RandomSource random = RandomSource.create();
 
 	public Territory(Match match) {
@@ -50,25 +60,67 @@ public class Territory {
 		return ((long) x << 32) | (z & 0xFFFFFFFFL);
 	}
 
+	/** The block a side's ground is made of. */
+	public static Block groundBlock(Side side) {
+		return side == Side.NETHER ? Blocks.NETHERRACK : Blocks.SCULK;
+	}
+
+	/** Blight creep here. */
 	public boolean isCreep(int x, int z) {
-		return creep.containsKey(key(x, z));
+		CreepCell c = creep.get(key(x, z));
+		return c != null && c.owner() == Side.BLIGHT;
 	}
 
+	/** Nether netherrack here. */
+	public boolean isRack(int x, int z) {
+		CreepCell c = creep.get(key(x, z));
+		return c != null && c.owner() == Side.NETHER;
+	}
+
+	/** The side's own ground (creep or netherrack). */
+	public boolean isGround(Side side, int x, int z) {
+		CreepCell c = creep.get(key(x, z));
+		return c != null && c.owner() == side;
+	}
+
+	/** Blight creep cells (the creep income counts these). */
 	public int creepCount() {
-		return creep.size();
+		return counts.getOrDefault(Side.BLIGHT, 0);
 	}
 
-	/** True while a connected Heart Node's creep is still well short of its full size. */
+	public int groundCount(Side side) {
+		return counts.getOrDefault(side, 0);
+	}
+
+	/** True while a connected node's ground is still well short of its full size. */
 	public boolean stillSpreading(Faction f) {
 		for (CreepSource s : sources.values()) {
-			if (s.active && s.building.faction == f && s.building.type == BuildingType.HEART_NODE
+			if (s.active && s.building.faction == f && !s.building.type.isConstructionYard()
 					&& s.radius < s.building.type.creepRadius * 0.75) return true;
 		}
 		return false;
 	}
 
 	public boolean isLit(double x, double z) {
-		for (LightZone l : lights) {
+		return inAny(lights, x, z);
+	}
+
+	/** Water holds netherrack back here (a Well or the Rainstorm). */
+	public boolean isWet(double x, double z) {
+		if (inAny(wets, x, z)) return true;
+		return isRaining(x, z);
+	}
+
+	public boolean isRaining(double x, double z) {
+		for (RainZone r : rainZones) {
+			double dx = x - r.x(), dz = z - r.z();
+			if (dx * dx + dz * dz <= r.radius() * r.radius()) return true;
+		}
+		return false;
+	}
+
+	private static boolean inAny(List<LightZone> zones, double x, double z) {
+		for (LightZone l : zones) {
 			double dx = x - l.x(), dz = z - l.z();
 			if (dx * dx + dz * dz <= l.radius() * l.radius()) return true;
 		}
@@ -83,7 +135,7 @@ public class Territory {
 		return false;
 	}
 
-	/** Creep can't live on a dormant Starshard field. */
+	/** Ground can't live on a dormant Starshard field. */
 	public boolean isSuppressed(double x, double z) {
 		for (StarshardField f : match.fields) {
 			if (!f.isDormant(match.tick)) continue;
@@ -93,9 +145,16 @@ public class Territory {
 		return false;
 	}
 
+	/** Blight: inside one of its active creep circles. */
 	public boolean isFedByCreep(double x, double z) {
+		Faction blight = match.faction(Side.BLIGHT);
+		return blight != null && isFed(blight, x, z);
+	}
+
+	/** Inside one of the faction's active ground circles (its buildings there are fed). */
+	public boolean isFed(Faction f, double x, double z) {
 		for (CreepSource s : sources.values()) {
-			if (!s.active) continue;
+			if (!s.active || s.building.faction != f) continue;
 			double dx = x - s.building.centerX(), dz = z - s.building.centerZ();
 			if (dx * dx + dz * dz <= (s.radius + 1) * (s.radius + 1)) return true;
 		}
@@ -106,35 +165,35 @@ public class Territory {
 	public void tick(int tick) {
 		ServerLevel level = match.level;
 		darkZones.removeIf(d -> d.untilTick() < tick);
+		rainZones.removeIf(r -> r.untilTick() < tick);
 
-		// --- light zones from powered Hearth buildings
+		// --- light zones from powered Hearth lights and Nether braziers; wet zones from Hearth Wells
 		lights.clear();
+		wets.clear();
 		for (Building b : match.buildings) {
-			if (b.type.lightRadius <= 0 || !b.complete || !b.active) continue;
-			if (isDarkened(b.centerX(), b.centerZ())) continue;
-			lights.add(new LightZone(b.centerX(), b.centerZ(), b.type.lightRadius));
+			if (!b.complete || !b.active || b.destroyed) continue;
+			if (b.type.lightRadius > 0 && !isDarkened(b.centerX(), b.centerZ())) lights.add(new LightZone(b.centerX(), b.centerZ(), b.type.lightRadius));
+			if (b.type.wetRadius() > 0) wets.add(new LightZone(b.centerX(), b.centerZ(), b.type.wetRadius()));
 		}
 		// a village the Hearth holds keeps the creep away
 		for (Sites.Site s : match.sites.list) {
 			if (s.kind == Sites.Kind.VILLAGE && s.owner == Side.HEARTH) lights.add(new LightZone(s.center.getX() + 0.5, s.center.getZ() + 0.5, 12));
 		}
 
-		// --- creep sources: connected to the Heart through a chain of overlapping circles
+		// --- ground sources: connected to their yard through a chain of overlapping circles of the same faction
 		sources.keySet().removeIf(b -> b.destroyed);
 		for (Building b : match.buildings) {
 			if (b.type.creepRadius > 0 && !b.destroyed && b.complete) sources.computeIfAbsent(b, CreepSource::new);
 		}
-		List<CreepSource> roots = new ArrayList<>();
+		List<CreepSource> frontier = new ArrayList<>();
 		for (CreepSource s : sources.values()) {
-			s.active = false;
-			if (s.building.type == BuildingType.HEART) roots.add(s);
+			s.active = s.building.type.isConstructionYard();
+			if (s.active) frontier.add(s);
 		}
-		List<CreepSource> frontier = new ArrayList<>(roots);
-		for (CreepSource r : roots) r.active = true;
 		while (!frontier.isEmpty()) {
 			CreepSource cur = frontier.remove(frontier.size() - 1);
 			for (CreepSource s : sources.values()) {
-				if (s.active) continue;
+				if (s.active || s.building.faction != cur.building.faction) continue;
 				double dx = s.building.centerX() - cur.building.centerX();
 				double dz = s.building.centerZ() - cur.building.centerZ();
 				if (Math.sqrt(dx * dx + dz * dz) <= cur.radius + 6) {
@@ -151,67 +210,79 @@ public class Territory {
 		// --- spread
 		for (CreepSource s : sources.values()) {
 			if (!s.active || s.radius < 1) continue;
+			Side side = s.building.faction.side;
 			for (int i = 0; i < 10; i++) {
 				double ang = random.nextDouble() * Math.PI * 2;
 				double r = Math.sqrt(random.nextDouble()) * s.radius;
 				int x = (int) Math.floor(s.building.centerX() + Math.cos(ang) * r);
 				int z = (int) Math.floor(s.building.centerZ() + Math.sin(ang) * r);
-				tryCreep(level, x, z);
+				tryCreep(level, x, z, side);
 			}
 		}
 
-		// --- recede: creep outside every active circle, or inside light, burns away
-		int checks = Math.min(creepKeys.size(), 60);
+		// --- recede: ground outside every active circle of its side, or held back (light for creep, water for netherrack)
+		int checks = Math.min(creepKeys.size(), 80);
 		for (int i = 0; i < checks && !creepKeys.isEmpty(); i++) {
 			int idx = random.nextInt(creepKeys.size());
 			long k = creepKeys.get(idx);
 			int x = (int) (k >> 32);
 			int z = (int) k;
+			CreepCell cell = creep.get(k);
+			if (cell == null) continue;
 			boolean covered = false;
 			for (CreepSource s : sources.values()) {
-				if (s.radius <= 0) continue;
+				if (s.radius <= 0 || s.building.faction.side != cell.owner()) continue;
 				double dx = x + 0.5 - s.building.centerX(), dz = z + 0.5 - s.building.centerZ();
 				if (dx * dx + dz * dz <= s.radius * s.radius) {
 					covered = true;
 					break;
 				}
 			}
-			boolean lit = isLit(x + 0.5, z + 0.5);
-			if (!covered || lit || isSuppressed(x + 0.5, z + 0.5)) {
+			boolean held = cell.owner() == Side.NETHER ? isWet(x + 0.5, z + 0.5) : isLit(x + 0.5, z + 0.5);
+			if (!covered || held || isSuppressed(x + 0.5, z + 0.5)) {
 				revert(level, x, z, idx);
-				if (lit && random.nextInt(3) == 0) {
-					Fx.burst(level, ParticleTypes.WHITE_SMOKE, x + 0.5, creepY(x, z) + 1.1, z + 0.5, 2, 0.2, 0.01);
+				if (held && random.nextInt(3) == 0) {
+					Fx.burst(level, cell.owner() == Side.NETHER ? ParticleTypes.CLOUD : ParticleTypes.WHITE_SMOKE, x + 0.5, cell.y() + 1.1, z + 0.5, 2, 0.2, 0.01);
+				}
+			}
+		}
+		// netherrack smoulders
+		if (groundCount(Side.NETHER) > 0) {
+			for (int i = 0; i < 3; i++) {
+				long k = creepKeys.get(random.nextInt(creepKeys.size()));
+				CreepCell c = creep.get(k);
+				if (c != null && c.owner() == Side.NETHER) {
+					Fx.burst(level, random.nextInt(4) == 0 ? ParticleTypes.LAVA : ParticleTypes.SMALL_FLAME, (int) (k >> 32) + 0.5, c.y() + 1.05, (int) k + 0.5, 1, 0.3, 0.01);
 				}
 			}
 		}
 	}
 
-	private int creepY(int x, int z) {
-		CreepCell c = creep.get(key(x, z));
-		return c == null ? match.surfaceY(x, z) : c.y();
-	}
-
-	private void tryCreep(ServerLevel level, int x, int z) {
+	private void tryCreep(ServerLevel level, int x, int z, Side side) {
 		if (!match.inArena(x, z)) return;
 		long k = key(x, z);
-		if (creep.containsKey(k)) return;
-		if (isLit(x + 0.5, z + 0.5)) return;
+		if (creep.containsKey(k)) return; // neither ground spreads over the other
+		if (side == Side.NETHER ? isWet(x + 0.5, z + 0.5) : isLit(x + 0.5, z + 0.5)) return;
 		if (isSuppressed(x + 0.5, z + 0.5)) return;
 		if (match.isProtectedColumn(x, z)) return;
 		int y = match.groundBlockY(x, z);
 		BlockPos pos = new BlockPos(x, y, z);
 		BlockState state = level.getBlockState(pos);
 		if (state.isAir() || !state.getFluidState().isEmpty()) return;
-		if (state.is(Blocks.SCULK) || state.hasBlockEntity()) return;
-		creep.put(k, new CreepCell(y, state));
+		Block block = groundBlock(side);
+		if (state.is(Blocks.SCULK) || state.is(Blocks.NETHERRACK) || state.hasBlockEntity()) return;
+		creep.put(k, new CreepCell(y, state, side));
 		creepKeys.add(k);
-		level.setBlock(pos, Blocks.SCULK.defaultBlockState(), 3);
+		counts.merge(side, 1, Integer::sum);
+		level.setBlock(pos, block.defaultBlockState(), 3);
 		BlockPos above = pos.above();
 		BlockState aboveState = level.getBlockState(above);
 		if (!aboveState.isAir() && aboveState.canBeReplaced() && aboveState.getFluidState().isEmpty()) {
 			level.setBlock(above, Blocks.AIR.defaultBlockState(), 3);
 		}
-		if (random.nextInt(6) == 0) Fx.burst(level, ParticleTypes.SCULK_SOUL, x + 0.5, y + 1.2, z + 0.5, 1, 0.1, 0.02);
+		if (random.nextInt(6) == 0) {
+			Fx.burst(level, side == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL, x + 0.5, y + 1.2, z + 0.5, 1, 0.1, 0.02);
+		}
 	}
 
 	private void revert(ServerLevel level, int x, int z, int listIndex) {
@@ -221,8 +292,9 @@ public class Territory {
 		creepKeys.set(listIndex, creepKeys.get(last));
 		creepKeys.remove(last);
 		if (cell == null) return;
+		counts.merge(cell.owner(), -1, Integer::sum);
 		BlockPos pos = new BlockPos(x, cell.y(), z);
-		if (level.getBlockState(pos).is(Blocks.SCULK)) {
+		if (level.getBlockState(pos).is(groundBlock(cell.owner()))) {
 			level.setBlock(pos, cell.original(), 3);
 		}
 	}
@@ -233,18 +305,23 @@ public class Territory {
 		for (Map.Entry<Long, CreepCell> e : creep.entrySet()) {
 			long k = e.getKey();
 			BlockPos pos = new BlockPos((int) (k >> 32), e.getValue().y(), (int) k);
-			if (level.getBlockState(pos).is(Blocks.SCULK)) level.setBlock(pos, e.getValue().original(), 3);
+			if (level.getBlockState(pos).is(groundBlock(e.getValue().owner()))) level.setBlock(pos, e.getValue().original(), 3);
 		}
 		creep.clear();
 		creepKeys.clear();
+		counts.clear();
 	}
 
-	/** Forget creep cells inside a building footprint (the building replaced those blocks). */
+	/** Forget ground cells inside a building footprint (the building replaced those blocks). */
 	public void forgetArea(int minX, int minZ, int maxX, int maxZ) {
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
 				long k = key(x, z);
-				if (creep.remove(k) != null) creepKeys.remove(Long.valueOf(k));
+				CreepCell c = creep.remove(k);
+				if (c != null) {
+					creepKeys.remove(Long.valueOf(k));
+					counts.merge(c.owner(), -1, Integer::sum);
+				}
 			}
 		}
 	}

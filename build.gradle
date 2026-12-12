@@ -26,7 +26,7 @@ loom {
 		shotserver {
 			server()
 			name = "Shot Server"
-			vmArg "-Dlvb.shots=hearth"
+			vmArg "-Dlvb.shots=hearth:nether"
 			vmArg "-Dlvb.autopilot=true"
 			runDir "run-shots-server"
 		}

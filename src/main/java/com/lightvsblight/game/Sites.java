@@ -180,6 +180,14 @@ public class Sites {
 		return best;
 	}
 
+	/** Nether units near a village the Nether holds don't turn zombified. */
+	public boolean sheltered(Faction f, Vec3 p) {
+		for (Site s : list) {
+			if (s.kind == Kind.VILLAGE && s.owner == f.side && s.distanceTo(p) <= s.kind.radius + 4) return true;
+		}
+		return false;
+	}
+
 	public boolean canHire(Faction f) {
 		return outpostFor(f, null) != null;
 	}
@@ -357,7 +365,7 @@ public class Sites {
 
 	private void setFlag(Site s) {
 		if (s.flag == null) return;
-		Block b = s.owner == Side.HEARTH ? Blocks.WOOL.yellow() : s.owner == Side.BLIGHT ? Blocks.WOOL.purple()
+		Block b = s.owner == Side.HEARTH ? Blocks.WOOL.yellow() : s.owner == Side.BLIGHT ? Blocks.WOOL.purple() : s.owner == Side.NETHER ? Blocks.WOOL.red()
 				: s.kind == Kind.OUTPOST ? (s.ruinedBy == Side.BLIGHT ? Blocks.SCULK : s.ruinedBy != null ? Blocks.WOOL.black() : Blocks.WOOL.gray())
 				: Blocks.WOOL.white();
 		match.level.setBlock(s.flag, b.defaultBlockState(), 3);
@@ -432,21 +440,17 @@ public class Sites {
 			}
 		}
 
-		int hearth = 0, blight = 0;
+		java.util.EnumMap<Side, Integer> present = new java.util.EnumMap<>(Side.class);
 		boolean cleric = false;
 		for (Faction f : match.factions()) {
 			for (Unit u : f.units) {
 				if (!holds(u) || s.distanceTo(u.pos()) > s.kind.radius) continue;
-				if (f.side == Side.HEARTH) {
-					hearth++;
-					if (u.type == UnitType.CLERIC) cleric = true;
-				} else {
-					blight++;
-				}
+				present.merge(f.side, 1, Integer::sum);
+				if (u.type == UnitType.CLERIC) cleric = true;
 			}
 		}
-		s.contested = hearth > 0 && blight > 0;
-		Side taker = hearth > 0 && blight == 0 ? Side.HEARTH : blight > 0 && hearth == 0 ? Side.BLIGHT : null;
+		s.contested = present.size() > 1;
+		Side taker = present.size() == 1 ? present.keySet().iterator().next() : null;
 		if (s.kind == Kind.OUTPOST && (s.cleared || taker != Side.BLIGHT)) taker = null; // only the Blight consumes an outpost
 		if (s.kind == Kind.DEN && (s.cleared || taker != Side.HEARTH)) taker = null; // only the Hearth tames wolves
 		if (s.kind == Kind.VILLAGE && taker == Side.HEARTH && s.owner == Side.BLIGHT && !cleric) {
@@ -461,7 +465,7 @@ public class Sites {
 				s.capturing = taker;
 				s.progress = 0;
 			}
-			int n = taker == Side.HEARTH ? hearth : blight;
+			int n = present.get(taker);
 			s.progress += Math.min(1.6, 1 + 0.15 * (n - 1));
 			if (s.progress >= s.kind.seconds) capture(s, taker);
 		} else if (!s.contested && s.capturing != null) {
@@ -474,7 +478,7 @@ public class Sites {
 			owner.earn(VILLAGE_INCOME);
 			if (match.tick >= s.nextVolunteerTick && s.volunteers.size() < VILLAGE_VOLUNTEERS) {
 				s.nextVolunteerTick = match.tick + 20 * VOLUNTEER_SECONDS;
-				UnitType t = s.owner == Side.HEARTH ? UnitType.MILITIA : UnitType.ZOMBIE;
+				UnitType t = s.owner == Side.HEARTH ? UnitType.MILITIA : s.owner == Side.NETHER ? UnitType.PIGLIN : UnitType.ZOMBIE;
 				if (owner.pop() + t.pop <= Faction.POP_CAP) {
 					Unit u = match.spawnUnit(owner, t, s.pos().add(match.level.getRandom().nextDouble() * 4 - 2, 0, 3));
 					if (u != null) {
@@ -511,16 +515,22 @@ public class Sites {
 				spawnDecor(s, side == Side.BLIGHT);
 				s.nextVolunteerTick = match.tick + 20 * 20;
 				s.clericHintGiven = false;
-				if (side == Side.HEARTH) {
+				if (side == Side.NETHER) {
+					Fx.sound(level, s.pos(), SoundEvents.PIGLIN_CELEBRATE, 3f, 1.0f);
+					Fx.burst(level, ParticleTypes.FLAME, s.pos().add(0, 1, 0), 30, 3, 0.03);
+					match.announce(f, "Village taken: it barters with us, +1 Starshard a second, and piglins guard it (they're safe from turning there)",
+							"entity.piglin.celebrate");
+					if (enemy != null) match.announce(enemy, "The Nether has taken a village", "");
+				} else if (side == Side.HEARTH) {
 					Fx.sound(level, s.pos(), before == Side.BLIGHT ? SoundEvents.ZOMBIE_VILLAGER_CURE : SoundEvents.BELL_BLOCK, 3f, 1.0f);
 					match.announce(f, before == Side.BLIGHT ? "Village cured: it's ours again"
 							: "Village recruited: +1 Starshard a second, light against the creep, and volunteers to defend it", "block.bell.use");
-					match.announce(enemy, before == Side.BLIGHT ? "We've lost a village: the Hearth cured it" : "The Hearth has recruited a village", "");
+					if (enemy != null) match.announce(enemy, before == Side.BLIGHT ? "We've lost a village: the Hearth cured it" : "The Hearth has recruited a village", "");
 				} else {
 					Fx.sound(level, s.pos(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 3f, 0.8f);
 					Fx.burst(level, ParticleTypes.SCULK_SOUL, s.pos().add(0, 1, 0), 30, 3, 0.03);
 					match.announce(f, "Village infected: +1 Starshard a second, and its dead rise for us", "entity.zombie_villager.converted");
-					match.announce(enemy, before == Side.HEARTH ? "We've lost a village: the Blight infected it" : "The Blight has infected a village", "");
+					if (enemy != null) match.announce(enemy, before == Side.HEARTH ? "We've lost a village: the Blight infected it" : "The Blight has infected a village", "");
 				}
 			}
 			case OUTPOST -> {

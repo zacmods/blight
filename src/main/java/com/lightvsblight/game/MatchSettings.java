@@ -4,7 +4,27 @@ package com.lightvsblight.game;
  * How a skirmish is set up: chosen on the client's setup screen (or by /lvb skirmish) and fixed for the match.
  * Travels to the server as a short "key=value;..." string.
  */
-public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests, float speed) {
+public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests, float speed,
+		Side enemy) {
+
+	/** Older callers: the usual opponent. */
+	public MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests, float speed) {
+		this(side, difficulty, dayLength, startShards, fog, forests, speed, side.defaultEnemy());
+	}
+
+	/** The two sides of the match, west base first (the lower enum order). */
+	public Side[] sides() {
+		Side e = enemy == null || enemy == side || enemy == Side.NEUTRAL ? side.defaultEnemy() : enemy;
+		return side.ordinal() < e.ordinal() ? new Side[]{side, e} : new Side[]{e, side};
+	}
+
+	public Side opponent() {
+		return enemy == null || enemy == side || enemy == Side.NEUTRAL ? side.defaultEnemy() : enemy;
+	}
+
+	public MatchSettings withEnemy(Side e) {
+		return new MatchSettings(side, difficulty, dayLength, startShards, fog, forests, speed, e);
+	}
 
 	/**
 	 * What the AI gets at each level. Income and speed multiply what the AI side earns and how fast it builds, trains
@@ -102,7 +122,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	}
 
 	public MatchSettings withSpeed(float s) {
-		return new MatchSettings(side, difficulty, dayLength, startShards, fog, forests, snapSpeed(s));
+		return new MatchSettings(side, difficulty, dayLength, startShards, fog, forests, snapSpeed(s), enemy);
 	}
 
 	public static MatchSettings defaults(Side side) {
@@ -110,12 +130,12 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	}
 
 	public MatchSettings withSide(Side s) {
-		return new MatchSettings(s, difficulty, dayLength, startShards, fog, forests, speed);
+		return new MatchSettings(s, difficulty, dayLength, startShards, fog, forests, speed, enemy == s ? s.defaultEnemy() : enemy);
 	}
 
 	public String encode() {
 		return "side=" + side.name() + ";difficulty=" + difficulty.name() + ";day=" + dayLength.name() + ";shards=" + startShards
-				+ ";fog=" + fog + ";forests=" + forests.name() + ";speed=" + speed;
+				+ ";fog=" + fog + ";forests=" + forests.name() + ";speed=" + speed + ";enemy=" + opponent().name();
 	}
 
 	/** Reads an encoded string; anything missing or unknown keeps its default. */
@@ -128,6 +148,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		boolean fog = d.fog;
 		Forests forests = d.forests;
 		float speed = d.speed;
+		Side enemy = null;
 		for (String part : s.split(";")) {
 			int eq = part.indexOf('=');
 			if (eq < 0) continue;
@@ -144,17 +165,19 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 					case "fog" -> fog = Boolean.parseBoolean(v);
 					case "forests" -> forests = Forests.valueOf(v.toUpperCase(java.util.Locale.ROOT));
 					case "speed" -> speed = snapSpeed(Float.parseFloat(v));
+					case "enemy" -> enemy = Side.byName(v);
 					default -> {}
 				}
 			} catch (IllegalArgumentException ignored) {
 			}
 		}
-		return new MatchSettings(side, diff, day, shards, fog, forests, speed);
+		if (enemy == null || enemy == side) enemy = side.defaultEnemy();
+		return new MatchSettings(side, diff, day, shards, fog, forests, speed, enemy);
 	}
 
 	/** One line for logs and the start announcement. */
 	public String summary() {
-		return difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "
+		return side.displayName + " vs " + opponent().displayName + ", " + difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "
 				+ (fog ? "on" : "off") + ", " + forests.label.toLowerCase(java.util.Locale.ROOT) + " forests, speed " + speed + "x";
 	}
 }
