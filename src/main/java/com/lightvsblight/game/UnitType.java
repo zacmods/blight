@@ -175,7 +175,7 @@ public enum UnitType {
 			case SIEGE_GOLEM -> 2.0;
 			case EMBER_CORE -> 3.2; // magma cubes come at their smallest size: the scale makes them
 			case EMBER_GLUTTON -> 1.8;
-			case MAGMA_CUBE -> 2.4;
+			case MAGMA_CUBE -> 1.9; // under a block wide: bigger cubes wedge between trees
 			case MAGMA_SPLIT -> 1.3;
 			case GHAST -> 0.7;
 			default -> 1.0;
