@@ -704,6 +704,7 @@ public class Unit {
 		mob.getNavigation().stop();
 	}
 
+	private int hopTimer;
 	private static java.lang.reflect.Method slimeSteer;
 	private static boolean slimeSteerLooked;
 
@@ -717,6 +718,14 @@ public class Unit {
 		double dx = mc.getWantedX() - mob.getX(), dz = mc.getWantedZ() - mob.getZ();
 		if (dx * dx + dz * dz < 0.04) return;
 		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
+		// vanilla magma cubes wait seconds between hops: we hop them ourselves, a short hop every half second
+		if (mob.onGround() && --hopTimer <= 0) {
+			double len = Math.sqrt(dx * dx + dz * dz);
+			double sp = mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.1;
+			mob.setDeltaMovement(dx / len * sp, 0.42, dz / len * sp);
+			mob.setYRot(yaw);
+			hopTimer = 10;
+		}
 		try {
 			if (!slimeSteerLooked) {
 				slimeSteerLooked = true;

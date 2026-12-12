@@ -69,7 +69,7 @@ public enum UnitType {
 	// ---------------- Nether (v0.16) ----------------
 	EMBER_CORE(Side.NETHER, "Ember Core", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
 			"Deploy it (G) to raise the Great Portal, the Nether's construction yard."),
-	STRIDER_HAULER(Side.NETHER, "Strider Hauler", () -> EntityTypes.STRIDER, null, 150, 12, 90, 0, 0, 0, 0.36, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
+	STRIDER_HAULER(Side.NETHER, "Strider Hauler", () -> EntityTypes.STRIDER, null, 150, 12, 90, 0, 0, 0, 0.48, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
 			"Harvester. Carries Starshard to the Great Portal or a Bastion Vault. Sturdy, and it never turns zombified."),
 	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 70, 7, 36, 5, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
 			"Cheap golden-sword infantry. Turns zombified (and fights for nobody) after a minute off netherrack."),

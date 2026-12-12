@@ -64,7 +64,7 @@ public enum BuildingType {
 	PORTAL(Side.NETHER, "Portal", 250, 8, 3, 3, 350, 0, 0, 11, 0, 0, 0, true,
 			"Spreads netherrack and joins the portal network: your units walking somewhere far step through whichever portal saves them the walk."),
 	BASTION_VAULT(Side.NETHER, "Bastion Vault", 500, 14, 5, 5, 800, 0, 0, 0, 0, 0, 0, true,
-			"Strider Haulers deliver Starshard here (and get a new Strider Hauler when it's built)."),
+			"Strider Haulers deliver Starshard here, and its piglins barter: +0.75 Starshard a second (up to three vaults). Comes with a Strider Hauler."),
 	BASTION(Side.NETHER, "Bastion", 400, 12, 7, 7, 800, 0, 0, 0, 0, 0, 0, true,
 			"Trains Piglins, Piglin Crossbows and (Fortress level) Piglin Brutes."),
 	HOGLIN_PEN(Side.NETHER, "Hoglin Pen", 450, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,

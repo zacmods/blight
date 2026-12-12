@@ -86,7 +86,7 @@ jobs:
           echo "eula=true" > run-selftest/eula.txt
           printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-selftest/server.properties
           timeout -k 30 900 ./gradlew runSelftest --console=plain --no-daemon -Plvb.seed=${{ matrix.seed }} > selftest.log 2>&1 || true
-          grep -E -A 25 "LVB SELFTEST|ERROR|Exception" selftest.log | grep -v "^\s*at java\." | head -150; grep -E -A1 "LVB STATUS|LVB AI" selftest.log | cut -c1-600 | head -80; echo "=== verdict"; grep -E "LVB SELFTEST (PASS|FAIL)|march check|speed check|LVB STUCK|LVB PERF|trees felled|SELFTEST SCORE|SELFTEST: site |SELFTEST final|sites changed hands|LVB AI: (HEARTH|BLIGHT) (took|cleared|hires|made contact|provoked|Storm)|base check|LVB TECH|SELFTEST: tech |storm check|outpost check|mercenary check" selftest.log | cut -c1-900 | tail -110
+          grep -E -A 25 "LVB SELFTEST|ERROR|Exception" selftest.log | grep -v "^\s*at java\." | head -150; grep -E -A1 "LVB STATUS|LVB AI" selftest.log | cut -c1-600 | head -80; echo "=== verdict"; grep -E "LVB SELFTEST (PASS|FAIL)|march check|speed check|LVB STUCK|LVB PERF|trees felled|SELFTEST SCORE|SELFTEST: site |SELFTEST final|sites changed hands|LVB AI: (HEARTH|BLIGHT) (took|cleared|hires|made contact|provoked|Storm)|base check|LVB TECH|SELFTEST: nether|portal check|SELFTEST: tech |storm check|outpost check|mercenary check" selftest.log | cut -c1-900 | tail -110
           grep -q "LVB SELFTEST PASS" selftest.log
       - name: Upload self-test log
         if: always()

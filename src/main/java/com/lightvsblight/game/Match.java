@@ -656,7 +656,10 @@ public class Match {
 				tap.faction.earn(e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)));
 			}
 		}
-		if (tick % 20 == 0) creepIncome();
+		if (tick % 20 == 0) {
+			creepIncome();
+			netherIncome();
+		}
 		if (tick % 20 == 0 && phase == Phase.PLAYING) sites.tick();
 		if (tick % 1200 == 0 && phase == Phase.PLAYING && server.overworld().isRaining()) holdWeather(); // someone made it rain
 		if (tick % 40 == 0) purgeStrays();
@@ -2172,6 +2175,18 @@ public class Match {
 	public static final double CREEP_PER_SHARD = 450.0;
 	/** Most the creep can earn per second, however far it spreads. */
 	public static final double CREEP_INCOME_CAP = 5.0;
+
+	/** Starshard a second each Bastion Vault earns by bartering (counted up to 3 vaults), and the Great Portal's own. */
+	public static final double VAULT_BARTER = 0.75, PORTAL_BARTER = 0.5;
+
+	/** The Nether's piglins barter: a small steady income from its vaults and the Great Portal (called once a second). */
+	private void netherIncome() {
+		Faction nether = faction(Side.NETHER);
+		if (nether == null || nether.constructionYard() == null) return;
+		int vaults = 0;
+		for (Building b : nether.buildings) if (b.type == BuildingType.BASTION_VAULT && b.complete && b.active && !b.destroyed) vaults++;
+		nether.earn(PORTAL_BARTER + VAULT_BARTER * Math.min(3, vaults));
+	}
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);

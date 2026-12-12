@@ -40,7 +40,7 @@ public class AiCommander {
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
 	private static final BuildingType[] NETHER_ORDER = {
-			BuildingType.BASTION, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BASTION_VAULT, BuildingType.BRAZIER,
+			BuildingType.BASTION, BuildingType.BASTION_VAULT, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BRAZIER,
 			BuildingType.PORTAL, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BRAZIER, BuildingType.BASTION, BuildingType.PORTAL,
 			BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
 			BuildingType.BASTION_VAULT, BuildingType.PORTAL};
