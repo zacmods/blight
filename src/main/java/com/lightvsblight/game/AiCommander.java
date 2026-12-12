@@ -432,6 +432,7 @@ public class AiCommander {
 		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR ? Tech.cost(f.side, f.level + 1) : 0;
 		if (next != null && f.shards >= next.cost + keep) {
 			f.shards -= next.cost;
+			f.noteSpent("buildings", next.cost);
 			f.building = next;
 			f.buildingProgress = 0;
 		}
@@ -670,6 +671,7 @@ public class AiCommander {
 				for (Building o : f.buildings) busy |= o.researching == r;
 				if (busy) continue;
 				f.shards -= r.cost;
+				f.noteSpent("research", r.cost);
 				b.researching = r;
 				b.researchProgress = 0;
 				break;
@@ -743,6 +745,7 @@ public class AiCommander {
 		}
 		if (best == null || best.queue.size() >= 2) return;
 		f.shards -= t.cost;
+		f.noteSpent("units", t.cost);
 		best.queue.add(t);
 	}
 

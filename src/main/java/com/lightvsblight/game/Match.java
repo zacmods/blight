@@ -600,6 +600,7 @@ public class Match {
 					}
 					if (u.type == UnitType.MAGMA_CUBE && u.mob.isDeadOrDying()) splitMagma(u);
 					if (u.mob.isDeadOrDying() && f.side != Side.BLIGHT && f != neutral) sculkCatalyst(u);
+					if (u.mob.isDeadOrDying()) f.unitsLost++;
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -992,6 +993,7 @@ public class Match {
 			return;
 		}
 		if (!f.spend(Tech.cost(f.side, f.level + 1))) return;
+		f.noteSpent("levels", Tech.cost(f.side, f.level + 1));
 		f.levelling = true;
 		f.levelProgress = 0;
 		announce(f, "Upgrading to " + Tech.name(f.side, f.level + 1), "");
@@ -1881,6 +1883,7 @@ public class Match {
 				break;
 			}
 			f.shards -= wallType.cost;
+			f.noteSpent("walls", wallType.cost);
 			place(f, wallType, c[0], c[1]);
 			placed++;
 		}

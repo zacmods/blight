@@ -620,6 +620,7 @@ public class Sites {
 		if (f.shards < band.cost) return "Not enough Starshard";
 		if (f.pop() + band.pop() > Faction.POP_CAP) return "Not enough room in your army";
 		f.shards -= band.cost;
+		f.noteSpent("mercenaries", band.cost);
 		Vec3 goal = target;
 		if (goal == null && f.enemy() != null) {
 			Building best = null;

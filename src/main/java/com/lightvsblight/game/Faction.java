@@ -63,6 +63,15 @@ public class Faction {
 		int whole = (int) earnCarry;
 		shards += whole;
 		earnCarry -= whole;
+		earned += whole;
+	}
+
+	/** Self-test bookkeeping: Starshard earned, and spent by kind. */
+	public int earned, unitsLost;
+	public final java.util.Map<String, Integer> spent = new java.util.TreeMap<>();
+
+	public void noteSpent(String what, int amount) {
+		spent.merge(what, amount, Integer::sum);
 	}
 
 	public boolean lowPower() {
