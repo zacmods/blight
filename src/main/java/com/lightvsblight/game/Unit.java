@@ -1132,6 +1132,10 @@ public class Unit {
 		if ((onCreep && faction.side != Side.BLIGHT) || (onRack && faction.side != Side.NETHER)) {
 			mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
 		}
+		if (type == UnitType.SNOW_GOLEM && onRack && match.tick % 20 == 0) {
+			mob.hurtServer(level, level.damageSources().onFire(), 1); // snow melts on netherrack
+			Fx.burst(level, ParticleTypes.FALLING_WATER, p.add(0, 1, 0), 3, 0.3, 0.01);
+		}
 		if (faction.side == Side.NETHER) {
 			if (onRack) {
 				mob.heal(1.0f);

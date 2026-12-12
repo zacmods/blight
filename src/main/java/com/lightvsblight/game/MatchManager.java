@@ -76,7 +76,7 @@ public final class MatchManager {
 	public static boolean fogOfWar = !Boolean.getBoolean("lvb.nofog");
 	private static ServerPlayer shotsPlayer;
 	private static int shotsDelay = -1;
-	private static final int[] peakBuildings = new int[2];
+	private static final int[] peakBuildings = new int[Side.values().length];
 	private static boolean sawTap;
 	private static Unit passerby;
 	private static Boolean initiativeOk;
@@ -122,7 +122,10 @@ public final class MatchManager {
 				Side side = Side.byName(parts[0]);
 				Side foe = parts.length > 1 ? Side.byName(parts[1]) : null;
 				if (side == null) side = Side.HEARTH;
-				String err = start(shotsPlayer, MatchSettings.defaults(side).withEnemy(foe != null && foe != side ? foe : side.defaultEnemy()));
+				// with a named opponent the fog is off, so the camera can show the enemy's base too
+				MatchSettings ms = foe == null || foe == side ? MatchSettings.defaults(side)
+						: new MatchSettings(side, MatchSettings.Difficulty.NORMAL, MatchSettings.DayLength.NORMAL, 2000, false, MatchSettings.Forests.THINNED, 1f, foe);
+				String err = start(shotsPlayer, ms);
 				LightVsBlight.LOGGER.info("LVB SHOTS: skirmish started {}", err == null ? "ok" : err);
 			}
 			if (current == null) return;
@@ -263,7 +266,7 @@ public final class MatchManager {
 					problems.append(f.side).append(" base is off the walkable region; ");
 				}
 			}
-			if (!sawTap) problems.append("BLIGHT never got a Tap running; ");
+			if (!sawTap && m.has(Side.BLIGHT)) problems.append("BLIGHT never got a Tap running; ");
 			if (m.sites.list.size() < 6) problems.append("only ").append(m.sites.list.size()).append(" of 6 sites were placed; ");
 			for (Sites.Site s : m.sites.list) {
 				// units hold a site from anywhere in its ring, so the ring must be mostly walkable ground
