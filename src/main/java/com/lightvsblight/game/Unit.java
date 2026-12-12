@@ -752,7 +752,9 @@ public class Unit {
 		if (dx * dx + dz * dz < 0.04) return;
 		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
 		// vanilla magma cubes wait seconds between hops: we hop them ourselves, a short hop every half second
-		if (mob.onGround() && --hopTimer <= 0) {
+		// (also hop when resting without "ground" under it, e.g. perched on leaf litter)
+		boolean resting = mob.onGround() || Math.abs(mob.getDeltaMovement().y) < 0.005;
+		if (resting && --hopTimer <= 0) {
 			double len = Math.sqrt(dx * dx + dz * dz);
 			double sp = mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.35;
 			mob.setDeltaMovement(dx / len * sp, 0.42, dz / len * sp);
@@ -801,6 +803,11 @@ public class Unit {
 	public void navigate(Vec3 to) {
 		if (type.isFlyer()) {
 			flyGoal = to;
+			return;
+		}
+		// a hopping cube can only plan a path from the ground (vanilla refuses mid-air): keep the old plan until it lands
+		if (type.isSlime() && !mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.01) {
+			if (lastLeg == null) lastLeg = to;
 			return;
 		}
 		boolean idle = mob.getNavigation().isDone();
