@@ -74,6 +74,10 @@ public final class MatchManager {
 	private static boolean gatePlaced;
 	private static Sites.Site testVillageH, testVillageB, testDen;
 	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
+	/** Tech check: the new mounted units and when the Storm Call test ran. */
+	private static final java.util.Map<Unit, Vec3> testRiders = new java.util.HashMap<>();
+	private static int stormTestAt = -1;
+	private static final java.util.List<Unit> stormCreepers = new java.util.ArrayList<>();
 	private static Vec3 marchGoal;
 	private static final java.util.List<Unit> testMercs = new java.util.ArrayList<>();
 
@@ -172,6 +176,7 @@ public final class MatchManager {
 		selftestSites(m);
 		selftestMarch(m);
 		selftestSpeed(m);
+		selftestTech(m);
 		selftestMercenaries(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
@@ -249,6 +254,28 @@ public final class MatchManager {
 					m.sites.captures, m.sites.hires, m.faction(Side.HEARTH).ai == null ? -1 : m.faction(Side.HEARTH).ai.siteSquadsSent,
 					m.faction(Side.BLIGHT).ai == null ? -1 : m.faction(Side.BLIGHT).ai.siteSquadsSent);
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
+			for (Faction f : m.factions()) {
+				StringBuilder when = new StringBuilder();
+				for (int l = 1; l <= f.level; l++) when.append(Tech.name(f.side, l)).append(" at ").append(f.levelReachedAt[l] / 20).append("s ");
+				int off = 0;
+				for (Unit u : f.units) {
+					if (!u.alive() || u.type.role == UnitType.Role.DEPLOYER) continue;
+					if (Math.abs(u.mob.getMaxHealth() - u.type.maxHp * f.hpMult()) > 0.6f) off++;
+				}
+				Building yard = f.constructionYard();
+				int match = 0, total = 0;
+				if (yard != null && yard.restyleAt < 0) {
+					for (Structures.Placement pl : yard.template) {
+						total++;
+						if (m.level.getBlockState(yard.origin.offset(pl.dx(), pl.dy(), pl.dz())) == pl.state()) match++;
+					}
+				}
+				LightVsBlight.LOGGER.info("LVB SELFTEST: tech {} level {} ({}) {}; units off their level's health {}; yard look {}/{}; charged creepers used {}",
+						f.side, f.level, Tech.name(f.side, f.level), when, off, match, total, f.side == Side.BLIGHT ? m.stormCalls : -1);
+				if (f.level == 0) problems.append(f.side).append(" never climbed a tech level; ");
+				if (off > 0) problems.append(off).append(' ').append(f.side).append(" units missed their tech-level health; ");
+				if (total > 0 && match < total * 0.8) problems.append(f.side).append(" base kept its old look (").append(match).append('/').append(total).append("); ");
+			}
 			if (Boolean.FALSE.equals(initiativeOk)) problems.append("idle militia ignored a zombie walking past; ");
 			if (!Boolean.TRUE.equals(dayNightOk)) problems.append("night didn't turn back into day with the world clock paused; ");
 			for (String p : unitProblems) problems.append(p).append("; ");
@@ -383,6 +410,78 @@ public final class MatchManager {
 			LightVsBlight.LOGGER.info("LVB SELFTEST: speed check, back to {} ticks/s, pause froze the game: {}, resumed: {}", rates.tickrate(), frozen,
 					!rates.isFrozen());
 			if (!frozen || rates.isFrozen() || Math.abs(rates.tickrate() - 20f) > 0.01f) unitProblems.add("pause or speed reset didn't work");
+		}
+	}
+
+	/**
+	 * Tech levels (v0.15): the AI climbs on its own; a Camel Rider and a Skeleton Horseman must carry their riders and
+	 * walk; once the Blight reaches Caves, Storm Call must charge two test creepers (and show the aura).
+	 */
+	private static void selftestTech(Match m) {
+		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
+		if (m.playTicks == 20 * 135 && hearth.basePos != null && blight.basePos != null) {
+			Vec3 c = m.center();
+			for (Faction f : new Faction[]{hearth, blight}) {
+				UnitType t = f == hearth ? UnitType.CAMEL_RIDER : UnitType.SKELETON_HORSEMAN;
+				Unit u = m.spawnUnit(f, t, f.basePos.add(-8, 0, 10));
+				if (u == null) {
+					unitProblems.add(t + " failed to spawn");
+					continue;
+				}
+				u.aiIgnore = true;
+				Vec3 dir = new Vec3(c.x - u.pos().x, 0, c.z - u.pos().z).normalize();
+				u.orderMove(u.pos().add(dir.scale(30)), false);
+				testRiders.put(u, u.pos());
+				float want = t.maxHp * f.hpMult();
+				LightVsBlight.LOGGER.info("LVB SELFTEST: tech check, {} spawned with {} riders, max health {} (want {}), {} level {}", t,
+						u.mob.getPassengers().size(), u.mob.getMaxHealth(), want, f.side, f.level);
+				int riders = t == UnitType.CAMEL_RIDER ? 2 : 1;
+				if (u.mob.getPassengers().size() != riders) unitProblems.add(t + " has " + u.mob.getPassengers().size() + " riders, not " + riders);
+				if (Math.abs(u.mob.getMaxHealth() - want) > 0.6f) unitProblems.add(t + " health " + u.mob.getMaxHealth() + " ignores the tech level (want " + want + ")");
+			}
+		}
+		if (m.playTicks == 20 * 175) {
+			for (java.util.Map.Entry<Unit, Vec3> e : testRiders.entrySet()) {
+				Unit u = e.getKey();
+				if (!u.alive()) {
+					LightVsBlight.LOGGER.info("LVB SELFTEST: tech check, {} died before the check", u.type);
+					continue;
+				}
+				double moved = Math.hypot(u.pos().x - e.getValue().x, u.pos().z - e.getValue().z);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: tech check, {} moved {} blocks, riders now {} {}", u.type, Math.round(moved),
+						u.mob.getPassengers().size(), u.pathDiag());
+				if (moved < 8) unitProblems.add(u.type + " didn't walk (" + Math.round(moved) + " blocks)");
+			}
+		}
+		// Storm Call, the first second the Blight stands at Caves (and has had a minute there for its own use)
+		if (stormTestAt < 0 && blight.level >= Tech.STORM_LEVEL && blight.basePos != null && m.playTicks % 20 == 0) {
+			stormTestAt = m.playTicks;
+			Vec3 at = blight.basePos.add(10, 0, -10);
+			for (int i = 0; i < 2; i++) {
+				Unit u = m.spawnUnit(blight, UnitType.CREEPER, at.add(i * 2, 0, 0));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				stormCreepers.add(u);
+			}
+			int savedReady = blight.stormReadyAt;
+			blight.stormReadyAt = 0;
+			String err = m.stormCall(blight, stormCreepers.isEmpty() ? at : stormCreepers.get(0).pos());
+			int charged = 0, aura = 0;
+			for (Unit u : stormCreepers) {
+				if (u.charged) charged++;
+				if (m.auraShowing(u)) aura++;
+			}
+			LightVsBlight.LOGGER.info("LVB SELFTEST: storm check at {}s: {} of {} test creepers charged, aura on {}, error {}", m.playTicks / 20, charged,
+					stormCreepers.size(), aura, err);
+			if (err != null && !err.startsWith("Already")) unitProblems.add("Storm Call failed: " + err);
+			else if (err == null && charged < Math.min(2, stormCreepers.size())) unitProblems.add("Storm Call charged only " + charged + " test creepers");
+			if (charged > 0 && aura == 0) LightVsBlight.LOGGER.info("LVB SELFTEST: storm check, charged creepers show no aura (cosmetic)");
+			for (Unit u : stormCreepers) {
+				u.charged = false;
+				u.mob.discard();
+			}
+			blight.stormReadyAt = savedReady;
+			if (err == null) m.stormCalls--; // the test's own call doesn't count
 		}
 	}
 

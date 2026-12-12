@@ -33,6 +33,11 @@ public final class Structures {
 			return this;
 		}
 
+		T put(int x, int y, int z, BlockState state) {
+			list.add(new Placement(x, y, z, state));
+			return this;
+		}
+
 		T fill(int x1, int y1, int z1, int x2, int y2, int z2, Block b) {
 			for (int y = y1; y <= y2; y++)
 				for (int x = x1; x <= x2; x++)
@@ -74,6 +79,81 @@ public final class Structures {
 			out.sort(Comparator.comparingInt(Placement::dy));
 			return out;
 		}
+	}
+
+	/** A building's blocks in its faction's look at a tech level (see Tech): same positions, different materials. */
+	public static List<Placement> template(BuildingType type, Side side, int level) {
+		List<Placement> base = template(type);
+		if (side != Side.HEARTH && side != Side.BLIGHT) return base;
+		List<Placement> out = new ArrayList<>(base.size());
+		for (Placement p : base) out.add(new Placement(p.dx(), p.dy(), p.dz(), styled(type, side, level, p.state())));
+		return out;
+	}
+
+	private static boolean is(BlockState s, Block b) {
+		return s.getBlock() == b;
+	}
+
+	private static BlockState st(Block b) {
+		return b.defaultBlockState();
+	}
+
+	/**
+	 * The base templates show the Hearth at Stone and the Blight at Caves. Lower levels swap stone for wood (or
+	 * deepslate for moss and cobble); higher levels add iron bars and trim, then copper roofs and redstone lamps
+	 * (Hearth) or sculk and reinforced deepslate (Blight).
+	 */
+	static BlockState styled(BuildingType type, Side side, int level, BlockState s) {
+		if (side == Side.HEARTH) {
+			if (level == 0) {
+				if (type == BuildingType.WALL) {
+					if (is(s, Blocks.STONE_BRICKS)) return st(Blocks.SPRUCE_LOG);
+					if (is(s, Blocks.STONE_BRICK_WALL)) return st(Blocks.SPRUCE_FENCE);
+				}
+				if (is(s, Blocks.COBBLESTONE)) return st(Blocks.OAK_PLANKS);
+				if (is(s, Blocks.STONE_BRICKS)) return st(Blocks.OAK_PLANKS);
+				if (is(s, Blocks.DEEPSLATE_TILES)) return st(Blocks.SPRUCE_PLANKS);
+				if (is(s, Blocks.BRICKS)) return st(Blocks.DARK_OAK_PLANKS);
+				if (is(s, Blocks.STONE_BRICK_WALL)) return st(Blocks.OAK_FENCE);
+				if (is(s, Blocks.POLISHED_ANDESITE)) return st(Blocks.OAK_PLANKS);
+				return s;
+			}
+			// Stone and up: the wooden walls of the early buildings turn to stone
+			if (is(s, Blocks.OAK_PLANKS)) s = st(Blocks.COBBLESTONE);
+			else if (is(s, Blocks.SPRUCE_PLANKS)) s = st(Blocks.STONE_BRICKS);
+			else if (is(s, Blocks.SPRUCE_SLAB)) s = st(Blocks.COBBLESTONE_SLAB);
+			if (level >= 2) {
+				// Iron: iron bars on the walls, iron-bound corners, dressed stone floors
+				if (is(s, Blocks.STONE_BRICK_WALL)) s = st(Blocks.IRON_BARS);
+				else if (is(s, Blocks.OAK_LOG) || is(s, Blocks.SPRUCE_LOG) || is(s, Blocks.STRIPPED_SPRUCE_LOG)) s = st(Blocks.IRON_BLOCK);
+				else if (is(s, Blocks.COBBLESTONE) && type != BuildingType.WALL) s = st(Blocks.POLISHED_ANDESITE);
+			}
+			if (level >= 3) {
+				// Redstone: copper roofs and redstone lamps
+				if (is(s, Blocks.DEEPSLATE_TILES) || is(s, Blocks.BRICKS)) s = st(Blocks.CUT_COPPER.weathering().unaffected());
+				else if (is(s, Blocks.GLOWSTONE)) s = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true);
+			}
+			return s;
+		}
+		// Blight
+		if (level == 0) {
+			if (is(s, Blocks.DEEPSLATE)) return st(Blocks.COARSE_DIRT);
+			if (is(s, Blocks.DEEPSLATE_BRICKS)) return st(Blocks.MOSSY_COBBLESTONE);
+			if (is(s, Blocks.DEEPSLATE_TILES)) return st(Blocks.MOSSY_STONE_BRICKS);
+			if (is(s, Blocks.DEEPSLATE_TILE_SLAB)) return st(Blocks.MOSSY_COBBLESTONE_SLAB);
+			return s;
+		}
+		// Caves and down: deepslate and dripstone
+		if (is(s, Blocks.MOSSY_COBBLESTONE)) s = st(Blocks.COBBLED_DEEPSLATE);
+		else if (is(s, Blocks.DIRT)) s = st(Blocks.DRIPSTONE_BLOCK);
+		else if (is(s, Blocks.COARSE_DIRT) || is(s, Blocks.PODZOL)) s = st(Blocks.TUFF);
+		if (level >= 2) {
+			// Deep Dark: sculk floors, reinforced deepslate
+			if (is(s, Blocks.DEEPSLATE) || is(s, Blocks.TUFF) || is(s, Blocks.COBBLED_DEEPSLATE)) s = st(Blocks.SCULK);
+			else if (is(s, Blocks.DEEPSLATE_BRICKS)) s = st(Blocks.REINFORCED_DEEPSLATE);
+			else if (is(s, Blocks.DARK_OAK_PLANKS)) s = st(Blocks.DEEPSLATE_TILES);
+		}
+		return s;
 	}
 
 	public static List<Placement> template(BuildingType type) {
@@ -189,6 +269,16 @@ public final class Structures {
 				t.fill(0, 4, 0, 6, 4, 6, Blocks.SMOOTH_STONE_SLAB);
 				t.fill(3, 4, 3, 3, 4, 3, Blocks.CAMPFIRE);
 				t.set(5, 4, 5, Blocks.IRON_BLOCK).set(1, 4, 5, Blocks.IRON_BLOCK);
+			}
+			case REDSTONE_ENGINE -> {
+				t.floor(Blocks.POLISHED_ANDESITE);
+				t.fill(1, 1, 1, 3, 1, 3, Blocks.REDSTONE_BLOCK);
+				t.walls(0, 1, 0, 4, 1, 4, Blocks.CUT_COPPER.weathering().unaffected());
+				t.fill(1, 2, 1, 3, 2, 3, Blocks.POLISHED_DEEPSLATE);
+				t.set(2, 3, 2, Blocks.REDSTONE_BLOCK);
+				t.put(2, 4, 2, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
+				t.corners(2, 3, Blocks.CUT_COPPER.weathering().unaffected());
+				t.set(0, 4, 0, Blocks.LIGHTNING_ROD.weathering().unaffected()).set(4, 4, 4, Blocks.LIGHTNING_ROD.weathering().unaffected());
 			}
 			case BEACON_LANCE -> {
 				t.floor(Blocks.POLISHED_ANDESITE);

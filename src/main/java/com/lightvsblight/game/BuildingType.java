@@ -27,6 +27,8 @@ public enum BuildingType {
 			"Builds Snow Golems and Iron Golems."),
 	GHAST_DOCK(Side.HEARTH, "Ghast Dock", 700, 18, 7, 7, 800, -40, 0, 0, 0, 0, 0, true,
 			"Raises Ghast Airships: air transports that carry four units over walls, water and cliffs."),
+	REDSTONE_ENGINE(Side.HEARTH, "Redstone Engine", 800, 20, 5, 5, 900, 250, 0, 0, 0, 0, 0, true,
+			"Second-tier power: 250 power from one building (a Windmill gives 100). Blows up when destroyed, hurting whatever stands next to it."),
 	BEACON_LANCE(Side.HEARTH, "Beacon Lance", 2500, 30, 5, 5, 1200, -150, 0, 0, 0, 0, 0, true,
 			"Superweapon. Calls an orbital beacon beam down on a target."),
 
@@ -95,6 +97,7 @@ public enum BuildingType {
 	public BuildingType[] prereqs() {
 		return switch (this) {
 			case GENERATOR, PYLON, WALL -> new BuildingType[]{TOWN_HALL};
+			case REDSTONE_ENGINE -> new BuildingType[]{TOWN_HALL, GENERATOR};
 			case GATE -> new BuildingType[]{TOWN_HALL};
 			case STABLES -> new BuildingType[]{MILITIA_HALL};
 			case GHAST_DOCK -> new BuildingType[]{GOLEM_FORGE};

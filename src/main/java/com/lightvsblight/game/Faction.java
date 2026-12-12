@@ -20,6 +20,16 @@ public class Faction {
 	public final List<Building> buildings = new ArrayList<>();
 	public final EnumSet<Research> research = EnumSet.noneOf(Research.class);
 
+	/** Tech level (see Tech): 0 = Wood / Surface. */
+	public int level;
+	/** Climbing to the next level at the main building; progress in ticks toward Tech.seconds. */
+	public boolean levelling;
+	public float levelProgress;
+	/** Blight: match tick when Storm Call may be used again. */
+	public int stormReadyAt;
+	/** Tick each level was reached (self-test and logs). */
+	public final int[] levelReachedAt = new int[4];
+
 	/** C&C sidebar: one structure builds at a time, then waits to be placed. */
 	public BuildingType building;
 	public float buildingProgress;
@@ -88,11 +98,31 @@ public class Faction {
 	}
 
 	public boolean canBuild(BuildingType type) {
-		return type.side == side && type.buildable && prereqsMet(type);
+		return type.side == side && type.buildable && level >= Tech.level(type) && prereqsMet(type);
 	}
 
 	public boolean canTrain(UnitType type) {
-		return type.side == side && type.trainable() && has(type.producer);
+		return type.side == side && type.trainable() && level >= Tech.level(type) && has(type.producer);
+	}
+
+	public float hpMult() {
+		return Tech.hpMult(side, level);
+	}
+
+	public float damageMult() {
+		return Tech.damageMult(side, level);
+	}
+
+	/** Null when the next level can be started, else why not. */
+	public String levelBlocker() {
+		if (level >= Tech.max(side)) return "Already at the top level";
+		if (levelling) return "Already upgrading";
+		Building yard = constructionYard();
+		if (yard == null || !yard.complete) return "No " + (side == Side.HEARTH ? "Town Hall" : "Heart");
+		boolean ok = false;
+		for (BuildingType t : Tech.needs(side, level + 1)) ok |= has(t);
+		if (!ok) return "Needs a " + Tech.needsText(side, level + 1);
+		return null;
 	}
 
 	public Building constructionYard() {

@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.lightvsblight.game.BuildingType;
 import com.lightvsblight.game.Research;
+import com.lightvsblight.game.Tech;
 import com.lightvsblight.client.music.MusicDirector;
 import com.lightvsblight.game.Side;
 import com.lightvsblight.game.UnitType;
@@ -54,7 +55,7 @@ public class CommanderScreen extends Screen {
 	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
 	private String siteTip;
 
-	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL }
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM }
 
 	private record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
 		boolean contains(double mx, double my) {
@@ -174,6 +175,10 @@ public class CommanderScreen extends Screen {
 		drawDragBox(g);
 		drawPlacementGhost(g, mc, view);
 		drawWallGhost(g, mc, view);
+		if (mode == Mode.STORM && view != null && !overUi(mouseX, mouseY)) {
+			Vec3 hit = CommanderCamera.pickGround(mc, basis, mouseX, mouseY, this.width, this.height);
+			if (hit != null) circle(g, hit.x, hit.y + 0.2, hit.z, Tech.STORM_RADIUS, 0xC080C0FF);
+		}
 		drawAnnouncements(g);
 		if (view != null && view.paused) {
 			int cx = (this.width - SIDEBAR_W) / 2;
@@ -479,6 +484,7 @@ public class CommanderScreen extends Screen {
 			case WALL -> wallType.displayName + (wallStart == null ? ": click where it starts" : ": click where it ends (Esc to stop)");
 			case ATTACK_MOVE -> "Attack-move: left-click a destination";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
+			case STORM -> "Storm Call: click among your creepers";
 			default -> "";
 		};
 		if (!hint.isEmpty()) {
@@ -636,6 +642,18 @@ public class CommanderScreen extends Screen {
 			g.text(font, "Creep income +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
 		y += 11;
+		{
+			String lv = "Level: " + Tech.name(side, view.level);
+			if (view.levelProgress >= 0) lv += " > " + Tech.name(side, view.level + 1) + " " + (int) (view.levelProgress * 100) + "%";
+			g.text(font, lv, x + 4, y, view.levelProgress >= 0 ? C_WARN : C_TEXT);
+			buttons.add(new Btn(x + 4, y - 1, font.width(lv), 10, () -> {}, null,
+					Tech.name(side, view.level) + ": " + Tech.bonusText(side, view.level) + " Upgrade at your " + (side == Side.HEARTH ? "Town Hall." : "Heart.")));
+			if (side == Side.BLIGHT && view.stormSeconds >= 0) {
+				String st = view.stormSeconds == 0 ? "Storm READY" : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60);
+				g.text(font, st, this.width - 4 - font.width(st), y, view.stormSeconds == 0 ? C_WARN : C_DIM);
+			}
+			y += 11;
+		}
 		if (view.superCharge >= 0) {
 			String sw = view.superCharge >= 100 ? "Superweapon READY" : "Superweapon " + view.superCharge + "%";
 			g.text(font, sw, x + 4, y, view.superCharge >= 100 ? C_WARN : C_DIM);
@@ -736,7 +754,15 @@ public class CommanderScreen extends Screen {
 		if (!available) {
 			tip.append(" Requires: ");
 			BuildingType[] pre = t.prereqs();
-			for (int i = 0; i < pre.length; i++) tip.append(i > 0 ? ", " : "").append(pre[i].displayName);
+			boolean first = true;
+			if (Tech.level(t) > view.level) {
+				tip.append(Tech.name(t.side, Tech.level(t))).append(" level");
+				first = false;
+			}
+			for (BuildingType p : pre) {
+				tip.append(first ? "" : ", ").append(p.displayName);
+				first = false;
+			}
 			tip.append('.');
 		}
 		tip.append(" Right-click cancels.");
@@ -777,7 +803,8 @@ public class CommanderScreen extends Screen {
 		}
 		g.text(font, "✦" + t.cost, x + 2, y + 9, available ? C_CRYSTAL : C_DIM);
 		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
-				+ (available ? "" : " Requires: " + t.producer.displayName + ".") + " Shift-click queues 5. Right-click cancels one.";
+				+ (available ? "" : " Requires: " + (Tech.level(t) > view.level ? Tech.name(t.side, Tech.level(t)) + " level, " : "") + t.producer.displayName + ".")
+				+ " Shift-click queues 5. Right-click cancels one.";
 		buttons.add(new Btn(x, y, w, h, () -> {
 			if (available) send(new Net.ActionPayload("queue_unit", t.name(), new int[0], 0, 0, 0, shift ? 5 : 1, -1));
 		}, () -> send(Net.ActionPayload.simple("cancel_unit", t.name())), tip));
@@ -1067,6 +1094,36 @@ public class CommanderScreen extends Screen {
 				g.text(font, line, x + 6, ty, C_DIM);
 				ty += 10;
 			}
+			if (mine && t.isConstructionYard()) {
+				Side sd = ClientMatch.side;
+				if (view.levelProgress >= 0) {
+					labels.add("Cancel upgrade (" + (int) (view.levelProgress * 100) + "%)");
+					tips.add("Stop climbing to " + Tech.name(sd, view.level + 1) + " and get the Starshard back. The " + t.displayName + " trains nothing while upgrading.");
+					actions.add(() -> send(Net.ActionPayload.simple("cancel_levelup", "")));
+				} else if (view.level < Tech.max(sd)) {
+					int to = view.level + 1;
+					boolean ok = false;
+					for (BuildingType need : Tech.needs(sd, to)) for (MatchView.BuildingEntry b : view.buildings) {
+						if (b.type() == need.ordinal() && ClientMatch.mine(b.side()) && b.status() != MatchView.BuildingEntry.STATUS_BUILDING) ok = true;
+					}
+					labels.add(ok ? "Upgrade to " + Tech.name(sd, to) + " ✦" + Tech.cost(sd, to) : Tech.name(sd, to) + ": needs " + Tech.needsText(sd, to));
+					tips.add("Climb to " + Tech.name(sd, to) + " (" + Tech.seconds(sd, to) + " s). " + Tech.unlocks(sd, to) + " " + Tech.bonusText(sd, to)
+							+ (ok ? "" : " First build a " + Tech.needsText(sd, to) + "."));
+					boolean go = ok;
+					actions.add(() -> {
+						if (go) send(Net.ActionPayload.simple("levelup", ""));
+					});
+				}
+				if (sd == Side.BLIGHT && view.stormSeconds >= 0) {
+					boolean ready = view.stormSeconds == 0;
+					labels.add(ready ? "Storm Call" : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60));
+					tips.add("Lightning charges up to " + Tech.STORM_MAX + " of your creepers near the spot you pick: twice the blast, double damage to buildings. Once every "
+							+ Tech.STORM_COOLDOWN_SECONDS / 60 + " minutes, and never more than " + Tech.STORM_MAX + " charged at once (" + view.charged + " now).");
+					actions.add(() -> {
+						if (ready) mode = Mode.STORM;
+					});
+				}
+			}
 			if (mine) {
 				Research r = t.research();
 				if (r != null && !view.research.contains(r.name())) {
@@ -1307,6 +1364,12 @@ public class CommanderScreen extends Screen {
 				case SUPERWEAPON -> {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 					if (hit != null) send(new Net.ActionPayload("superweapon", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
+				case STORM -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("storm", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
 					mode = Mode.NONE;
 					return true;
 				}

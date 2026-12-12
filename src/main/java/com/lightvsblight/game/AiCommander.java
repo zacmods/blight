@@ -70,6 +70,7 @@ public class AiCommander {
 				}
 			}
 		}
+		manageLevel();
 		manageConstruction();
 		manageResearch();
 		manageProduction();
@@ -81,6 +82,51 @@ public class AiCommander {
 		manageAirRaid();
 		manageSites();
 		manageMercenaries();
+		manageStorm();
+	}
+
+	// ------------------------------------------------------------ tech levels
+
+	/** Earliest match second the AI climbs to each Hearth level (the Blight's two levels use the 1st and 2nd). */
+	private int levelTime(int to) {
+		int[] t = switch (difficulty) {
+			case EASY -> new int[]{0, 260, 640, 1000};
+			case HARD -> new int[]{0, 110, 330, 600};
+			default -> new int[]{0, 160, 440, 760};
+		};
+		if (f.side == Side.BLIGHT && to == 2) return t[2] + 60;
+		return t[Math.min(to, 3)];
+	}
+
+	/** The next level is unlocked and its time has come: save up for it. */
+	private boolean levelDue() {
+		return f.levelBlocker() == null && match.playTicks >= 20 * levelTime(f.level + 1);
+	}
+
+	private void manageLevel() {
+		if (!levelDue()) return;
+		if (f.shards >= Tech.cost(f.side, f.level + 1) + 100) match.startLevelUp(f);
+	}
+
+	/** Blight: charge creepers marching on the enemy with Storm Call. */
+	private void manageStorm() {
+		if (f.side != Side.BLIGHT || f.level < Tech.STORM_LEVEL || match.tick < f.stormReadyAt) return;
+		if (match.chargedCreepers(f) >= Tech.STORM_MAX) return;
+		Faction enemy = f.enemy();
+		for (Unit c : attackers) {
+			if (c.type != UnitType.CREEPER || !c.alive() || c.charged) continue;
+			// close to an enemy building, with a second creeper alongside
+			boolean nearTarget = false;
+			for (Building b : enemy.buildings) if (!b.destroyed && b.distanceTo(c.pos()) < 30) nearTarget = true;
+			if (!nearTarget) continue;
+			int buddies = 0;
+			for (Unit o : attackers) if (o != c && o.type == UnitType.CREEPER && o.alive() && o.pos().distanceTo(c.pos()) < Tech.STORM_RADIUS) buddies++;
+			if (buddies == 0 && difficulty != MatchSettings.Difficulty.EASY) continue;
+			if (match.stormCall(f, c.pos()) == null) {
+				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT Storm Call charges creepers at {} {}", (int) c.pos().x, (int) c.pos().z);
+			}
+			return;
+		}
 	}
 
 	// ------------------------------------------------------------ neutral sites
@@ -358,6 +404,9 @@ public class AiCommander {
 
 	private BuildingType nextBuilding() {
 		if (f.side == Side.HEARTH && f.has(BuildingType.TOWN_HALL) && f.powerMade - f.powerUsed < 20 && f.canBuild(BuildingType.GENERATOR)) {
+			if (f.canBuild(BuildingType.REDSTONE_ENGINE) && f.count(BuildingType.REDSTONE_ENGINE) < 3 && f.shards >= BuildingType.REDSTONE_ENGINE.cost) {
+				return BuildingType.REDSTONE_ENGINE;
+			}
 			return BuildingType.GENERATOR;
 		}
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
@@ -369,6 +418,7 @@ public class AiCommander {
 				if (t.isSuperweapon() && !difficulty.superweapon) continue;
 				if (t == BuildingType.GHAST_DOCK && !difficulty.tricks) continue; // no airship raids on Easy
 				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
+				if (f.level < Tech.level(t) && f.prereqsMet(t)) continue; // needs the next tech level: build what we can meanwhile
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
@@ -579,6 +629,7 @@ public class AiCommander {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
 		}
+		if (levelDue() && army >= 6) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
@@ -588,7 +639,8 @@ public class AiCommander {
 				case MILITIA, ZOMBIE -> 5;
 				case CROSSBOWMAN, SKELETON, SPIDER -> 4;
 				case WOLF, SNOW_GOLEM -> 2;
-				case IRON_GOLEM, ENDERMAN, CREEPER, LANCER, PHANTOM -> 3;
+				case IRON_GOLEM, ENDERMAN, CREEPER, LANCER, PHANTOM, SKELETON_HORSEMAN -> 3;
+				case CAMEL_RIDER -> 2;
 				case SIEGE_GOLEM -> 2;
 				case CLERIC, WITCH, ENGINEER -> 1;
 				case WARDEN -> 2;

@@ -34,6 +34,8 @@ public enum UnitType {
 			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings. Slow and fragile up close."),
 	LANCER(Side.HEARTH, "Mounted Lancer", () -> EntityTypes.HORSE, null, 300, 12, 70, 8, 2.8, 18, 0.42, 16, BuildingType.STABLES, Role.FIGHTER, 2,
 			"Cavalry. A militia lancer on horseback: fast, hits hard, great for raids and running down archers."),
+	CAMEL_RIDER(Side.HEARTH, "Camel Rider", () -> EntityTypes.CAMEL, null, 450, 16, 140, 7, 10, 30, 0.30, 16, BuildingType.STABLES, Role.FIGHTER, 3,
+			"Heavy cavalry. A camel carrying a militia and a crossbowman: tough and slower than a Lancer. The back rider shoots; up close the front rider's spear joins in."),
 	AIRSHIP(Side.HEARTH, "Ghast Airship", () -> EntityTypes.HAPPY_GHAST, null, 600, 20, 200, 0, 0, 0, 0.32, 16, BuildingType.GHAST_DOCK, Role.TRANSPORT, 3,
 			"Air transport. Select it and press L to load up to 4 nearby units, fly anywhere, press U to unload."),
 	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
@@ -46,6 +48,8 @@ public enum UnitType {
 			"Cheap swarm infantry. Weak in daylight off the creep."),
 	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 90, 7, 24, 4, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
 			"Archer. Weak in daylight off the creep."),
+	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 250, 12, 50, 4, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
+			"Fast raider. A skeleton archer on a skeleton horse that shoots while riding past: good for picking off Copper Golems and lone towers."),
 	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 80, 6, 26, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
 			"All-terrain raider. Climbs walls."),
 	CREEPER(Side.BLIGHT, "Creeper", () -> EntityTypes.CREEPER, null, 125, 8, 20, 30, 2.6, 0, 0.27, 12, BuildingType.BROOD_NEST, Role.SAPPER, 1,
@@ -119,7 +123,7 @@ public enum UnitType {
 
 	public boolean canBeLoaded() {
 		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER
-				&& this != RAVAGER;
+				&& this != RAVAGER && this != CAMEL_RIDER && this != SKELETON_HORSEMAN;
 	}
 
 	public boolean isGolem() {
@@ -151,12 +155,17 @@ public enum UnitType {
 	}
 
 	public boolean isUndead() {
-		return this == ZOMBIE || this == SKELETON;
+		return this == ZOMBIE || this == SKELETON || this == SKELETON_HORSEMAN;
 	}
 
 	/** Pillager outpost units: guards there, mercenaries when hired. */
 	public boolean isRaider() {
 		return this == PILLAGER || this == VINDICATOR || this == RAVAGER;
+	}
+
+	/** Mounted units: the mob is the mount, the riders are cosmetic (see Match.mountRiders). */
+	public boolean isMounted() {
+		return this == LANCER || this == CAMEL_RIDER || this == SKELETON_HORSEMAN;
 	}
 
 	public boolean trainable() {

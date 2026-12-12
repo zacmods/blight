@@ -379,16 +379,21 @@ public class Unit {
 	private void strike(Vec3 aim) {
 		ServerLevel level = level();
 		float dmg = type.damage * match.damageMultiplier(this);
-		Vec3 eye = mob.getEyePosition();
+		Vec3 eye = match.shotOrigin(mob);
+		if (type == UnitType.CAMEL_RIDER && fightUnit != null && fightUnit.pos().distanceTo(pos()) < 3.5) {
+			// up close the front rider's spear joins the back rider's crossbow
+			dmg *= 1.6f;
+			Fx.burst(level, ParticleTypes.SWEEP_ATTACK, aim, 1, 0, 0);
+		}
 		if (type.splash() > 0) {
 			// visuals handled with the splash below
 		} else if (type.isRanged() || type == UnitType.WITCH) {
 			switch (type) {
-				case SKELETON -> {
+				case SKELETON, SKELETON_HORSEMAN -> {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 					Fx.sound(level, eye, SoundEvents.SKELETON_SHOOT, 1.5f, 1.0f);
 				}
-				case CROSSBOWMAN, PILLAGER -> {
+				case CROSSBOWMAN, PILLAGER, CAMEL_RIDER -> {
 					Fx.line(level, ParticleTypes.CRIT, eye, aim, 0.8);
 					Fx.sound(level, eye, SoundEvents.CROSSBOW_SHOOT, 1.5f, 1.0f);
 				}
@@ -487,7 +492,8 @@ public class Unit {
 		fuse--;
 		Fx.burst(level(), ParticleTypes.SMOKE, pos().add(0, 1.4, 0), 2, 0.2, 0.01);
 		if (fuse <= 0) {
-			match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), 160f);
+			if (charged) match.explode(this, pos(), 6.0f, type.damage * 1.5f * match.damageMultiplier(this), 320f);
+			else match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), 160f);
 			mob.discard();
 		}
 	}
@@ -714,6 +720,8 @@ public class Unit {
 
 	/** Self-test units the AI must not give orders to (it would spoil the check). */
 	public boolean aiIgnore;
+	/** Creeper struck by Storm Call: twice the blast. */
+	public boolean charged;
 
 	/** Mercenaries: the match tick their contract runs out (they leave then); -1 for everyone else. */
 	public int expiresAt = -1;
@@ -1022,6 +1030,9 @@ public class Unit {
 			if (type.isUndead()) {
 				ItemStack helmet = mob.getItemBySlot(EquipmentSlot.HEAD);
 				if (!helmet.isEmpty()) helmet.setDamageValue(0);
+				for (net.minecraft.world.entity.Entity r : mob.getPassengers()) {
+					if (r instanceof net.minecraft.world.entity.Mob rm && !rm.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) rm.getItemBySlot(EquipmentSlot.HEAD).setDamageValue(0);
+				}
 				if (!night && !onCreep && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0
 						&& mob.getHealth() > mob.getMaxHealth() * 0.4f) {
 					mob.hurtServer(level, level.damageSources().generic(), 1);

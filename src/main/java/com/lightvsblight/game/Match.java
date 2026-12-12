@@ -538,7 +538,7 @@ public class Match {
 			}
 			f.units.clear();
 		}
-		for (Mob r : riders.values()) if (!r.isRemoved()) r.discard();
+		for (List<Mob> rs : riders.values()) for (Mob r : rs) if (!r.isRemoved()) r.discard();
 		riders.clear();
 		unitsByEntity.clear();
 		String dim = level.dimension().identifier().toString();
@@ -588,6 +588,7 @@ public class Match {
 			if (!b.complete && !b.destroyed && b.tickRise(level)) {
 				onBuildingComplete(b);
 			}
+			if (b.restyleAt >= 0 && !b.destroyed) b.tickRestyle(level);
 		}
 
 		if (tick % 20 == 0) {
@@ -599,6 +600,7 @@ public class Match {
 		perf[1] += p2 - p1;
 		for (Faction f : factions.values()) {
 			tickSidebar(f);
+			tickLevel(f);
 			tickProduction(f);
 			tickSuperweapons(f);
 			if (f.ai != null && tick % 20 == 0 && phase == Phase.PLAYING) f.ai.tick();
@@ -702,7 +704,7 @@ public class Match {
 			if (e instanceof ServerPlayer) continue;
 			if (!inArena(e.getX(), e.getZ(), 0)) continue;
 			if (e instanceof Mob) {
-				if (!unitsByEntity.containsKey(e.getId()) && !riders.containsValue(e) && !sites.isDecor(e)) remove.add(e);
+				if (!unitsByEntity.containsKey(e.getId()) && !isRider(e) && !sites.isDecor(e)) remove.add(e);
 			} else if (e.getType() == EntityTypes.ITEM || e.getType() == EntityTypes.EXPERIENCE_ORB) {
 				remove.add(e);
 			}
@@ -778,7 +780,8 @@ public class Match {
 		Unit u = new Unit(mob, type, f, this);
 		f.units.add(u);
 		unitsByEntity.put(mob.getId(), u);
-		if (type == UnitType.LANCER) mountRider(mob);
+		if (type.isMounted()) mountRiders(mob, type, f);
+		equipForLevel(u);
 		if (type.role == UnitType.Role.HARVESTER) u.orderHarvest();
 		return u;
 	}
@@ -817,28 +820,241 @@ public class Match {
 		return s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES);
 	}
 
-	/** Cosmetic riders (the lancer on its horse), keyed by the mount's entity id. They're not units themselves. */
-	private final Map<Integer, Mob> riders = new HashMap<>();
+	/** Cosmetic riders (the lancer on its horse, the camel's two, the horseman), keyed by the mount's entity id. They're not units themselves. */
+	private final Map<Integer, List<Mob>> riders = new HashMap<>();
 
-	private void mountRider(Mob horse) {
+	private boolean isRider(Entity e) {
+		for (List<Mob> rs : riders.values()) if (rs.contains(e)) return true;
+		return false;
+	}
+
+	private Mob riderVillager(net.minecraft.resources.ResourceKey<net.minecraft.world.entity.npc.villager.VillagerProfession> prof) {
 		Mob rider = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-		if (rider == null) return;
-		rider.snapTo(horse.position());
-		rider.setPersistenceRequired();
-		rider.setNoAi(true); // the horse does the walking
 		if (rider instanceof Villager villager) {
-			villager.setVillagerData(villager.getVillagerData().withProfession(
-					BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(net.minecraft.world.entity.npc.villager.VillagerProfession.WEAPONSMITH)));
+			villager.setVillagerData(villager.getVillagerData().withProfession(BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(prof)));
 		}
-		stripAi(rider);
-		level.addFreshEntity(rider);
-		rider.startRiding(horse, true, false);
-		riders.put(horse.getId(), rider);
+		return rider;
+	}
+
+	private void mountRiders(Mob mount, UnitType type, Faction f) {
+		List<Mob> list = new ArrayList<>();
+		switch (type) {
+			case LANCER -> list.add(riderVillager(net.minecraft.world.entity.npc.villager.VillagerProfession.WEAPONSMITH));
+			case CAMEL_RIDER -> {
+				list.add(riderVillager(net.minecraft.world.entity.npc.villager.VillagerProfession.WEAPONSMITH));
+				list.add(riderVillager(net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER));
+			}
+			case SKELETON_HORSEMAN -> {
+				Mob sk = EntityTypes.SKELETON.create(level, EntitySpawnReason.COMMAND);
+				if (sk != null) {
+					sk.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+					// the helmet keeps the rider from burning in the sun
+					sk.setItemSlot(EquipmentSlot.HEAD, new ItemStack(f.research.contains(Research.IRON_HELMS) ? Items.IRON_HELMET : Items.LEATHER_HELMET));
+				}
+				list.add(sk);
+			}
+			default -> {}
+		}
+		List<Mob> mounted = new ArrayList<>();
+		for (Mob rider : list) {
+			if (rider == null) continue;
+			rider.snapTo(mount.position());
+			rider.setPersistenceRequired();
+			rider.setNoAi(true); // the mount does the walking
+			stripAi(rider);
+			level.addFreshEntity(rider);
+			rider.startRiding(mount, true, false);
+			mounted.add(rider);
+		}
+		if (!mounted.isEmpty()) riders.put(mount.getId(), mounted);
 	}
 
 	private void dropRider(Mob mount) {
-		Mob rider = riders.remove(mount.getId());
-		if (rider != null && !rider.isRemoved()) rider.discard();
+		List<Mob> rs = riders.remove(mount.getId());
+		if (rs != null) for (Mob rider : rs) if (!rider.isRemoved()) rider.discard();
+	}
+
+	/** Where a shot leaves from: the rider's eyes for mounted archers, else the mob's own. */
+	public Vec3 shotOrigin(Mob mob) {
+		List<Mob> rs = riders.get(mob.getId());
+		if (rs != null && !rs.isEmpty()) return rs.get(rs.size() - 1).getEyePosition();
+		return mob.getEyePosition();
+	}
+
+	// =================================================================== tech levels
+
+	/** Gear that shows a unit's tech level, and the level's health. Called at spawn and on each level-up. */
+	public void equipForLevel(Unit u) {
+		Faction f = u.faction;
+		if (f.side != Side.HEARTH && f.side != Side.BLIGHT) return;
+		int lvl = f.level;
+		float newMax = u.type.maxHp * f.hpMult();
+		float oldMax = u.mob.getMaxHealth();
+		if (Math.abs(newMax - oldMax) > 0.01f) {
+			float health = u.mob.getHealth();
+			setAttr(u.mob, Attributes.MAX_HEALTH, newMax);
+			u.mob.setHealth(Math.min(newMax, health + Math.max(0, newMax - oldMax)));
+		}
+		if (u.type == UnitType.LANCER && lvl >= 1) {
+			u.mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(lvl >= 3 ? Items.DIAMOND_HORSE_ARMOR : lvl >= 2 ? Items.IRON_HORSE_ARMOR : Items.LEATHER_HORSE_ARMOR));
+		}
+		if (u.type == UnitType.WOLF && lvl >= 2) u.mob.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+		if (f.side == Side.BLIGHT && lvl >= 1) {
+			List<Mob> dressed = new ArrayList<>();
+			if (u.type == UnitType.ZOMBIE || u.type == UnitType.SKELETON) dressed.add(u.mob);
+			if (u.type == UnitType.SKELETON_HORSEMAN && riders.get(u.mob.getId()) != null) dressed.addAll(riders.get(u.mob.getId()));
+			for (Mob m : dressed) {
+				m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(lvl >= 2 ? Items.IRON_CHESTPLATE : Items.CHAINMAIL_CHESTPLATE));
+				if (lvl >= 2) m.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.CHAINMAIL_LEGGINGS));
+			}
+		}
+	}
+
+	/** The main building starts climbing to the next level. */
+	public void startLevelUp(Faction f) {
+		String why = f.levelBlocker();
+		if (why != null) {
+			announce(f, why, "entity.villager.no");
+			return;
+		}
+		if (!f.spend(Tech.cost(f.side, f.level + 1))) return;
+		f.levelling = true;
+		f.levelProgress = 0;
+		announce(f, "Upgrading to " + Tech.name(f.side, f.level + 1), "");
+	}
+
+	public void cancelLevelUp(Faction f) {
+		if (!f.levelling) return;
+		f.levelling = false;
+		f.levelProgress = 0;
+		f.shards += Tech.cost(f.side, f.level + 1);
+		announce(f, "Upgrade cancelled", "");
+	}
+
+	private void tickLevel(Faction f) {
+		if (!f.levelling) return;
+		Building yard = f.constructionYard();
+		if (yard == null || !yard.complete) return;
+		f.levelProgress += (f.lowPower() ? 0.5f : 1f) * f.speedMult;
+		if (tick % 10 == 0) Fx.burst(level, f.side == Side.HEARTH ? ParticleTypes.WAX_ON : ParticleTypes.SCULK_SOUL, yard.top(), 3, yard.type.sizeX / 3.0, 0.02);
+		if (f.levelProgress >= Tech.seconds(f.side, f.level + 1) * 20) levelUp(f);
+	}
+
+	/** Reach the next level now: toughen every unit, restyle the base, rebuild the walls in the new material. */
+	public void levelUp(Faction f) {
+		if (f.level >= Tech.max(f.side)) return;
+		java.util.Map<Building, Float> wallShare = new HashMap<>();
+		for (Building b : f.buildings) if (b.type.isWall()) wallShare.put(b, b.hp / b.maxHp());
+		f.level++;
+		f.levelling = false;
+		f.levelProgress = 0;
+		f.levelReachedAt[f.level] = playTicks;
+		for (Unit u : f.units) if (u.alive() && u.type.role != UnitType.Role.DEPLOYER) equipForLevel(u);
+		for (Building b : f.buildings) {
+			b.template = Structures.template(b.type, f.side, f.level);
+			b.restyleAt = 0;
+			// walls come back whole in the new material: a free upgrade
+			if (wallShare.containsKey(b)) b.hp = b.maxHp() * Math.max(wallShare.get(b), 1f);
+		}
+		Building yard = f.constructionYard();
+		if (yard != null) {
+			Fx.burst(level, ParticleTypes.TOTEM_OF_UNDYING, yard.top(), 60, 2.0, 0.3);
+			Fx.sound(level, yard.center(), f.side == Side.HEARTH ? SoundEvents.PLAYER_LEVELUP : SoundEvents.SCULK_SHRIEKER_SHRIEK, 3f, 0.8f);
+		}
+		announce(f, (f.side == Side.HEARTH ? "The Hearth reaches " : "The Blight digs down to ") + Tech.name(f.side, f.level) + ". " + Tech.bonusText(f.side, f.level),
+				"ui.toast.challenge_complete");
+		Faction foe = f.enemy();
+		if (foe != null) announce(foe, "The enemy reached " + Tech.name(f.side, f.level), "");
+		LightVsBlight.LOGGER.info("LVB TECH: {} reached level {} ({}) at {}s", f.side, f.level, Tech.name(f.side, f.level), playTicks / 20);
+	}
+
+	public int stormCalls;
+
+	/** Creepers charged by Storm Call (alive). */
+	public int chargedCreepers(Faction f) {
+		int n = 0;
+		for (Unit u : f.units) if (u.alive() && u.charged) n++;
+		return n;
+	}
+
+	/** Blight, Caves and up: lightning charges up to 3 of your creepers near a point. Long cooldown, at most 3 charged alive. */
+	public String stormCall(Faction f, Vec3 at) {
+		if (f.side != Side.BLIGHT || f.level < Tech.STORM_LEVEL) return "Storm Call needs the Caves level";
+		if (tick < f.stormReadyAt) return "Storm Call is gathering: " + (f.stormReadyAt - tick) / 20 + " s";
+		int room = Tech.STORM_MAX - chargedCreepers(f);
+		if (room <= 0) return "Already " + Tech.STORM_MAX + " charged creepers on the field";
+		List<Unit> near = new ArrayList<>();
+		for (Unit u : f.units) {
+			if (u.alive() && u.type == UnitType.CREEPER && !u.charged && Math.hypot(u.pos().x - at.x, u.pos().z - at.z) <= Tech.STORM_RADIUS) near.add(u);
+		}
+		if (near.isEmpty()) return "No creepers there to charge";
+		near.sort(java.util.Comparator.comparingDouble(u -> Math.hypot(u.pos().x - at.x, u.pos().z - at.z)));
+		int n = 0;
+		for (Unit u : near) {
+			if (n >= room) break;
+			chargeCreeper(u);
+			n++;
+		}
+		f.stormReadyAt = tick + Tech.STORM_COOLDOWN_SECONDS * 20;
+		stormCalls++;
+		announce(f, "Storm Call: " + n + (n == 1 ? " creeper" : " creepers") + " charged", "");
+		Faction foe = f.enemy();
+		if (foe != null && vision.canSee(foe.side, at.x, at.z)) announce(foe, "Lightning! Charged creepers spotted", "");
+		return null;
+	}
+
+	private void chargeCreeper(Unit u) {
+		u.charged = true;
+		try {
+			java.lang.reflect.Field fld = null;
+			for (Class<?> c = u.mob.getClass(); c != null && fld == null; c = c.getSuperclass()) {
+				try {
+					fld = c.getDeclaredField("DATA_IS_POWERED");
+				} catch (NoSuchFieldException ignored) {
+				}
+			}
+			if (fld != null) {
+				fld.setAccessible(true);
+				@SuppressWarnings("unchecked")
+				net.minecraft.network.syncher.EntityDataAccessor<Boolean> acc = (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) fld.get(null);
+				u.mob.getEntityData().set(acc, true);
+			} else {
+				LightVsBlight.LOGGER.warn("LVB: creeper has no DATA_IS_POWERED field; charged without the aura");
+			}
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			LightVsBlight.LOGGER.warn("LVB: couldn't show the creeper's charge: {}", e.toString());
+		}
+		Vec3 p = u.pos();
+		Entity bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+		if (bolt != null) {
+			try {
+				bolt.getClass().getMethod("setVisualOnly", boolean.class).invoke(bolt, true);
+				bolt.snapTo(p);
+				level.addFreshEntity(bolt);
+			} catch (ReflectiveOperationException e) {
+				// no harmless bolt available: skip the bolt, keep the sound and sparks
+			}
+		}
+		Fx.burst(level, ParticleTypes.ELECTRIC_SPARK, p.add(0, 1, 0), 30, 0.6, 0.2);
+		Fx.sound(level, p, SoundEvents.LIGHTNING_BOLT_THUNDER, 3f, 1.0f);
+	}
+
+	/** Is a creeper's charge aura showing (self-test). */
+	public boolean auraShowing(Unit u) {
+		try {
+			for (Class<?> c = u.mob.getClass(); c != null; c = c.getSuperclass()) {
+				try {
+					java.lang.reflect.Field fld = c.getDeclaredField("DATA_IS_POWERED");
+					fld.setAccessible(true);
+					@SuppressWarnings("unchecked")
+					net.minecraft.network.syncher.EntityDataAccessor<Boolean> acc = (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) fld.get(null);
+					return u.mob.getEntityData().get(acc);
+				} catch (NoSuchFieldException ignored) {
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException ignored) {
+		}
+		return false;
 	}
 
 	public Unit unitOf(Entity e) {
@@ -1031,7 +1247,7 @@ public class Match {
 	}
 
 	public float damageMultiplier(Unit u) {
-		float m = 1.0f;
+		float m = u.faction.damageMult();
 		Vec3 p = u.pos();
 		if (u.faction.side == Side.BLIGHT) {
 			if (territory.isLit(p.x, p.z)) m *= 0.7f;
@@ -1128,6 +1344,7 @@ public class Match {
 		n.anchor = u.pos();
 		to.units.add(n);
 		unitsByEntity.put(u.mob.getId(), n);
+		equipForLevel(n);
 		return n;
 	}
 
@@ -1157,8 +1374,29 @@ public class Match {
 		b.faction.buildings.remove(b);
 		buildings.remove(b);
 		tapFields.remove(b);
+		if (b.type == BuildingType.REDSTONE_ENGINE) engineBlast(b);
 		announce(b.faction, b.type.displayName + " lost", "entity.generic.explode");
 		announce(b.faction.enemy(), "Enemy " + b.type.displayName + " destroyed", "");
+	}
+
+	/** A Redstone Engine goes up: it hurts whatever stands next to it, friend or foe. */
+	private void engineBlast(Building b) {
+		Vec3 at = b.center();
+		float radius = 7f;
+		Fx.burst(level, ParticleTypes.EXPLOSION_EMITTER, at.add(0, 1, 0), 2, 1.5, 0);
+		Fx.sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 5.0f, 0.6f);
+		for (Faction f : unitOwners()) {
+			for (Unit u : new ArrayList<>(f.units)) {
+				double d = u.pos().distanceTo(at);
+				if (d <= radius && u.alive()) {
+					((EntityAccessor) u.mob).lvb$setInvulnerableTime(0);
+					u.mob.hurtServer(level, level.damageSources().generic(), 30f * (float) (1.0 - 0.5 * d / radius));
+				}
+			}
+		}
+		for (Building o : new ArrayList<>(buildings)) {
+			if (o != b && !o.destroyed && o.distanceTo(at) <= radius - 2) damageBuilding(o, 150f, null);
+		}
 	}
 
 	public void explode(Unit source, Vec3 at, float radius, float unitDamage, float buildingDamage) {
@@ -1525,6 +1763,10 @@ public class Match {
 					announce(f, b.researching.displayName + " researched", "entity.player.levelup");
 					if (b.researching == Research.IRON_HELMS) {
 						for (Unit u : f.units) if (u.type.isUndead()) u.mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+						for (Unit u : f.units) {
+							List<Mob> rs = u.type == UnitType.SKELETON_HORSEMAN ? riders.get(u.mob.getId()) : null;
+							if (rs != null) for (Mob r : rs) r.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+						}
 					}
 					b.researching = null;
 					b.researchProgress = 0;
@@ -1532,6 +1774,7 @@ public class Match {
 			}
 			UnitType front = b.queue.peek();
 			if (front == null) continue;
+			if (f.levelling && b.type.isConstructionYard()) continue; // busy upgrading
 			if (front.nightOnly() && !night) continue; // phantoms only answer the call after dark
 			if (front.limit() > 0) {
 				int alive = 0;
@@ -1821,6 +2064,10 @@ public class Match {
 		v.superCharge = charge;
 		v.superTicksLeft = superTicksLeft(f);
 		v.enemySuperTicksLeft = superTicksLeft(f.enemy());
+		v.level = f.level;
+		v.levelProgress = f.levelling ? Math.min(1f, f.levelProgress / (Tech.seconds(f.side, f.level + 1) * 20f)) : -1f;
+		v.stormSeconds = f.side == Side.BLIGHT && f.level >= Tech.STORM_LEVEL ? Math.max(0, (f.stormReadyAt - tick + 19) / 20) : -1;
+		v.charged = chargedCreepers(f);
 		v.readyBuilding = f.readyToPlace == null ? "" : f.readyToPlace.name();
 		v.buildingInProgress = f.building == null ? "" : f.building.name();
 		v.buildingProgress = f.building == null ? 0 : Math.min(1f, f.buildingProgress / (float) (f.building.buildTicks * 2));
@@ -2100,6 +2347,12 @@ public class Match {
 					b.researchProgress = 0;
 					announce(f, "Researching " + r.displayName, "");
 				}
+			}
+			case "levelup" -> startLevelUp(f);
+			case "cancel_levelup" -> cancelLevelUp(f);
+			case "storm" -> {
+				String err = stormCall(f, point);
+				if (err != null) announce(f, err, "entity.villager.no");
 			}
 			case "superweapon" -> {
 				if (!fireSuperweapon(f, point)) announce(f, "Superweapon not ready", "entity.villager.no");

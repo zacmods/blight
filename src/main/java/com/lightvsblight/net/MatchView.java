@@ -45,6 +45,13 @@ public class MatchView {
 	public final List<SiteEntry> sites = new ArrayList<>();
 	/** Game speed (1 = normal) and whether the match is paused. */
 	public float speed = 1f;
+	/** Tech level (see Tech), progress toward the next (-1 when not upgrading). */
+	public int level;
+	public float levelProgress = -1f;
+	/** Blight Storm Call: seconds until ready (0 = ready, -1 = not available yet). */
+	public int stormSeconds = -1;
+	/** Charged creepers alive. */
+	public int charged;
 	public boolean paused;
 	/** You hold a pillager outpost: mercenaries can be hired. */
 	public boolean mercs;
@@ -184,6 +191,10 @@ public class MatchView {
 			buf.writeFloat(d.radius());
 			buf.writeVarInt(d.secondsLeft());
 		}
+		buf.writeVarInt(level);
+		buf.writeFloat(levelProgress);
+		buf.writeInt(stormSeconds);
+		buf.writeVarInt(charged);
 		buf.writeVarInt(fogCells);
 		buf.writeByteArray(fog);
 	}
@@ -241,6 +252,10 @@ public class MatchView {
 		v.paused = buf.readBoolean();
 		int nd = buf.readVarInt();
 		for (int i = 0; i < nd; i++) v.darkZones.add(new DarkZoneEntry(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt()));
+		v.level = buf.readVarInt();
+		v.levelProgress = buf.readFloat();
+		v.stormSeconds = buf.readInt();
+		v.charged = buf.readVarInt();
 		v.fogCells = buf.readVarInt();
 		v.fog = buf.readByteArray();
 		return v;

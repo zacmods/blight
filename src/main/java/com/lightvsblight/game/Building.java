@@ -21,7 +21,9 @@ public class Building {
 	public final Faction faction;
 	/** Minimum corner, at floor level. */
 	public final BlockPos origin;
-	public final List<Structures.Placement> template;
+	public List<Structures.Placement> template;
+	/** Restyling after a level-up: next template index to swap to the new look, or -1. */
+	public int restyleAt = -1;
 	public final int height;
 	public int placed;
 	public float hp;
@@ -49,7 +51,7 @@ public class Building {
 		this.type = type;
 		this.faction = faction;
 		this.origin = origin;
-		this.template = Structures.template(type);
+		this.template = Structures.template(type, faction.side, faction.level);
 		int h = 0;
 		for (Structures.Placement p : template) h = Math.max(h, p.dy());
 		this.height = h;
@@ -98,7 +100,26 @@ public class Building {
 	}
 
 	public float maxHp() {
+		if (type.isWall() && faction.side == Side.HEARTH) return Tech.wallHp(type, faction.level);
 		return type.maxHp;
+	}
+
+	/** Swap to the faction's current look, a few blocks a tick (called every tick until done). */
+	public void tickRestyle(ServerLevel level) {
+		if (restyleAt < 0) return;
+		int done = 0;
+		while (restyleAt < placed && restyleAt < template.size() && done < 6) {
+			Structures.Placement p = template.get(restyleAt++);
+			net.minecraft.core.BlockPos pos = origin.offset(p.dx(), p.dy(), p.dz());
+			if (level.getBlockState(pos) != p.state()) {
+				level.setBlock(pos, p.state(), 2);
+				done++;
+				if (done == 1 && level.getGameTime() % 4 == 0) {
+					Fx.burst(level, faction.side == Side.HEARTH ? ParticleTypes.WAX_ON : ParticleTypes.SCULK_SOUL, Vec3.atCenterOf(pos), 2, 0.3, 0.02);
+				}
+			}
+		}
+		if (restyleAt >= placed || restyleAt >= template.size()) restyleAt = -1;
 	}
 
 	/** Advance the rising animation. Returns true on the tick it finishes. */
