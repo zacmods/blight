@@ -665,6 +665,7 @@ public class AiCommander {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
 			for (Research r : Research.at(b.type)) {
 				if (f.research.contains(r) || f.level < r.level || f.shards <= r.cost + 600) continue;
+				if (levelDue() && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
 				if (busy) continue;
