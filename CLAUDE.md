@@ -192,6 +192,11 @@ hold their trade in MAINHAND (crossed-arms layer); hovering a unit shows `unitTi
 his base": likely turned villagers (`onConversion`, now announced with `focusHint`, counted in `turnedVillagers`), an
 infected village's zombies (now rise with smoke/souls), or units popping out of the fog. Self-test: `selftestMedics`
 (verdict `medic check`, `SELFTEST: medics`).
+Verdict also has `SELFTEST: economy` (earned, spent by kind via `Faction.noteSpent`, units lost). A side still at
+level 0 at 320 s is given the cost (`SELFTEST: tech, ... given`), so the check tests the mechanism, not the economy. AI
+research now waits while a level is due. OPEN: seed 7 (Hearth vs Nether) fails in most runs because the Hearth AI wipes
+the Nether (it earns ~1.9k vs the Hearth's ~4.4k, loses ~36 units, loses its village); vs the Blight the Nether earns
+fine. Balance question for Zac.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
