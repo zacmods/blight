@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.12, Dec 2026)
+## State at handoff (v0.13, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -122,6 +122,17 @@ neutral sites (villages, pillager outposts with mercenaries, wolf dens) claimed 
 mirrored field layout (home fields, village fields, a central Motherlode), and (v0.12) Zac's first-playtest fixes:
 lag from the see-through trees, a Forests setting, wide routes for big units, queue cancelling, later first attacks.
 All three self-test seeds pass.
+
+v0.13: stuck/spinning fix (`Unit.unstuck` counts only consecutive walking ticks; first stuck attempt re-plans with
+`forceRoute`), units rendered at any distance (`ClientFog.isMatchUnit` in the render mixin), Eclipse circle shown
+(`MatchView.darkZones`) and its drain cut to 1 HP/s. Stuck census: `Match.noteStuck` (LVB STUCK / STUCK-PATH lines,
+totals in the verdict); the march check sends 2 Lancers + a Siege Golem ~85 blocks. Natural forests still give ~90
+stuck episodes for Militia/Crossbowmen per match (thinned maps ~5-30).
+
+Zac's third try (v0.12 final): smooth now. Matches run 45-90 min, not 20-25 (30 min in, not halfway). Reported spinning
+units and Lancers stuck (v0.13), units vanishing when zoomed out (v0.13), Eclipse killing Hearth units invisibly
+(v0.13). Hero mode is OUT (the player is the commander). Before judging balance he wants every planned unit, building
+and weapon added, and the faction plans (doctrines, the Nether) settled, since they could change what exists.
 
 Zac's second try (v0.12 first build): much laggier in a snowy taiga, golems jumping, barely able to quit. Causes found:
 felling ran while he was in the arena (fixed: enterArena), and the commander view's drawing (fixed: clipped run lines,
@@ -151,7 +162,9 @@ Open / next candidates (ask Zac which he wants):
   next). Diagnostics are in (`LVB AI: base sites`, `no good ... site`, `... base check:` lines); read them when it
   fails again, then fix base-site selection (`Match.findBaseSite`) or the check in `MatchManager`.
 - Balance: recent ratios 0.61 to 1.43 (Hearth/Blight); closer than before.
-- Camels (last missing unit idea), tiers in the tech tree, hero mode, doctrines, the Nether as a third faction.
+- Planned and unbuilt: camels (Hearth heavy cavalry), skeleton horsemen, charged creeper (lightning research), redstone
+  engine (tier-2 generator), Hearth material tiers and Blight depth tiers, a fuller research list (3 today), the Wither
+  (unused superweapon idea), doctrines (3 per side), the Nether as a third faction, multiplayer. Hero mode dropped.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
 - Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).
 

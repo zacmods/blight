@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.12)
+# Light vs. Blight (v0.13)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -168,6 +168,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.13**: units no longer spin after fights (the stuck detector mistook standing still to fight for being stuck, and "fixed" it with random sidesteps; stuck episodes fell from hundreds to a few dozen per match); a stuck unit re-plans its route before sidestepping; units are drawn however far out you zoom; the Eclipse circle and its countdown are shown on the map and minimap, and its dark drains Hearth units at 1 health a second (was 3, invisibly) with soul particles on the units it hits.
 - **v0.12**: smoother play: the commander view's drawing was the main cause of stutters and freezes (rings drawn one pixel at a time, unclipped; the fog shading recomputed every frame) and is now 5-20 times cheaper with no stalls; you stay in your world while the battlefield is prepared (progress above the hotbar) and are moved in when it's ready; a Forests setting in the skirmish setup (Thinned by default) fells most trees when the battlefield is made, and the see-through trees change far fewer blocks; big units (golems, horses, ravagers, spiders) look for wider paths; cancelling a queued unit no longer restarts the one being built; the AI's first attack comes later (Normal 5 minutes, Hard 3.5, Easy 8).
 - **v0.11**: neutral sites claimed by holding the ground: villages (recruit or infect for income, volunteers and, for the Hearth, light; curing needs a Cleric), pillager outposts (kill the guards for loot, hold it to hire Pillagers, Vindicators or a Ravager for 3 minutes), wolf dens (the Hearth tames them). New field layout: home fields, village fields and the Motherlode in the middle. The AI takes sites and hires mercenaries.
 - **v0.10**: skirmish setup screen (K outside a match, or `/lvb skirmish`): your side, AI difficulty (Easy, Normal, Hard), day and night length, starting Starshard and fog of war. Units now find their way around cliffs, ravines and ridges over long distances (Copper Golems on some maps used to get stuck at the edge of a valley field and never deliver).
