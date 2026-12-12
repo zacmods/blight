@@ -70,7 +70,7 @@ public enum UnitType {
 	EMBER_CORE(Side.NETHER, "Ember Core", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
 			"Deploy it (G) to raise the Great Portal, the Nether's construction yard."),
 	EMBER_GLUTTON(Side.NETHER, "Ember Glutton", () -> EntityTypes.MAGMA_CUBE, null, 150, 12, 110, 0, 0, 0, 0.32, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
-			"Harvester. A magma cube that swallows Starshard crystals whole and hops them home to the Great Portal or a Bastion Vault. Never turns zombified."),
+			"Harvester. A magma cube that swallows 8 Starshard crystals a trip (a golem carries 5) and hops them home to the Great Portal or a Bastion Vault. Never turns zombified."),
 	STRIDER(Side.NETHER, "Strider", () -> EntityTypes.STRIDER, null, 200, 12, 100, 0, 0, 0, 0.48, 12, BuildingType.HOGLIN_PEN, Role.TRANSPORT, 2,
 			"Transport. Carries 3 infantry (L to load, U to unload; it sets them down by itself where it stops). Piglins riding it never turn zombified. Water hurts it."),
 	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 70, 7, 36, 6, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
