@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.16)
+# Light vs. Blight (v0.17)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
@@ -140,14 +140,19 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
 and every Nether building must stand on netherrack. Nether units heal and speed up on it, and enemies are slowed on it.
 
-- **Economy:** Strider Haulers carry Starshard to the Great Portal or a Bastion Vault; the vaults' piglins also barter
-  (+0.75 Starshard a second each, up to three, and +0.5 from the Great Portal).
+- **Economy:** Ember Gluttons (magma cubes that swallow crystals whole) hop Starshard home to the Great Portal or a
+  Bastion Vault. They never turn zombified.
+- **Striders** (Hoglin Pen) are the Nether's transport: select one and press L to load three infantry, send it off,
+  and it sets them down where it stops (or when enemies come close). Riders never turn zombified. Water hurts Striders.
 - **Turning zombified:** Piglins, Piglin Crossbows, Piglin Brutes and Hoglins off netherrack for a minute become
   Zombified Piglins and Zoglins that fight anyone, for nobody (they shake from 30 seconds on). Getting back on
   netherrack winds the clock back, and a village the Nether holds keeps them safe. Wither Skeletons, Blazes, Ghasts,
   Magma Cubes and Striders never turn.
 - **Portal network:** a Nether unit walking far goes through whichever portal saves it at least a quarter of the walk.
   Build Portals out toward the enemy and your piglins arrive fresh.
+- **Portals are its lifeline, not its weak point:** every Nether building holds a patch of netherrack around itself, so
+  losing a portal shrinks the Nether's ground without starving the base, and a fallen portal leaves its obsidian frame:
+  select it and **Relight** it (125 Starshard, 15 seconds). The enemy can smash the frame too.
 - **Water burns it:** water, Hearth Wells and the Rainstorm hurt Nether units every second. Day and night don't matter.
 - **Levels** at the Great Portal: Wastes, Fortress (800, needs a Bastion: Blazes, Wither Skeletons, Brutes), Soul Valley
   (1800, needs a Nether Fortress: Ghasts, the Wither Altar).
@@ -156,7 +161,7 @@ and every Nether building must stand on netherrack. Nether units heal and speed 
 | Building | Makes or does |
 | --- | --- |
 | Bastion | Piglin (sword), Piglin Crossbow, Piglin Brute (Fortress) |
-| Hoglin Pen | Hoglin (throws enemies back), Magma Cube (splits in two when it dies) |
+| Hoglin Pen | Hoglin (throws enemies back), Magma Cube (splits in two when it dies), Strider (transport) |
 | Nether Fortress | Blaze (hovering fire-thrower), Wither Skeleton (its hits wither) |
 | Ghast Roost | Ghast (air artillery) |
 | Blaze Brazier | Defense that hurls fire; its flames burn back the Blight's creep |
@@ -168,6 +173,27 @@ more damage from Nether attacks: fire takes hold.
 
 **The Blight against the Nether:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
 Eclipse snuffs braziers and drains Nether units too.
+
+### Three ways to win
+
+| | Hearth | Blight | Nether |
+| --- | --- | --- | --- |
+| In a word | Strong | Many | Fierce |
+| Wins by | Durability: walls, armour, daylight | Numbers: cheap swarms, night, healing on creep | Reach and burst: portals put it anywhere, fire and Ghasts hit hardest |
+| Loses by | Being slow and expensive | Daylight and light | Not lasting away from home: zombifying, water, needing its portals |
+
+### Research (v0.17)
+
+Select a building to see what it researches (one at a time per building); a research needs a tech level and stacks
+on top of the level's own bonus.
+
+| Side | Research (where, level) |
+| --- | --- |
+| Hearth | Night Watch (Militia Hall), Copper Carts (Depot); Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron); Repeaters, Observers (Town Hall, Redstone) |
+| Blight | Iron Helms (Graveyard), Greedy Roots (Tap), Creeping Rot (Heart); Venom (Brood Nest, Caves), Bone Bows (Graveyard, Caves); Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark) |
+| Nether | Gilded Blades (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress); Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
+
+Hover a research button for what it does.
 
 ### Walls (Hearth)
 
@@ -230,6 +256,8 @@ changes the music.
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
+
+- **v0.17**: the Ember Glutton is the Nether's harvester and the Strider its transport; portals leave frames that can be relit, and Nether buildings hold their own netherrack, so losing portals no longer starves the base; research is back (26 upgrades across the three sides, Cleric Holy Water among them); Nether units hit harder ("fierce").
 
 - **v0.16**: the Nether, a third faction (see above), playable against either side; the skirmish setup picks your opponent. The Hearth's water kit: Snow Golems against fire, the Well, the Rainstorm; fire burns a wooden Hearth.
 

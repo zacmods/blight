@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.16, Dec 2026)
+## State at handoff (v0.17, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -166,6 +166,18 @@ Wood-level Hearth buildings in `damageBuilding`. Self-test pairings: 42 Hearth-B
 Nether-Blight (`MatchManager.SELFTEST_SETTINGS`); Nether checks: a piglin off netherrack must zombify, the portal network
 must carry a unit, netherrack must spread (verdict `LVB SELFTEST: nether ...`). The screenshot run plays Hearth vs
 Nether with fog off (`-Dlvb.shots=hearth:nether` in build.gradle).
+
+v0.17 (Zac's calls): the Nether's harvester is the invented **Ember Glutton** (a magma cube, `isSlime`), the **Strider**
+is its transport (`Role.TRANSPORT`, `UnitType.capacity()` 3; `Unit.tickStriderCargo` sets riders down where it stops
+or near enemies; riders never zombify). Vault bartering is off (`Match.VAULT_BARTER/PORTAL_BARTER = 0`). Portal counters:
+every Nether building anchors its own netherrack (`Territory.isAnchor`, always-active sources), and a destroyed PORTAL
+leaves a PORTAL_FRAME (`Match.relight`, `tickFrames`; 125 and 15 s, free and 5 s with Portal Anchors). **Research is
+back on** (Zac reversed the shelving): `Research` has side, building, level; `Research.at(type)` lists what a building
+offers; effects live in `Match.researchHpMult/rangeBonus/lightRadius`, `Vision.sight(Building)`, `Unit.range()` and
+the research's own spots (grep `Research.`). Faction identities (Zac: "yes, that works"): Hearth = GDI, strong;
+Blight = Nod, many; Nether = Scrin, **fierce**: reach (portals) and burst damage, can't stay away from home. Nether
+damage was raised ~15% for that. Self-test adds: a Strider carries 3 piglins and sets them down, a fallen portal
+leaves a frame that relights, research per side is logged.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
