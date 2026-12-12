@@ -1083,6 +1083,7 @@ public class Match {
 			Unit u = new Unit(converted, old.type, old.faction, this);
 			old.faction.units.add(u);
 			unitsByEntity.put(converted.getId(), u);
+			equipForLevel(u); // a drowned zombie keeps its level's health
 		}
 	}
 

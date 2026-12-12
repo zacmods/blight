@@ -260,7 +260,11 @@ public final class MatchManager {
 				int off = 0;
 				for (Unit u : f.units) {
 					if (!u.alive() || u.type.role == UnitType.Role.DEPLOYER) continue;
-					if (Math.abs(u.mob.getMaxHealth() - u.type.maxHp * f.hpMult()) > 0.6f) off++;
+					if (Math.abs(u.mob.getMaxHealth() - u.type.maxHp * f.hpMult()) > 0.6f) {
+						off++;
+						LightVsBlight.LOGGER.info("LVB SELFTEST: tech, {} {} ({}) has max health {}, want {}", f.side, u.type,
+								u.mob.getType().toShortString(), u.mob.getMaxHealth(), u.type.maxHp * f.hpMult());
+					}
 				}
 				Building yard = f.constructionYard();
 				int match = 0, total = 0;
