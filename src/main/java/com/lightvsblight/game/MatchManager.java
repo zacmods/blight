@@ -232,7 +232,8 @@ public final class MatchManager {
 				if (field.crystals.size() < 8 || reachable < field.crystals.size()) problems.append("field ").append(field.index).append(" is not fully reachable; ");
 			}
 			for (Faction f : m.factions()) {
-				if (f.basePos != null && !m.walk.reachable((int) Math.floor(f.basePos.x), (int) Math.floor(f.basePos.z) + 8)) {
+				// the ground in front of the base must be mostly walkable (one tree or rock on the exact spot used to fail this)
+				if (f.basePos != null && m.walk.reachableShare((int) Math.floor(f.basePos.x), (int) Math.floor(f.basePos.z) + 8, 4) < 0.25) {
 					int bx = (int) Math.floor(f.basePos.x), bz = (int) Math.floor(f.basePos.z);
 					LightVsBlight.LOGGER.info("LVB AI: {} base check: base {},{} (arena coords), reachable at z+6 {} z+7 {} z+8 {} z+10 {}, share around z+8 {}",
 							f.side, bx - m.x0, bz - m.z0, m.walk.reachable(bx, bz + 6), m.walk.reachable(bx, bz + 7),

@@ -192,9 +192,8 @@ Open / next candidates (ask Zac which he wants):
   get there). Routing fixed the cases seen; if `deliveries` is low on a map again, read the golem `goal/route/stuck` diag.
 - Self-test flake: a test Lancer once spawned a block above the ground (`below=air`) and never moved (seed 1234, one
   world). Not reproduced yet.
-- Self-test flake: seed 42 once failed "HEARTH base is off the walkable region" on one random world (passed on the
-  next). Diagnostics are in (`LVB AI: base sites`, `no good ... site`, `... base check:` lines); read them when it
-  fails again, then fix base-site selection (`Match.findBaseSite`) or the check in `MatchManager`.
+- Base-check flake fixed in v0.15: the check tested one column 8 blocks in front of the base (a single tree there failed
+  it, share around it 0.65); it now uses `reachableShare(...) >= 0.25` like the site check.
 - Balance: recent ratios 0.61 to 1.43 (Hearth/Blight); closer than before.
 - Planned and unbuilt: a fuller research list (shelved until the Nether), the Wither
   (unused superweapon idea), doctrines (3 per side), the Nether as a third faction, multiplayer. Hero mode dropped.
