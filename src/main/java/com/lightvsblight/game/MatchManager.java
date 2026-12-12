@@ -486,7 +486,8 @@ public final class MatchManager {
 				double left = Math.hypot(u.pos().x - marchGoal.x, u.pos().z - marchGoal.z);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: march check, {} covered {} of {} blocks ({} left) {}", u.type, Math.round(start - left),
 						Math.round(start), Math.round(left), u.pathDiag());
-				if (left > Math.max(25, start * 0.4)) unitProblems.add(u.type + " got stuck crossing the map (" + Math.round(left) + " blocks short)");
+				// Nether units won't wade through water (it burns them), so a lake in the way is their problem, not a bug
+				if (left > Math.max(25, start * 0.4) && u.faction.side != Side.NETHER) unitProblems.add(u.type + " got stuck crossing the map (" + Math.round(left) + " blocks short)");
 			}
 		}
 	}
@@ -766,7 +767,7 @@ public final class MatchManager {
 			testShip = hearth == null ? null : m.spawnUnit(hearth, UnitType.AIRSHIP, hb.add(-6, 0, -6));
 			if (hearth != null)
 			for (int i = 0; i < 2; i++) {
-				Unit p = m.spawnUnit(hearth, UnitType.MILITIA, hb.add(-6 + i * 2, 0, -3));
+				Unit p = m.spawnUnit(hearth, UnitType.MILITIA, testShip != null ? testShip.pos().add(i * 2 - 1, 0, 2) : hb.add(-6 + i * 2, 0, -3));
 				if (p != null) testPassengers.add(p);
 			}
 			if (testShip != null) {

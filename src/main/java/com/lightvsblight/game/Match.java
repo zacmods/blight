@@ -827,7 +827,12 @@ public class Match {
 		if (type == UnitType.PIGLIN_BRUTE) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
 		if (type == UnitType.WITHER_SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
 		if (type.zombifies()) call(mob, "setImmuneToZombification", true);
-		if (type.isSlime()) ((MobAccessor) mob).lvb$setMoveControl(new net.minecraft.world.entity.ai.control.MoveControl(mob)); // our own timer decides (see Unit.tickEffects)
+		if (type.isSlime()) ((MobAccessor) mob).lvb$setMoveControl(new net.minecraft.world.entity.ai.control.MoveControl(mob));
+		if (type.side == Side.NETHER) {
+			// water burns the Nether: its units path around lakes and rivers instead of wading in
+			mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, -1.0f);
+			mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER_BORDER, 8.0f);
+		} // our own timer decides (see Unit.tickEffects)
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
