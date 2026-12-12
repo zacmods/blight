@@ -820,6 +820,11 @@ public class Match {
 			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(f.research.contains(Research.IRON_HELMS) ? Items.IRON_HELMET : Items.LEATHER_HELMET));
 		}
 		if (type == UnitType.SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		// villagers hold their trade in their folded arms, so the roles can be told apart from above
+		if (type == UnitType.MILITIA) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+		if (type == UnitType.CROSSBOWMAN) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+		if (type == UnitType.CLERIC) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_APPLE));
+		if (type == UnitType.ENGINEER) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MACE));
 		if (type == UnitType.PILLAGER) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
 		if (type == UnitType.VINDICATOR) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
 		if (type == UnitType.PIGLIN || type == UnitType.ZOMBIFIED_PIGLIN) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD));
@@ -1336,6 +1341,12 @@ public class Match {
 		return u != null && u.alive() ? u : null;
 	}
 
+	/** Villagers turned into zombies this match (verdict), and when the Hearth was last told. */
+	public int turnedVillagers;
+	/** Treatments by Clerics/Witches and golem repairs by Engineers (verdict). */
+	public int heals, golemRepairs;
+	private long lastTurnedNotice = -100000;
+
 	/** A villager killed by a zombie rises as a zombie on the Blight's side; drowned zombies stay theirs. */
 	public void onConversion(Mob previous, Mob converted) {
 		Unit old = unitsByEntity.remove(previous.getId());
@@ -1345,8 +1356,21 @@ public class Match {
 			converted.discard();
 			Faction blight = faction(Side.BLIGHT);
 			if (blight == null) return; // no Blight here (a zombified piglin's victim): the villager just dies
-			Unit z = spawnUnit(blight, UnitType.ZOMBIE, converted.position());
-			if (z != null) announce(blight, "A villager has joined the dead", "entity.zombie_villager.converted");
+			Vec3 at = converted.position();
+			Unit z = spawnUnit(blight, UnitType.ZOMBIE, at);
+			if (z != null) {
+				turnedVillagers++;
+				// make it plain where the new zombie came from: a loud turn, smoke and souls where the villager fell
+				Fx.sound(level, at, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 2.5f, 0.9f);
+				Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 1, 0), 16, 0.4, 0.02);
+				Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 1.2, 0), 8, 0.3, 0.03);
+				announce(blight, "A villager has joined the dead", "entity.zombie_villager.converted");
+				if (tick - lastTurnedNotice > 20 * 12) {
+					lastTurnedNotice = tick;
+					announce(old.faction, "A zombie killed one of our " + old.type.displayName + " and it rose as a zombie (Backspace to look)", "entity.zombie_villager.converted");
+					focusHint(old.faction, at);
+				}
+			}
 		} else {
 			converted.setPersistenceRequired();
 			stripAi(converted);
@@ -1470,11 +1494,19 @@ public class Match {
 		return best;
 	}
 
+	/** The most damaged golem of the engineer's side within range (by share of health lost), or null. */
 	public Unit mostHurtGolem(Unit engineer, double range) {
+		Unit best = null;
+		float worst = 0.999f;
 		for (Unit u : engineer.faction.units) {
-			if (u.alive() && u.type.isGolem() && u.mob.getHealth() < u.mob.getMaxHealth() && u.pos().distanceTo(engineer.pos()) <= range) return u;
+			if (!u.alive() || !u.type.isGolem() || u.pos().distanceTo(engineer.pos()) > range) continue;
+			float ratio = u.mob.getHealth() / u.mob.getMaxHealth();
+			if (ratio < worst) {
+				worst = ratio;
+				best = u;
+			}
 		}
-		return null;
+		return best;
 	}
 
 	/** Picks a ripe, unclaimed crystal for a harvester. */
@@ -2558,6 +2590,11 @@ public class Match {
 					if (tb != null && tb.faction == f) {
 						if (u.type.role == UnitType.Role.REPAIRER) u.orderRepair(tb);
 						else u.orderMove(tb.approachPoint(u.pos()), false);
+					} else if (target != null && target.faction == f) {
+						// right-clicking one of our own: medics stay with it and keep it healed or patched up
+						if (u == target) continue;
+						if (u.isMedic()) u.orderFollow(target);
+						else u.orderMove(target.pos(), false);
 					} else if (target != null && target.faction != f) {
 						u.orderAttack(target);
 					} else if (tb != null) {

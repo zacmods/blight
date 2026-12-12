@@ -483,6 +483,12 @@ public class Sites {
 					Unit u = match.spawnUnit(owner, t, s.pos().add(match.level.getRandom().nextDouble() * 4 - 2, 0, 3));
 					if (u != null) {
 						s.volunteers.add(u);
+						if (s.owner == Side.BLIGHT) {
+							// the infected village's dead climb out of the ground
+							Fx.burst(match.level, ParticleTypes.SCULK_SOUL, u.pos().add(0, 0.6, 0), 14, 0.4, 0.04);
+							Fx.burst(match.level, ParticleTypes.LARGE_SMOKE, u.pos().add(0, 0.4, 0), 8, 0.4, 0.02);
+							Fx.sound(match.level, u.pos(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5f, 0.7f);
+						}
 						u.anchor = s.pos().add(match.level.getRandom().nextDouble() * 6 - 3, 0, match.level.getRandom().nextDouble() * 6 - 3);
 					}
 				}

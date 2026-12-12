@@ -205,6 +205,10 @@ public class CommanderScreen extends Screen {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
 		}
 		if (hoverTip.isEmpty() && siteTip != null && !overUi(mx, my)) hoverTip = siteTip;
+		if (hoverTip.isEmpty() && view != null && mode == Mode.NONE && !overUi(mx, my)) {
+			String tip = unitTip(mx, my);
+			if (tip != null) hoverTip = tip;
+		}
 		if (!hoverTip.isEmpty()) drawTooltip(g, hoverTip, mx, my);
 	}
 
@@ -596,16 +600,18 @@ public class CommanderScreen extends Screen {
 
 	private List<String> wrap(String text, int width) {
 		List<String> out = new ArrayList<>();
-		StringBuilder line = new StringBuilder();
-		for (String word : text.split(" ")) {
-			if (line.length() > 0 && font.width(line + " " + word) > width) {
-				out.add(line.toString());
-				line = new StringBuilder();
+		for (String para : text.split("\n")) {
+			StringBuilder line = new StringBuilder();
+			for (String word : para.split(" ")) {
+				if (line.length() > 0 && font.width(line + " " + word) > width) {
+					out.add(line.toString());
+					line = new StringBuilder();
+				}
+				if (line.length() > 0) line.append(' ');
+				line.append(word);
 			}
-			if (line.length() > 0) line.append(' ');
-			line.append(word);
+			if (line.length() > 0) out.add(line.toString());
 		}
-		if (line.length() > 0) out.add(line.toString());
 		return out;
 	}
 
@@ -1489,6 +1495,35 @@ public class CommanderScreen extends Screen {
 		return true;
 	}
 
+	private static boolean isMedic(int type) {
+		return type == UnitType.CLERIC.ordinal() || type == UnitType.ENGINEER.ordinal();
+	}
+
+	private boolean selectionHasMedic() {
+		for (int id : ClientMatch.selectedUnits) {
+			MatchView.UnitEntry s = ClientMatch.unit(id);
+			if (s != null && isMedic(s.type())) return true;
+		}
+		return false;
+	}
+
+	/** The name (and health) of the unit under the cursor, so units that look alike can be told apart. */
+	private String unitTip(double mx, double my) {
+		int id = unitAt(mx, my);
+		MatchView.UnitEntry ue = id >= 0 ? ClientMatch.unit(id) : null;
+		if (ue == null || ue.type() < 0 || ue.type() >= UnitType.values().length) return null;
+		UnitType t = UnitType.values()[ue.type()];
+		String who = ClientMatch.mine(ue.side()) ? "" : ue.side() == Side.NEUTRAL.ordinal() ? "Neutral " : "Enemy ";
+		Minecraft mc = Minecraft.getInstance();
+		Entity e = mc.level == null ? null : mc.level.getEntity(id);
+		String hp = e instanceof net.minecraft.world.entity.LivingEntity le ? "  " + Math.round(le.getHealth()) + "/" + Math.round(le.getMaxHealth()) : "";
+		String hint = "";
+		if (ClientMatch.mine(ue.side()) && !ClientMatch.selectedUnits.contains(id) && selectionHasMedic()) {
+			hint = t.isGolem() ? "\nRight-click: Engineers stay with it and repair it" : "\nRight-click: Clerics stay with it and heal it";
+		}
+		return who + t.displayName + hp + hint;
+	}
+
 	private void rightClickWorld(double mx, double my) {
 		Minecraft mc = Minecraft.getInstance();
 		MatchView view = ClientMatch.view;
@@ -1515,6 +1550,11 @@ public class CommanderScreen extends Screen {
 		if (ue != null && (ue.type() == UnitType.AIRSHIP.ordinal() || ue.type() == UnitType.STRIDER.ordinal()) && !ClientMatch.selectedUnits.contains(u)) {
 			// right-click your own airship with infantry selected: walk over and climb aboard
 			sendSelected("board", 0, 0, 0, u, -1);
+			return;
+		}
+		if (ue != null && !ClientMatch.selectedUnits.contains(u) && selectionHasMedic()) {
+			// right-click one of your own with a Cleric/Witch/Engineer selected: they stay with it and keep it going
+			sendSelected("attack", 0, 0, 0, u, -1);
 			return;
 		}
 		int b = buildingAt(mx, my);

@@ -17,7 +17,12 @@ import net.minecraft.world.phys.Vec3;
  * A vanilla mob with its own AI stripped out, driven entirely by orders from its commander.
  */
 public class Unit {
-	public enum Order { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, REPAIR }
+	public enum Order { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, REPAIR, FOLLOW }
+
+	/** Clerics, witches and engineers treat someone once a second. */
+	public static final int TREAT_TICKS = 20;
+	/** How close an engineer has to be to patch up a golem. */
+	public static final double GOLEM_REPAIR_REACH = 6;
 
 	public static final int CARRY_MAX = 5;
 
@@ -152,6 +157,18 @@ public class Unit {
 		targetBuilding = b;
 	}
 
+	/** Stay with one of our own units (a Cleric or Engineer keeps it healed or patched up). */
+	public void orderFollow(Unit u) {
+		clearTargets();
+		order = Order.FOLLOW;
+		targetUnit = u;
+	}
+
+	/** Clerics, witches and engineers: they mend rather than fight. */
+	public boolean isMedic() {
+		return type.damage <= 0 && (type.role == UnitType.Role.HEALER || type.role == UnitType.Role.REPAIRER);
+	}
+
 	public void orderHarvest() {
 		clearTargets();
 		order = Order.HARVEST;
@@ -203,6 +220,7 @@ public class Unit {
 		}
 
 		if (type.role == UnitType.Role.HEALER) tickSupport();
+		else if (type.role == UnitType.Role.REPAIRER) tickGolemRepair();
 
 		switch (order) {
 			case IDLE -> tickIdle();
@@ -214,7 +232,13 @@ public class Unit {
 				}
 			}
 			case ATTACK_MOVE -> {
-				if (acquireIfFree(type.sight)) {
+				if (isMedic()) {
+					// medics on an attack-move walk with the army and step aside for anyone who needs them
+					if (!goTreat(dest, type.sight) && arrive(dest, 1.6)) {
+						order = Order.IDLE;
+						anchor = dest;
+					}
+				} else if (acquireIfFree(type.sight)) {
 					fight();
 				} else if (arrive(dest, 1.6)) {
 					order = Order.IDLE;
@@ -235,7 +259,54 @@ public class Unit {
 			}
 			case HARVEST -> tickHarvest();
 			case REPAIR -> tickRepair();
+			case FOLLOW -> tickFollow();
 		}
+	}
+
+	private void tickFollow() {
+		Unit t = targetUnit;
+		if (t == null || !t.alive() || t.faction != faction) {
+			order = Order.IDLE;
+			anchor = pos();
+			return;
+		}
+		double keep = isMedic() ? Math.max(2.5, reach() - 1.5) : 3;
+		if (t.pos().distanceTo(pos()) > keep) navigate(t.pos());
+		else {
+			stopMoving();
+			pathGoal = null;
+		}
+		anchor = pos();
+	}
+
+	/** How far this medic's healing or golem repair reaches. */
+	private double reach() {
+		return type.role == UnitType.Role.REPAIRER ? GOLEM_REPAIR_REACH : type.range;
+	}
+
+	/** The ally this medic would walk over to treat within {@code radius}, or null. */
+	private Unit patientNear(double radius) {
+		return type.role == UnitType.Role.REPAIRER ? match.mostHurtGolem(this, radius) : match.mostHurtAlly(this, radius, type == UnitType.CLERIC);
+	}
+
+	/** Walks toward the most hurt ally nearby (not too far from {@code post}). True while busy with one. */
+	private boolean goTreat(Vec3 post, double radius) {
+		if (scanTimer == 0) {
+			scanTimer = 10;
+			Unit p = patientNear(radius);
+			fightUnit = p != null && p.pos().distanceTo(post) < leash() ? p : null; // fightUnit doubles as the patient
+		}
+		Unit p = fightUnit;
+		if (p == null || !p.alive() || p.mob.getHealth() >= p.mob.getMaxHealth()) {
+			fightUnit = null;
+			return false;
+		}
+		if (p.pos().distanceTo(pos()) > reach() - 1) navigate(p.pos());
+		else {
+			stopMoving();
+			pathGoal = null;
+		}
+		return true;
 	}
 
 	/** How far an idle unit will chase from its post before giving up and walking back. */
@@ -296,31 +367,22 @@ public class Unit {
 
 	/** Clerics without orders go to whoever nearby needs healing, then return to their post. */
 	private void tickIdleHealer() {
-		Unit patient = match.mostHurtAlly(this, 16, type == UnitType.CLERIC);
-		if (patient != null && patient.pos().distanceTo(anchor) < leash()) {
-			if (patient.pos().distanceTo(pos()) > type.range - 1) navigate(patient.pos());
-			else stopMoving();
-			return;
-		}
+		if (goTreat(anchor, 16)) return;
 		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
 	}
 
-	/** Engineers without orders patch up damaged buildings and golems around them. */
+	/** Engineers without orders patch up damaged buildings and golems around them, then return to their post. */
 	private void tickIdleEngineer() {
-		if (scanTimer > 0) {
-			if (pos().distanceTo(anchor) > 3 && order == Order.IDLE) arrive(anchor, 1.5);
-			return;
+		if (match.tick % 20 == 0) {
+			Building damaged = match.nearestDamagedBuilding(faction, pos(), 16);
+			if (damaged != null) {
+				targetBuilding = damaged;
+				order = Order.REPAIR;
+				return;
+			}
 		}
-		scanTimer = 20;
-		Building damaged = match.nearestDamagedBuilding(faction, pos(), 16);
-		if (damaged != null) {
-			targetBuilding = damaged;
-			order = Order.REPAIR;
-			return;
-		}
-		Unit golem = match.mostHurtGolem(this, 14);
-		if (golem != null && golem.pos().distanceTo(pos()) > 3) navigate(golem.pos());
-		else if (golem != null && match.tick % 20 == 0) golem.mob.heal(4);
+		if (goTreat(anchor, 16)) return;
+		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
 	}
 
 	/** Units on a plain move keep walking but still shoot (or swing at) anything within weapon range. */
@@ -558,30 +620,58 @@ public class Unit {
 		return type.range + match.rangeBonus(this);
 	}
 
+	/** How much a treatment restores: it grows with the tech level, like the health it restores. */
+	private float treatment(float base) {
+		return base * faction.hpMult();
+	}
+
 	private void tickSupport() {
 		if (supportCooldown > 0) return;
-		supportCooldown = type.cooldown;
 		Unit patient = match.mostHurtAlly(this, type.range, type == UnitType.CLERIC);
-		if (patient != null) {
-			patient.mob.heal(type == UnitType.CLERIC ? 6 : 5);
-			ServerLevel level = level();
-			Fx.line(level, type == UnitType.CLERIC ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.WITCH, mob.getEyePosition(), patient.pos().add(0, 1, 0), 0.8);
-			Fx.burst(level, ParticleTypes.HEART, patient.pos().add(0, patient.mob.getBbHeight() + 0.3, 0), 2, 0.3, 0.01);
-			if (type == UnitType.CLERIC) {
-				Fx.sound(level, pos(), SoundEvents.VILLAGER_YES, 1.0f, 1.2f);
-				Fx.swing(mob);
-				if (faction.research.contains(Research.HOLY_WATER)) {
-					// splash water: puts the patient out, scalds Nether units and the undead around them
-					patient.mob.clearFire();
-					Fx.burst(level, ParticleTypes.SPLASH, patient.pos().add(0, 1, 0), 20, 1.5, 0.1);
-					for (Unit foe : match.foesOf(this)) {
-						if (foe.alive() && foe.pos().distanceTo(patient.pos()) <= 4 && (foe.faction.side == Side.NETHER || foe.type.isUndead())) {
-							match.damageUnit(foe, 4, this);
-						}
+		if (patient == null) return;
+		supportCooldown = TREAT_TICKS;
+		boolean cleric = type == UnitType.CLERIC;
+		patient.mob.heal(treatment(cleric ? 5 : 4));
+		match.heals++;
+		// a little of it reaches whoever else is hurt beside the patient
+		for (Unit u : faction.units) {
+			if (u == patient || !u.alive() || (cleric && u.type.isGolem())) continue;
+			if (u.mob.getHealth() < u.mob.getMaxHealth() && u.pos().distanceTo(patient.pos()) <= 3) u.mob.heal(treatment(2));
+		}
+		ServerLevel level = level();
+		Fx.line(level, cleric ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.WITCH, mob.getEyePosition(), patient.pos().add(0, 1, 0), 0.8);
+		Fx.burst(level, ParticleTypes.HEART, patient.pos().add(0, patient.mob.getBbHeight() + 0.3, 0), 2, 0.3, 0.01);
+		if (cleric) {
+			if (match.tick % 60 < TREAT_TICKS) Fx.sound(level, pos(), SoundEvents.VILLAGER_YES, 0.8f, 1.2f);
+			Fx.swing(mob);
+			if (faction.research.contains(Research.HOLY_WATER)) {
+				// splash water: puts the patient out, scalds Nether units and the undead around them
+				patient.mob.clearFire();
+				Fx.burst(level, ParticleTypes.SPLASH, patient.pos().add(0, 1, 0), 20, 1.5, 0.1);
+				for (Unit foe : match.foesOf(this)) {
+					if (foe.alive() && foe.pos().distanceTo(patient.pos()) <= 4 && (foe.faction.side == Side.NETHER || foe.type.isUndead())) {
+						match.damageUnit(foe, 4, this);
 					}
 				}
 			}
 		}
+	}
+
+	/** Engineers patch up the most damaged golem within reach once a second, whatever else they're doing. */
+	private void tickGolemRepair() {
+		if (supportCooldown > 0) return;
+		Unit golem = match.mostHurtGolem(this, GOLEM_REPAIR_REACH);
+		if (golem == null) return;
+		supportCooldown = TREAT_TICKS;
+		golem.mob.heal(treatment(8));
+		match.golemRepairs++;
+		ServerLevel level = level();
+		Vec3 c = golem.pos().add(0, golem.mob.getBbHeight() * 0.6, 0);
+		mob.getLookControl().setLookAt(c.x, c.y, c.z);
+		Fx.swing(mob);
+		Fx.line(level, ParticleTypes.WAX_OFF, mob.getEyePosition(), c, 0.7);
+		Fx.burst(level, ParticleTypes.WAX_OFF, c, 4, 0.4, 0.05);
+		if (match.tick % 60 < TREAT_TICKS) Fx.sound(level, pos(), SoundEvents.ANVIL_USE, 0.5f, 1.8f);
 	}
 
 	// ------------------------------------------------------------ repair
@@ -613,11 +703,6 @@ public class Unit {
 			Fx.burst(level(), ParticleTypes.WAX_OFF, b.approachPoint(pos()).add(0, 1, 0), 3, 0.4, 0.05);
 		}
 		if (match.tick % 30 == 0) Fx.sound(level(), pos(), SoundEvents.ANVIL_USE, 0.6f, 1.6f);
-		// Engineers also patch up golems standing next to them.
-		if (match.tick % 20 == 0) {
-			Unit golem = match.mostHurtGolem(this, 3.5);
-			if (golem != null) golem.mob.heal(4);
-		}
 	}
 
 	// ------------------------------------------------------------ harvesting

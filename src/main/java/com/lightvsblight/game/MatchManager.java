@@ -199,6 +199,7 @@ public final class MatchManager {
 		selftestSpeed(m);
 		selftestTech(m);
 		selftestMercenaries(m);
+		selftestMedics(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
 			Faction[] fs = pair(m);
@@ -280,6 +281,8 @@ public final class MatchManager {
 					m.sites.captures, m.sites.hires, pair(m)[0].ai == null ? -1 : pair(m)[0].ai.siteSquadsSent,
 					pair(m)[1].ai == null ? -1 : pair(m)[1].ai.siteSquadsSent);
 			if (m.kills + m.buildingHits == 0) problems.append("no combat happened; ");
+			LightVsBlight.LOGGER.info("LVB SELFTEST: medics, {} heals by Clerics/Witches, {} golem repairs by Engineers, {} villagers turned into zombies",
+					m.heals, m.golemRepairs, m.turnedVillagers);
 			for (Faction f : m.factions()) {
 				StringBuilder when = new StringBuilder();
 				for (int l = 1; l <= f.level; l++) when.append(Tech.name(f.side, l)).append(" at ").append(f.levelReachedAt[l] / 20).append("s ");
@@ -453,6 +456,45 @@ public final class MatchManager {
 	private static final java.util.List<Unit> consumers = new java.util.ArrayList<>();
 	private static Sites.Site consumeSite;
 	private static int consumeLoot;
+
+	private static final java.util.List<Unit> medicPatients = new java.util.ArrayList<>();
+	private static final java.util.List<Float> medicStart = new java.util.ArrayList<>();
+
+	/**
+	 * Medics: at 100 s an Iron Golem and a Militia stand hurt (40% health) near the Hearth base with an idle Engineer
+	 * and Cleric 7 blocks away. Twelve seconds later both patients must have gained health.
+	 */
+	private static void selftestMedics(Match m) {
+		Faction hearth = m.faction(Side.HEARTH);
+		if (hearth == null || hearth.basePos == null) return;
+		if (m.playTicks == 20 * 100) {
+			medicPatients.clear();
+			medicStart.clear();
+			Vec3 at = hearth.basePos.add(-10, 0, 10);
+			UnitType[] kinds = {UnitType.IRON_GOLEM, UnitType.MILITIA, UnitType.ENGINEER, UnitType.CLERIC};
+			Vec3[] spots = {at, at.add(2, 0, 0), at.add(-5, 0, 5), at.add(7, 0, 5)};
+			for (int i = 0; i < kinds.length; i++) {
+				Unit u = m.spawnUnit(hearth, kinds[i], spots[i]);
+				if (u == null) continue;
+				u.aiIgnore = true;
+				u.anchor = u.pos();
+				if (i < 2) {
+					u.mob.setHealth(u.mob.getMaxHealth() * 0.4f);
+					medicPatients.add(u);
+					medicStart.add(u.mob.getHealth());
+				}
+			}
+		}
+		if (m.playTicks == 20 * 112 && !medicPatients.isEmpty()) {
+			for (int i = 0; i < medicPatients.size(); i++) {
+				Unit u = medicPatients.get(i);
+				float gain = u.alive() ? u.mob.getHealth() - medicStart.get(i) : 0;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: medic check, {} {} gained {} health in 12 s (now {}/{})", u.type, u.alive() ? "alive" : "dead",
+						Math.round(gain), Math.round(u.mob.getHealth()), Math.round(u.mob.getMaxHealth()));
+				if (u.alive() && gain < 10) unitProblems.add((u.type.isGolem() ? "an Engineer didn't repair a hurt golem" : "a Cleric didn't heal a hurt Militia") + " (gained " + Math.round(gain) + ")");
+			}
+		}
+	}
 
 	/**
 	 * Big units cross the map: at 90 s two Mounted Lancers and a Siege Golem leave the Hearth base for the middle
