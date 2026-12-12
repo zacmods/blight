@@ -478,7 +478,6 @@ public class Unit {
 					Vec3 push = fightUnit.pos().subtract(pos());
 					Vec3 away = new Vec3(push.x, 0, push.z).normalize().scale(0.8);
 					fightUnit.mob.push(away.x, 0.35, away.z);
-					fightUnit.mob.hurtMarked = true;
 				}
 			}
 			if (type == UnitType.CAVE_SPIDER && fightUnit.alive() && !fightUnit.type.isGolem()) {
