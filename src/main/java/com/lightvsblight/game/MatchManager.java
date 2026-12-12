@@ -51,7 +51,7 @@ public final class MatchManager {
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
 	private static final MatchSettings SELFTEST_SETTINGS = SELFTEST_SEED == 1234L
-			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL)
+			? new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL, 1f)
 			: MatchSettings.defaults(Side.HEARTH);
 	private static int selftestTicks;
 	/** Screenshot run (CI): -Dlvb.shots=hearth starts a skirmish for the first player to join. */
@@ -108,6 +108,8 @@ public final class MatchManager {
 				if (current.playTicks == 20 * 200) current.setTimeOfDay(14000);
 				if (current.playTicks == 20 * 260) current.setTimeOfDay(1000);
 			}
+			// paused (tick freeze): the match stands still too; orders still arrive and wait
+			if (current.paused && current.phase == Match.Phase.PLAYING) return;
 			try {
 				current.tick();
 			} catch (Throwable t) {
@@ -169,6 +171,7 @@ public final class MatchManager {
 		selftestNewUnits(m);
 		selftestSites(m);
 		selftestMarch(m);
+		selftestSpeed(m);
 		selftestMercenaries(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
@@ -364,6 +367,25 @@ public final class MatchManager {
 		}
 	}
 
+	/** Game speed and pause go through Minecraft's tick rate: 2x for ten seconds, then a pause and resume. */
+	private static void selftestSpeed(Match m) {
+		var rates = m.server.tickRateManager();
+		if (m.playTicks == 20 * 100) {
+			m.setSpeed(2f);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: speed check, 2x gives tick rate {}", rates.tickrate());
+			if (Math.abs(rates.tickrate() - 40f) > 0.01f) unitProblems.add("game speed 2x didn't set the tick rate (" + rates.tickrate() + ")");
+		}
+		if (m.playTicks == 20 * 120) {
+			m.setSpeed(1f);
+			m.setPaused(true);
+			boolean frozen = rates.isFrozen();
+			m.setPaused(false);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: speed check, back to {} ticks/s, pause froze the game: {}, resumed: {}", rates.tickrate(), frozen,
+					!rates.isFrozen());
+			if (!frozen || rates.isFrozen() || Math.abs(rates.tickrate() - 20f) > 0.01f) unitProblems.add("pause or speed reset didn't work");
+		}
+	}
+
 	private static Sites.Site nearestSite(Match m, Sites.Kind kind, Vec3 from) {
 		Sites.Site best = null;
 		for (Sites.Site s : m.sites.list) {
@@ -520,7 +542,7 @@ public final class MatchManager {
 	/** /lvb skirmish hearth|blight: the defaults, with the fog as set by /lvb fog. */
 	public static String start(ServerPlayer player, Side side) {
 		MatchSettings d = MatchSettings.defaults(side);
-		return start(player, new MatchSettings(side, d.difficulty(), d.dayLength(), d.startShards(), fogOfWar, d.forests()));
+		return start(player, new MatchSettings(side, d.difficulty(), d.dayLength(), d.startShards(), fogOfWar, d.forests(), d.speed()));
 	}
 
 	public static String start(ServerPlayer player, MatchSettings settings) {

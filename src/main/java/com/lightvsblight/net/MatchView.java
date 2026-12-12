@@ -43,6 +43,9 @@ public class MatchView {
 	public final List<FieldEntry> fields = new ArrayList<>();
 	/** Villages, outposts and wolf dens. */
 	public final List<SiteEntry> sites = new ArrayList<>();
+	/** Game speed (1 = normal) and whether the match is paused. */
+	public float speed = 1f;
+	public boolean paused;
 	/** You hold a pillager outpost: mercenaries can be hired. */
 	public boolean mercs;
 	/** Eclipse circles: where the Hearth's lights are out (and the dark drains its units), and for how long. */
@@ -172,6 +175,8 @@ public class MatchView {
 			buf.writeFloat(s.radius());
 		}
 		buf.writeBoolean(mercs);
+		buf.writeFloat(speed);
+		buf.writeBoolean(paused);
 		buf.writeVarInt(darkZones.size());
 		for (DarkZoneEntry d : darkZones) {
 			buf.writeFloat(d.x());
@@ -232,6 +237,8 @@ public class MatchView {
 					buf.readBoolean(), buf.readVarInt(), buf.readFloat()));
 		}
 		v.mercs = buf.readBoolean();
+		v.speed = buf.readFloat();
+		v.paused = buf.readBoolean();
 		int nd = buf.readVarInt();
 		for (int i = 0; i < nd; i++) v.darkZones.add(new DarkZoneEntry(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt()));
 		v.fogCells = buf.readVarInt();

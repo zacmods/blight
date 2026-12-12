@@ -222,6 +222,43 @@ public class Match {
 		prepTimer = 0;
 	}
 
+	// ------------------------------------------------------------ game speed, pause, weather
+
+	/** Game speed (1 = normal) and pause, through Minecraft's tick rate; put back when the match ends. */
+	public float speed = 1f;
+	public boolean paused;
+	private float tickRateAtStart = -1;
+	private boolean wasRaining, wasThundering, weatherHeld;
+
+	public void setSpeed(float s) {
+		speed = MatchSettings.snapSpeed(s);
+		command("tick rate " + 20 * speed);
+		sendViews();
+	}
+
+	public void setPaused(boolean p) {
+		if (paused == p) return;
+		paused = p;
+		command(p ? "tick freeze" : "tick unfreeze");
+		sendViews(); // the match stops sending views while paused: show the pause now
+	}
+
+	/** No weather during a match: Minecraft's rain is heavy to look at and not part of the game (yet). */
+	private void holdWeather() {
+		if (!weatherHeld) {
+			wasRaining = server.overworld().isRaining();
+			wasThundering = server.overworld().isThundering();
+			weatherHeld = true;
+		}
+		command("weather clear 6000000");
+	}
+
+	private void releaseSpeedAndWeather() {
+		if (paused) command("tick unfreeze");
+		if (tickRateAtStart > 0) command("tick rate " + tickRateAtStart);
+		if (weatherHeld) command(wasThundering ? "weather thunder" : wasRaining ? "weather rain" : "weather clear");
+	}
+
 	public void command(String cmd) {
 		try {
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd);
@@ -378,6 +415,9 @@ public class Match {
 			}
 		}
 		phase = Phase.PLAYING;
+		tickRateAtStart = server.tickRateManager().tickrate();
+		holdWeather();
+		if (settings.speed() != 1f) setSpeed(settings.speed());
 		// Only now do the commanders come over: their game loads the finished battlefield once, instead of watching
 		// tens of thousands of blocks change (felled trees) and relighting and rebuilding all of it while they play.
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
@@ -488,6 +528,7 @@ public class Match {
 
 	/** Removes every unit and releases the chunks. Terrain is left as the battle left it. */
 	public void cleanup() {
+		releaseSpeedAndWeather();
 		if (restoreDifficulty != null) command("difficulty " + restoreDifficulty);
 		if (clockAtStart != Long.MIN_VALUE) setClock(clockAtStart);
 		sites.cleanup();
@@ -580,6 +621,7 @@ public class Match {
 		}
 		if (tick % 20 == 0) creepIncome();
 		if (tick % 20 == 0 && phase == Phase.PLAYING) sites.tick();
+		if (tick % 1200 == 0 && phase == Phase.PLAYING && server.overworld().isRaining()) holdWeather(); // someone made it rain
 		if (tick % 40 == 0) purgeStrays();
 		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
 		long p4 = System.nanoTime();
@@ -1821,6 +1863,8 @@ public class Match {
 					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius));
 		}
 		v.mercs = sites.outpostOf(f.side) != null;
+		v.speed = speed;
+		v.paused = paused;
 		for (Territory.DarkZone d : territory.darkZones) {
 			v.darkZones.add(new MatchView.DarkZoneEntry((float) d.x(), (float) d.z(), (float) d.radius(), Math.max(0, (d.untilTick() - tick) / 20)));
 		}
@@ -2068,6 +2112,13 @@ public class Match {
 				}
 			}
 			case "surrender" -> beginEnding(f.side.opposite());
+			case "speed" -> {
+				try {
+					setSpeed(Float.parseFloat(a.arg()));
+				} catch (NumberFormatException ignored) {
+				}
+			}
+			case "pause" -> setPaused(!paused);
 			case "hire" -> {
 				Sites.Band band = null;
 				for (Sites.Band x : Sites.Band.values()) if (x.name().equals(a.arg())) band = x;

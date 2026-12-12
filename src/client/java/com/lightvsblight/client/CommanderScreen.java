@@ -64,6 +64,10 @@ public class CommanderScreen extends Screen {
 
 	/** The options panel (O, or the gear at the top of the sidebar). */
 	public static boolean optionsOpen;
+	/** The options panel's game speed slider (bar as last drawn), and its value while being dragged. */
+	private int speedBarX = -1, speedBarY, speedBarW;
+	private boolean draggingSpeed;
+	private float pendingSpeed = 1f;
 
 	private final List<Btn> buttons = new ArrayList<>();
 	private Mode mode = Mode.NONE;
@@ -171,6 +175,16 @@ public class CommanderScreen extends Screen {
 		drawPlacementGhost(g, mc, view);
 		drawWallGhost(g, mc, view);
 		drawAnnouncements(g);
+		if (view != null && view.paused) {
+			int cx = (this.width - SIDEBAR_W) / 2;
+			g.fill(cx - 70, 28, cx + 70, 52, 0xC0000000);
+			g.pose().pushMatrix();
+			g.pose().translate(cx, 32);
+			g.pose().scale(1.5f);
+			g.centeredText(font, "Paused", 0, 0, C_TEXT);
+			g.pose().popMatrix();
+			g.centeredText(font, "P to resume", cx, 43, C_DIM);
+		}
 		if (view != null) {
 			drawSidebar(g, view);
 			drawInfoPanel(g, mc, view);
@@ -497,7 +511,8 @@ public class CommanderScreen extends Screen {
 	private void drawOptions(GuiGraphicsExtractor g) {
 		if (!optionsOpen) return;
 		boolean missing = Settings.music == Settings.Music.SOUNDTRACK && !MusicDirector.installed();
-		int w = 230, h = 100 + (missing ? 22 : 0);
+		int w = 230, h = 132 + (missing ? 22 : 0);
+		speedBarX = -1;
 		int cx = (this.width - SIDEBAR_W) / 2, x = cx - w / 2, y = Math.max(4, this.height / 2 - h / 2 - 20);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
 		g.fill(x, y, x + w, y + h, 0xF0101418);
@@ -520,12 +535,36 @@ public class CommanderScreen extends Screen {
 		optionRow(g, x + 8, ry, w - 16, "Music cues", Settings.stingers ? "On" : "Off",
 				() -> { Settings.stingers = !Settings.stingers; Settings.save(); }, null,
 				"Short music cues: match start, victory and defeat, nightfall and daybreak, superweapons, base under attack.");
+		ry += 16;
+		MatchView v = ClientMatch.view;
+		if (draggingSpeed) pendingSpeed = speedAt(mouseX);
+		float sp = draggingSpeed ? pendingSpeed : v == null ? 1f : v.speed;
+		int sx = x + 8, sw = w - 16;
+		boolean sHover = mouseX >= sx && mouseX < sx + sw && mouseY >= ry && mouseY < ry + 13;
+		g.fill(sx, ry, sx + sw, ry + 13, sHover || draggingSpeed ? C_PANEL_LIGHT : 0xFF1A2026);
+		g.text(font, "Game speed", sx + 4, ry + 3, C_DIM);
+		String sv = SkirmishScreen.speedLabel(sp);
+		g.text(font, sv, sx + sw - 4 - font.width(sv), ry + 3, C_TEXT);
+		speedBarX = sx + 78;
+		speedBarW = sw - 78 - 36;
+		speedBarY = ry + 6;
+		SkirmishScreen.drawBar(g, speedBarX, speedBarY, speedBarW, sp);
+		buttons.add(new Btn(sx, ry, sw, 13, null, null, "How fast the whole match runs, from half speed to double. Drag the slider."));
+		ry += 16;
+		optionRow(g, x + 8, ry, w - 16, "Pause (P)", v != null && v.paused ? "Paused" : "Running",
+				() -> send(Net.ActionPayload.simple("pause", "")), null, "Stops the whole match until you resume. Orders you give meanwhile wait.");
 		ry += 22;
 		int bw = 60, bx = cx - bw / 2;
 		boolean hover = mouseX >= bx && mouseX < bx + bw && mouseY >= ry && mouseY < ry + 14;
 		g.fill(bx, ry, bx + bw, ry + 14, hover ? C_PANEL_LIGHT : 0xFF1A2026);
 		g.centeredText(font, "Done", cx, ry + 3, C_TEXT);
 		buttons.add(new Btn(bx, ry, bw, 14, () -> optionsOpen = false, null, ""));
+	}
+
+	private float speedAt(double mx) {
+		double t = (mx - speedBarX) / (double) Math.max(1, speedBarW);
+		return com.lightvsblight.game.MatchSettings.snapSpeed(com.lightvsblight.game.MatchSettings.SPEED_MIN
+				+ t * (com.lightvsblight.game.MatchSettings.SPEED_MAX - com.lightvsblight.game.MatchSettings.SPEED_MIN));
 	}
 
 	private void optionRow(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, Runnable left, Runnable right, String tip) {
@@ -576,6 +615,7 @@ public class CommanderScreen extends Screen {
 		boolean gearHover = mouseX >= gx - 2 && mouseX < gx + 10 && mouseY >= y - 2 && mouseY < y + 9;
 		g.text(font, "⚙", gx, y, gearHover || optionsOpen ? C_SELECT : C_DIM);
 		buttons.add(new Btn(gx - 2, y - 2, 12, 11, () -> optionsOpen = !optionsOpen, null, "Options (O)"));
+		if (view.speed != 1f) g.text(font, SkirmishScreen.speedLabel(view.speed), gx + 12, y, C_WARN);
 		String clock = (view.night ? "Night " : "Day ") + view.timeSeconds / 60 + ":" + String.format("%02d", view.timeSeconds % 60);
 		g.text(font, clock, this.width - 4 - font.width(clock), y, view.night ? 0xFF8FA8FF : 0xFFFFE08A);
 		y += 11;
@@ -1228,6 +1268,12 @@ public class CommanderScreen extends Screen {
 		double mx = event.x(), my = event.y();
 		int button = event.button();
 		if (basis == null) return true;
+		if (optionsOpen && speedBarX >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT && mx >= speedBarX - 4 && mx <= speedBarX + speedBarW + 4
+				&& my >= speedBarY - 6 && my <= speedBarY + 7) {
+			draggingSpeed = true;
+			pendingSpeed = speedAt(mx);
+			return true;
+		}
 		for (Btn b : buttons) {
 			if (b.contains(mx, my)) {
 				if (button == InputConstants.MOUSE_BUTTON_LEFT && b.left() != null) b.left().run();
@@ -1360,6 +1406,11 @@ public class CommanderScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (draggingSpeed) {
+			draggingSpeed = false;
+			send(Net.ActionPayload.simple("speed", String.valueOf(pendingSpeed)));
+			return true;
+		}
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || dragStartX < 0) return true;
 		double mx = event.x(), my = event.y();
 		double sx = dragStartX, sy = dragStartY;
@@ -1450,6 +1501,10 @@ public class CommanderScreen extends Screen {
 		}
 		if (key == InputConstants.KEY_O) {
 			optionsOpen = !optionsOpen;
+			return true;
+		}
+		if (key == InputConstants.KEY_P) {
+			send(Net.ActionPayload.simple("pause", ""));
 			return true;
 		}
 		if (key == InputConstants.KEY_Q) CommanderCamera.rotate(-1);

@@ -38,6 +38,9 @@ public class SkirmishScreen extends Screen {
 	}
 
 	private final List<Btn> buttons = new ArrayList<>();
+	/** The game speed slider's bar, as last drawn, and whether it's being dragged. */
+	private int barX = -1, barY, barW;
+	private boolean dragging;
 	private MatchSettings settings;
 	private int mouseX, mouseY;
 	private String message = "";
@@ -69,12 +72,12 @@ public class SkirmishScreen extends Screen {
 
 	private void cycleDifficulty(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests()));
+		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests(), s.speed()));
 	}
 
 	private void cycleDay(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests()));
+		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests(), s.speed()));
 	}
 
 	private void cycleShards(int dir) {
@@ -82,17 +85,17 @@ public class SkirmishScreen extends Screen {
 		int[] c = MatchSettings.SHARD_CHOICES;
 		int i = 0;
 		for (int k = 0; k < c.length; k++) if (c[k] == s.startShards()) i = k;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests(), s.speed()));
 	}
 
 	private void toggleFog() {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests()));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests(), s.speed()));
 	}
 
 	private void cycleForests(int dir) {
 		MatchSettings s = settings;
-		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir)));
+		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir), s.speed()));
 	}
 
 	private void start() {
@@ -119,7 +122,7 @@ public class SkirmishScreen extends Screen {
 		List<String> info = new ArrayList<>(wrap(settings.difficulty().describe(), w - 24));
 		info.add("");
 		info.addAll(wrap("Day and night: " + settings.dayLength().description, w - 24));
-		int h = 184 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
+		int h = 200 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
 		int cx = this.width / 2, x = cx - w / 2, y = Math.max(6, this.height / 2 - h / 2);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
 		g.fill(x, y, x + w, y + h, 0xF0101418);
@@ -152,6 +155,9 @@ public class SkirmishScreen extends Screen {
 		ry += 16;
 		row(g, rx, ry, rw, "Forests", settings.forests().label, C_TEXT, () -> cycleForests(1), () -> cycleForests(-1),
 				settings.forests().description + " Trees block the view from above and slow armies down.");
+		ry += 16;
+		if (dragging) settings = settings.withSpeed(speedAt(mx));
+		speedSlider(g, rx, ry, rw);
 		ry += 22;
 
 		for (String line : info) {
@@ -184,6 +190,41 @@ public class SkirmishScreen extends Screen {
 		String shown = "‹ " + value + " ›";
 		g.text(font, shown, x + w - 4 - font.width(shown), y + 3, valueColor);
 		buttons.add(new Btn(x, y, w, 13, left, right, tip));
+	}
+
+	private float speedAt(double mx) {
+		double t = (mx - barX) / (double) Math.max(1, barW);
+		return MatchSettings.snapSpeed(MatchSettings.SPEED_MIN + t * (MatchSettings.SPEED_MAX - MatchSettings.SPEED_MIN));
+	}
+
+	/** Game speed: drag (or click) along the bar, 0.5x to 2x in quarter steps. */
+	private void speedSlider(GuiGraphicsExtractor g, int x, int y, int w) {
+		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 13;
+		g.fill(x, y, x + w, y + 13, hover || dragging ? C_ROW_HOVER : C_ROW);
+		g.text(font, "Game speed", x + 4, y + 3, C_DIM);
+		String value = speedLabel(settings.speed());
+		g.text(font, value, x + w - 4 - font.width(value), y + 3, C_TEXT);
+		barX = x + 92;
+		barW = w - 92 - 40;
+		barY = y + 6;
+		drawBar(g, barX, barY, barW, settings.speed());
+		buttons.add(new Btn(x, y, w, 13, null, null, "How fast the whole match runs, from half speed to double. You can change it during the match "
+				+ "too (options, O), and pause with P."));
+	}
+
+	static String speedLabel(float s) {
+		return (s == Math.round(s) ? String.valueOf((int) s) : String.valueOf(s)) + "\u00D7";
+	}
+
+	/** The slider's track, a mark at normal speed, and the knob. */
+	static void drawBar(GuiGraphicsExtractor g, int x, int y, int w, float value) {
+		float t = (value - MatchSettings.SPEED_MIN) / (MatchSettings.SPEED_MAX - MatchSettings.SPEED_MIN);
+		int kx = x + Math.round(t * w);
+		int normal = x + Math.round((1f - MatchSettings.SPEED_MIN) / (MatchSettings.SPEED_MAX - MatchSettings.SPEED_MIN) * w);
+		g.fill(x, y, x + w, y + 1, 0xFF505860);
+		g.fill(x, y, kx, y + 1, 0xFFB0B8C0);
+		g.fill(normal, y - 2, normal + 1, y + 3, 0xFF707880);
+		g.fill(kx - 1, y - 4, kx + 2, y + 5, 0xFFE8E8E8);
 	}
 
 	private void button(GuiGraphicsExtractor g, int x, int y, int w, String label, Runnable action) {
@@ -222,12 +263,27 @@ public class SkirmishScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (barX >= 0 && event.button() == InputConstants.MOUSE_BUTTON_LEFT && event.x() >= barX - 4 && event.x() <= barX + barW + 4
+				&& event.y() >= barY - 6 && event.y() <= barY + 7) {
+			dragging = true;
+			settings = settings.withSpeed(speedAt(event.x()));
+			return true;
+		}
 		for (Btn b : buttons) {
 			if (b.contains(event.x(), event.y())) {
 				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && b.left() != null) b.left().run();
 				else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && b.right() != null) b.right().run();
 				return true;
 			}
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (dragging) {
+			dragging = false;
+			set(settings);
 		}
 		return true;
 	}

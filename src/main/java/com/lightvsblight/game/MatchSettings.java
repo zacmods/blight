@@ -4,7 +4,7 @@ package com.lightvsblight.game;
  * How a skirmish is set up: chosen on the client's setup screen (or by /lvb skirmish) and fixed for the match.
  * Travels to the server as a short "key=value;..." string.
  */
-public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests) {
+public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLength, int startShards, boolean fog, Forests forests, float speed) {
 
 	/**
 	 * What the AI gets at each level. Income and speed multiply what the AI side earns and how fast it builds, trains
@@ -94,17 +94,28 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 
 	public static final int[] SHARD_CHOICES = {1000, 2000, 5000};
 
+	/** Game speed: 0.5x to 2x of normal, in quarter steps (Minecraft's tick rate, so everything speeds up together). */
+	public static final float SPEED_MIN = 0.5f, SPEED_MAX = 2.0f;
+
+	public static float snapSpeed(double s) {
+		return (float) Math.max(SPEED_MIN, Math.min(SPEED_MAX, Math.round(s * 4) / 4.0));
+	}
+
+	public MatchSettings withSpeed(float s) {
+		return new MatchSettings(side, difficulty, dayLength, startShards, fog, forests, snapSpeed(s));
+	}
+
 	public static MatchSettings defaults(Side side) {
-		return new MatchSettings(side, Difficulty.NORMAL, DayLength.NORMAL, 2000, true, Forests.THINNED);
+		return new MatchSettings(side, Difficulty.NORMAL, DayLength.NORMAL, 2000, true, Forests.THINNED, 1f);
 	}
 
 	public MatchSettings withSide(Side s) {
-		return new MatchSettings(s, difficulty, dayLength, startShards, fog, forests);
+		return new MatchSettings(s, difficulty, dayLength, startShards, fog, forests, speed);
 	}
 
 	public String encode() {
 		return "side=" + side.name() + ";difficulty=" + difficulty.name() + ";day=" + dayLength.name() + ";shards=" + startShards
-				+ ";fog=" + fog + ";forests=" + forests.name();
+				+ ";fog=" + fog + ";forests=" + forests.name() + ";speed=" + speed;
 	}
 
 	/** Reads an encoded string; anything missing or unknown keeps its default. */
@@ -116,6 +127,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		int shards = d.startShards;
 		boolean fog = d.fog;
 		Forests forests = d.forests;
+		float speed = d.speed;
 		for (String part : s.split(";")) {
 			int eq = part.indexOf('=');
 			if (eq < 0) continue;
@@ -131,17 +143,18 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 					case "shards" -> shards = Math.max(0, Math.min(100_000, Integer.parseInt(v)));
 					case "fog" -> fog = Boolean.parseBoolean(v);
 					case "forests" -> forests = Forests.valueOf(v.toUpperCase(java.util.Locale.ROOT));
+					case "speed" -> speed = snapSpeed(Float.parseFloat(v));
 					default -> {}
 				}
 			} catch (IllegalArgumentException ignored) {
 			}
 		}
-		return new MatchSettings(side, diff, day, shards, fog, forests);
+		return new MatchSettings(side, diff, day, shards, fog, forests, speed);
 	}
 
 	/** One line for logs and the start announcement. */
 	public String summary() {
 		return difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "
-				+ (fog ? "on" : "off") + ", " + forests.label.toLowerCase(java.util.Locale.ROOT) + " forests";
+				+ (fog ? "on" : "off") + ", " + forests.label.toLowerCase(java.util.Locale.ROOT) + " forests, speed " + speed + "x";
 	}
 }
