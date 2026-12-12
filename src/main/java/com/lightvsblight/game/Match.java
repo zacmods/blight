@@ -826,7 +826,8 @@ public class Match {
 		if (type == UnitType.PIGLIN_CROSSBOW) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
 		if (type == UnitType.PIGLIN_BRUTE) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_AXE));
 		if (type == UnitType.WITHER_SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
-		if (type.zombifies()) call(mob, "setImmuneToZombification", true); // our own timer decides (see Unit.tickEffects)
+		if (type.zombifies()) call(mob, "setImmuneToZombification", true);
+		if (type.isSlime()) ((MobAccessor) mob).lvb$setMoveControl(new net.minecraft.world.entity.ai.control.MoveControl(mob)); // our own timer decides (see Unit.tickEffects)
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);

@@ -731,53 +731,14 @@ public class Unit {
 		mob.getNavigation().stop();
 	}
 
-	private int hopTimer;
-	private static java.lang.reflect.Method slimeSteer;
-	private static boolean slimeSteerLooked;
-
 	/**
-	 * Magma cubes hop: their move control only follows a direction set by their (stripped) attack goal, so we point it
-	 * at wherever the pathfinder wants to go each tick.
+	 * Magma cubes walk with an ordinary move control (see Match.spawnUnit), so they follow paths like any mob; this
+	 * only adds a little bounce while they're under way, so they still look like magma cubes.
 	 */
 	private void steerSlime() {
-		// Where to: the path's next node while there is a path; otherwise the leg we last set out for (the pathfinder
-		// often finds nothing for a hopping cube, and its move control drops back to WAIT every tick anyway).
-		net.minecraft.world.entity.ai.control.MoveControl mc = mob.getMoveControl();
-		net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
-		Vec3 tgt = null;
-		if (path != null && !path.isDone()) tgt = path.getNextEntityPos(mob);
-		else if (lastLeg != null && order != Order.IDLE) tgt = lastLeg;
-		if (tgt == null) return;
-		double dx = tgt.x - mob.getX(), dz = tgt.z - mob.getZ();
-		if (dx * dx + dz * dz < 0.04) return;
-		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
-		// vanilla magma cubes wait seconds between hops: we hop them ourselves, a short hop every half second
-		// (also hop when resting without "ground" under it, e.g. perched on leaf litter)
-		boolean resting = mob.onGround() || Math.abs(mob.getDeltaMovement().y) < 0.005;
-		if (resting && --hopTimer <= 0) {
-			double len = Math.sqrt(dx * dx + dz * dz);
-			double sp = mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.35;
-			mob.setDeltaMovement(dx / len * sp, 0.42, dz / len * sp);
-			mob.setYRot(yaw);
-			hopTimer = 8;
-		}
-		try {
-			if (!slimeSteerLooked) {
-				slimeSteerLooked = true;
-				for (Class<?> c = mc.getClass(); c != null && slimeSteer == null; c = c.getSuperclass()) {
-					for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
-						if (m.getName().equals("setDirection") && m.getParameterCount() == 2) {
-							m.setAccessible(true);
-							slimeSteer = m;
-						}
-					}
-				}
-				if (slimeSteer == null) com.lightvsblight.LightVsBlight.LOGGER.warn("LVB: slime move control has no setDirection; magma cubes won't steer");
-			}
-			if (slimeSteer != null) slimeSteer.invoke(mc, yaw, true);
-		} catch (ReflectiveOperationException | RuntimeException e) {
-			slimeSteer = null;
-		}
+		if (!mob.onGround() || mob.getNavigation().isDone() || match.tick % 10 != 0) return;
+		Vec3 v = mob.getDeltaMovement();
+		mob.setDeltaMovement(v.x * 1.2, 0.3, v.z * 1.2);
 	}
 
 	/** Walk towards a point. Returns true once within reach. */
@@ -805,11 +766,8 @@ public class Unit {
 			flyGoal = to;
 			return;
 		}
-		// a hopping cube can only plan a path from the ground (vanilla refuses mid-air): keep the old plan until it lands
-		if (type.isSlime() && !mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.01) {
-			if (lastLeg == null) lastLeg = to;
-			return;
-		}
+		// a bouncing cube can only plan a path from the ground (vanilla refuses mid-air): keep the old plan until it lands
+		if (type.isSlime() && !mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.01) return;
 		boolean idle = mob.getNavigation().isDone();
 		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
 		if (!goalMoved) {
