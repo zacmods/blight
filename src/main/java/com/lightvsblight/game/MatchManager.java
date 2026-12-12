@@ -603,7 +603,7 @@ public final class MatchManager {
 			zombifiedBefore = m.zombified;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, a test piglin waits off the netherrack");
 		}
-		if (m.playTicks == 20 * (135 + Tech.ZOMBIFY_SECONDS + 10) && zombifyTest != null) {
+		if (m.playTicks == 20 * (135 + 90 + 10) && zombifyTest != null) { // 90: the Rackwalkers research may be in
 			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, test piglin alive={} offRack={}s zombified total {} (was {})", zombifyTest.alive(),
 					zombifyTest.offRackTicks / 20, m.zombified, zombifiedBefore);
 			if (zombifyTest.alive() && zombifyTest.faction == nether) unitProblems.add("a piglin off the netherrack never turned zombified");
