@@ -38,7 +38,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Scroll | Zoom |
 | Q / E | Rotate 90 degrees |
 | Left-click / drag | Select (double-click selects all of a type on screen, Shift adds) |
-| Right-click | Move, attack, harvest (Copper Golems on a field), repair (Engineers on your building), set rally point (building selected) |
+| Right-click | Move, attack, harvest (Copper Golems on a field), repair (Engineers on your building), stay with and tend one of your units (Clerics or Engineers selected, right-click it), set rally point (building selected) |
 | F | Attack-move |
 | X | Stop |
 | G | Deploy Caravan / Rift Seed |
@@ -253,11 +253,15 @@ changes the music.
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
 - **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap slowly drinks every ripe cluster sitting on creep in its field.
+- **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
+- **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (vanilla's chance: always on Hard, half the time on Normal). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
+- **Telling units apart:** villagers hold their trade: Militia a sword, Crossbowmen a crossbow, Clerics a golden apple, Engineers a mace. Hover over any unit to see its name and health.
 - **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night; shorter or longer in the skirmish setup), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
 
+- **v0.18**: Clerics and Engineers mend for real (every second, more reach; Engineers repair golems on any order; medics tend the wounded on attack-moves; right-click your own unit to have them stay with it); villagers hold their trade so the roles can be told apart; hovering over a unit shows its name and health; villagers turned into zombies, and zombies rising at an infected village, are announced and shown.
 - **v0.17**: the Ember Glutton is the Nether's harvester and the Strider its transport; portals leave frames that can be relit, and Nether buildings hold their own netherrack, so losing portals no longer starves the base; research is back (26 upgrades across the three sides, Cleric Holy Water among them); Nether units hit harder ("fierce").
 
 - **v0.16**: the Nether, a third faction (see above), playable against either side; the skirmish setup picks your opponent. The Hearth's water kit: Snow Golems against fire, the Well, the Rainstorm; fire burns a wooden Hearth.

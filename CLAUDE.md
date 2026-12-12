@@ -183,6 +183,16 @@ Blight = Nod, many; Nether = Scrin, **fierce**: reach (portals) and burst damage
 damage was raised ~15% for that. Self-test adds: a Strider carries 3 piglins and sets them down, a fallen portal
 leaves a frame that relights, research per side is logged.
 
+v0.18 (Zac's v0.17 play): medics were weak and Engineers never fixed golems (the idle golem heal only fired when
+`scanTimer` happened to line up with `tick % 20`). Now `Unit.TREAT_TICKS` (1 s): Clerics/Witches `tickSupport` (5/4 x
+`faction.hpMult()`, +2 to hurt allies within 3 of the patient), Engineers `tickGolemRepair` (8 within
+`GOLEM_REPAIR_REACH` 6, on any order). `Unit.isMedic()` (damage 0 healer/repairer): attack-moves use `goTreat` (fightUnit
+doubles as the patient), `Order.FOLLOW` via right-clicking an own unit (`attack` action with an own target). Villagers
+hold their trade in MAINHAND (crossed-arms layer); hovering a unit shows `unitTip`. Zac saw Blight units "spawning outside
+his base": likely turned villagers (`onConversion`, now announced with `focusHint`, counted in `turnedVillagers`), an
+infected village's zombies (now rise with smoke/souls), or units popping out of the fog. Self-test: `selftestMedics`
+(verdict `medic check`, `SELFTEST: medics`).
+
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
 2. (done, v0.15) Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
