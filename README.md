@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.13)
+# Light vs. Blight (v0.14)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -53,6 +53,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | O (or the ⚙ next to your faction name) | Options: music and other settings |
 | Esc | Cancel / deselect / close the options or the commander view (K reopens it) |
 | K (outside a match) | Skirmish setup |
+| P | Pause / resume the match |
 
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
@@ -69,6 +70,7 @@ your last setup is remembered.
 | Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
 | Starting Starshard | 1000, 2000 or 5000 for both sides |
 | Fog of war | On or off |
+| Game speed | A slider from half speed to double (0.5x to 2x); change it during the match in the options (O) |
 | Forests | Thinned (default: about a third of the trees stay, none right around bases, fields and sites), Natural (as Minecraft made them) or Cleared (no trees) |
 
 | AI difficulty | Easy | Normal | Hard |
@@ -168,6 +170,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.14**: a game speed slider (half speed to double) in the skirmish setup and the options panel, and pause (P); no weather during matches (your world's rain comes back afterwards).
 - **v0.13**: units no longer spin after fights (the stuck detector mistook standing still to fight for being stuck, and "fixed" it with random sidesteps; stuck episodes fell from hundreds to a few dozen per match); a stuck unit re-plans its route before sidestepping; units are drawn however far out you zoom; the Eclipse circle and its countdown are shown on the map and minimap, and its dark drains Hearth units at 1 health a second (was 3, invisibly) with soul particles on the units it hits.
 - **v0.12**: smoother play: the commander view's drawing was the main cause of stutters and freezes (rings drawn one pixel at a time, unclipped; the fog shading recomputed every frame) and is now 5-20 times cheaper with no stalls; you stay in your world while the battlefield is prepared (progress above the hotbar) and are moved in when it's ready; a Forests setting in the skirmish setup (Thinned by default) fells most trees when the battlefield is made, and the see-through trees change far fewer blocks; big units (golems, horses, ravagers, spiders) look for wider paths; cancelling a queued unit no longer restarts the one being built; the AI's first attack comes later (Normal 5 minutes, Hard 3.5, Easy 8).
 - **v0.11**: neutral sites claimed by holding the ground: villages (recruit or infect for income, volunteers and, for the Hearth, light; curing needs a Cleric), pillager outposts (kill the guards for loot, hold it to hire Pillagers, Vindicators or a Ravager for 3 minutes), wolf dens (the Hearth tames them). New field layout: home fields, village fields and the Motherlode in the middle. The AI takes sites and hires mercenaries.

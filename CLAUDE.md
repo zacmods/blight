@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.13, Dec 2026)
+## State at handoff (v0.14, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -128,6 +128,23 @@ v0.13: stuck/spinning fix (`Unit.unstuck` counts only consecutive walking ticks;
 (`MatchView.darkZones`) and its drain cut to 1 HP/s. Stuck census: `Match.noteStuck` (LVB STUCK / STUCK-PATH lines,
 totals in the verdict); the march check sends 2 Lancers + a Siege Golem ~85 blocks. Natural forests still give ~90
 stuck episodes for Militia/Crossbowmen per match (thinned maps ~5-30).
+
+v0.14: game speed slider and pause (`MatchSettings.speed`, `Match.setSpeed/setPaused` via `/tick rate` and `/tick
+freeze`, restored at cleanup; `MatchManager` skips `Match.tick` while paused) and no weather during matches
+(`/weather clear`, the world's rain/thunder restored). Self-test checks 2x = 40 ticks/s and pause/resume.
+
+ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
+1. Speed slider + pause + no weather (done, v0.14).
+2. Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
+   2-3 research upgrades per level) plus missing units: camels, skeleton horsemen, charged creepers, redstone engine.
+3. The Nether as a third faction (no doctrines, ever; no mobs shared between factions; 1v1 in any pairing). Roster:
+   Piglin, Piglin Brute, Hoglin, Wither Skeleton, Blaze, Ghast, Magma Cube, Strider; superweapon the Wither;
+   netherrack/fire territory from portals, portal network, ignores day/night, hurt by water/rain, piglins/hoglins
+   zombify off netherrack. Faction name and game name still open (ideas: the Pyre/Cinder/Brimstone; Starshard Wars).
+   Hearth water kit (proposed): Snow Golems vs fire mobs, Cleric splash water, Well/Water Tower vs netherrack, moats,
+   a Rainstorm power at the top tech level (rain only when called); fire burns wooden Hearth buildings.
+4. Player vs player 1v1 (not built yet: one human per match today). Three-way matches: not planned.
+Balance judgement waits until 2 and 3 are in.
 
 Zac's third try (v0.12 final): smooth now. Matches run 45-90 min, not 20-25 (30 min in, not halfway). Reported spinning
 units and Lancers stuck (v0.13), units vanishing when zoomed out (v0.13), Eclipse killing Hearth units invisibly
