@@ -736,6 +736,7 @@ public class Unit {
 	private void steerSlime() {
 		// Where to: the path's next node while there is a path; otherwise the leg we last set out for (the pathfinder
 		// often finds nothing for a hopping cube, and its move control drops back to WAIT every tick anyway).
+		net.minecraft.world.entity.ai.control.MoveControl mc = mob.getMoveControl();
 		net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
 		Vec3 tgt = null;
 		if (path != null && !path.isDone()) tgt = path.getNextEntityPos(mob);
