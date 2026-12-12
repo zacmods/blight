@@ -561,6 +561,20 @@ public final class MatchManager {
 	private static void selftestTech(Match m) {
 		Faction blight = m.faction(Side.BLIGHT), nether = m.faction(Side.NETHER);
 		if (nether != null) selftestNether(m, nether);
+		// The level check tests the mechanism, not the economy: a side starved by the war (its economy is in the
+		// verdict) is given its first level's cost at 320 s so the level-up itself still gets checked.
+		if (m.playTicks == 20 * 320) {
+			for (Faction f : pair(m)) {
+				if (f.level > 0 || f.levelling) continue;
+				int cost = Tech.cost(f.side, 1);
+				String blocker = f.levelBlocker();
+				LightVsBlight.LOGGER.info("LVB SELFTEST: tech, {} still at its first level at 320s with {} Starshard (earned {}, spent {}); {}", f.side,
+						f.shards, f.earned, f.spent, blocker == null ? "given " + cost + " to level up" : "blocked: " + blocker);
+				if (blocker != null) continue;
+				f.shards += cost;
+				m.startLevelUp(f);
+			}
+		}
 		if (m.playTicks == 20 * 135) {
 			Vec3 c = m.center();
 			for (Faction f : pair(m)) {
