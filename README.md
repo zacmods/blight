@@ -1,7 +1,8 @@
-# Light vs. Blight (v0.15)
+# Light vs. Blight (v0.16)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
-Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
+Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
+netherrack) from above, against the AI playing either of the others.
 
 ## Build
 
@@ -20,11 +21,12 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 ## Play
 
 1. Open any world (creative or survival, cheats don't matter).
-2. Press **K** (or run `/lvb skirmish`) to open the skirmish setup, choose your side and the AI's difficulty, and click
-   **Start**. `/lvb skirmish hearth` (or `blight`) skips the screen and starts against a Normal AI.
+2. Press **K** (or run `/lvb skirmish`) to open the skirmish setup, choose your side, your opponent and the AI's
+   difficulty, and click **Start**. `/lvb skirmish hearth` (or `blight`, `nether`) skips the screen and starts against a
+   Normal AI.
 3. You're moved to a fresh battlefield in a separate arena dimension; your world isn't touched.
    The first match takes 10-60 seconds while the battlefield generates.
-4. When it's ready, select your Llama Caravan (Hearth) or Rift Seed (Blight) and press **G** to deploy.
+4. When it's ready, select your Llama Caravan (Hearth), Rift Seed (Blight) or Ember Core (Nether) and press **G** to deploy.
 5. Build up, harvest Starshard (the purple crystals), and destroy the enemy's base.
 6. When the match ends (or with `/lvb leave`) you're sent back where you were, in your old game mode.
 
@@ -65,7 +67,8 @@ your last setup is remembered.
 
 | Setting | Choices |
 | --- | --- |
-| Play as | The Hearth or the Blight |
+| Play as | The Hearth, the Blight or the Nether |
+| Against | Either of the other two (the AI plays it) |
 | AI difficulty | Easy, Normal, Hard (below) |
 | Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
 | Starting Starshard | 1000, 2000 or 5000 for both sides |
@@ -132,6 +135,40 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 - **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
 - **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
 
+### The Nether (v0.16, first pass)
+
+The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
+and every Nether building must stand on netherrack. Nether units heal and speed up on it, and enemies are slowed on it.
+
+- **Economy:** Strider Haulers carry Starshard to the Great Portal or a Bastion Vault; the vaults' piglins also barter
+  (+0.75 Starshard a second each, up to three, and +0.5 from the Great Portal).
+- **Turning zombified:** Piglins, Piglin Crossbows, Piglin Brutes and Hoglins off netherrack for a minute become
+  Zombified Piglins and Zoglins that fight anyone, for nobody (they shake from 30 seconds on). Getting back on
+  netherrack winds the clock back, and a village the Nether holds keeps them safe. Wither Skeletons, Blazes, Ghasts,
+  Magma Cubes and Striders never turn.
+- **Portal network:** a Nether unit walking far goes through whichever portal saves it at least a quarter of the walk.
+  Build Portals out toward the enemy and your piglins arrive fresh.
+- **Water burns it:** water, Hearth Wells and the Rainstorm hurt Nether units every second. Day and night don't matter.
+- **Levels** at the Great Portal: Wastes, Fortress (800, needs a Bastion: Blazes, Wither Skeletons, Brutes), Soul Valley
+  (1800, needs a Nether Fortress: Ghasts, the Wither Altar).
+- **Superweapon:** the Wither Altar calls the Wither down on a target: 20 seconds of withering skulls over a wide circle.
+
+| Building | Makes or does |
+| --- | --- |
+| Bastion | Piglin (sword), Piglin Crossbow, Piglin Brute (Fortress) |
+| Hoglin Pen | Hoglin (throws enemies back), Magma Cube (splits in two when it dies) |
+| Nether Fortress | Blaze (hovering fire-thrower), Wither Skeleton (its hits wither) |
+| Ghast Roost | Ghast (air artillery) |
+| Blaze Brazier | Defense that hurls fire; its flames burn back the Blight's creep |
+
+**The Hearth against the Nether:** Snow Golems do 2.5 times the damage to Nether units (and melt on netherrack);
+the **Well** (Stone level) holds back netherrack and puts out burning within 12 blocks; the **Rainstorm** (Redstone
+level, at the Town Hall) rains on a circle for 30 seconds every 4 minutes. A wooden (Wood level) Hearth base takes 50%
+more damage from Nether attacks: fire takes hold.
+
+**The Blight against the Nether:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
+Eclipse snuffs braziers and drains Nether units too.
+
 ### Walls (Hearth)
 
 Click **Wall** in the Structures tab, click where the wall starts, then click where it ends. Each click after that continues the wall from the last point, so you can trace a whole perimeter. Esc or right-click stops. Walls cost 15 Starshard per block and must be within 28 blocks of the Town Hall or a Pylon. Leave gaps for your own units. Spiders climb walls and creepers blow holes in them.
@@ -193,6 +230,8 @@ changes the music.
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
+
+- **v0.16**: the Nether, a third faction (see above), playable against either side; the skirmish setup picks your opponent. The Hearth's water kit: Snow Golems against fire, the Well, the Rainstorm; fire burns a wooden Hearth.
 
 - **v0.15**: tech levels (see above): levels unlock buildings and units, toughen every unit and restyle the base; free wall upgrades; Camel Rider, Skeleton Horseman, Redstone Engine, Storm Call. Pillager outposts keep the peace: talk to hire a band and send it at a target, attack them for their Starshard, or (Blight) consume them.
 

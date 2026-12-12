@@ -714,7 +714,8 @@ public class Unit {
 	 */
 	private void steerSlime() {
 		net.minecraft.world.entity.ai.control.MoveControl mc = mob.getMoveControl();
-		if (!mc.hasWanted()) return;
+		// the slime's move control drops back to WAIT each tick, so ask the navigation whether it's still going somewhere
+		if (mob.getNavigation().isDone() && !mc.hasWanted()) return;
 		double dx = mc.getWantedX() - mob.getX(), dz = mc.getWantedZ() - mob.getZ();
 		if (dx * dx + dz * dz < 0.04) return;
 		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;

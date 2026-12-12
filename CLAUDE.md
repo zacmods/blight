@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.15, Dec 2026)
+## State at handoff (v0.16, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -150,11 +150,28 @@ health), Storm Call the first second the Blight is at Caves, verdict lines `LVB 
 never levels, units miss their level health, or the yard keeps its old look); seed 42 tests hiring with a target and
 the Blight consuming an outpost.
 
+v0.16: the Nether, a third faction (first pass, numbers are guesses). Any two of `Side.PLAYERS` play:
+`MatchSettings.enemy` (+ `opponent()`, `sides()` = the pair, west base first), `Match.opponent(f)`, `Match.has(side)`;
+`Faction.enemy()` asks the match. NEVER assume the other side is the Blight/Hearth: `match.faction(Side.X)` can be null.
+Nether: units (`UnitType` Nether block; `zombifies()`, `isSlime()`), buildings (Great Portal yard, Portal node, Bastion
+Vault depot, Bastion, Hoglin Pen, Brazier, Fortress, Ghast Roost, Wither Altar), levels Wastes/Fortress/Soul Valley.
+`Territory` holds both grounds: cells have an owner side (`isCreep`/`isRack`/`isGround`); light holds creep, wet (Wells,
+`rainZones`) holds netherrack; neither spreads over the other. Zombification: `Unit.offRackTicks` in `tickEffects`
+(`Tech.ZOMBIFY_SECONDS`), `Match.zombify` spawns a neutral ZOMBIFIED_PIGLIN/ZOGLIN; vanilla zombification is switched
+off by reflection (`setImmuneToZombification`). Portal network: `Match.portalHop` from `Unit.arrive`. Magma cubes are
+steered and hopped by `Unit.steerSlime` (vanilla slimes ignore paths). Wither superweapon: `startWither/tickWithers`
+(a NoAI Wither entity as the visual). Income: haulers + `netherIncome()` (vault barter). Hearth vs Nether: Well
+(`BuildingType.wetRadius`), Rainstorm (`Match.rainstorm`, Redstone level), Snow Golems x2.5 vs Nether, fire bonus on
+Wood-level Hearth buildings in `damageBuilding`. Self-test pairings: 42 Hearth-Blight, 7 Hearth-Nether, 1234
+Nether-Blight (`MatchManager.SELFTEST_SETTINGS`); Nether checks: a piglin off netherrack must zombify, the portal network
+must carry a unit, netherrack must spread (verdict `LVB SELFTEST: nether ...`). The screenshot run plays Hearth vs
+Nether with fog off (`-Dlvb.shots=hearth:nether` in build.gradle).
+
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
 2. (done, v0.15) Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
    2-3 research upgrades per level) plus missing units: camels, skeleton horsemen, charged creepers, redstone engine.
-3. The Nether as a third faction (no doctrines, ever; no mobs shared between factions; 1v1 in any pairing). Roster:
+3. (first pass done, v0.16) The Nether as a third faction (no doctrines, ever; no mobs shared between factions; 1v1 in any pairing). Roster:
    Piglin, Piglin Brute, Hoglin, Wither Skeleton, Blaze, Ghast, Magma Cube, Strider; superweapon the Wither;
    netherrack/fire territory from portals, portal network, ignores day/night, hurt by water/rain, piglins/hoglins
    zombify off netherrack. Faction name and game name still open (ideas: the Pyre/Cinder/Brimstone; Starshard Wars).
