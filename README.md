@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.14)
+# Light vs. Blight (v0.15)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light) or the Blight (hostile mobs, creep) from above.
@@ -101,12 +101,36 @@ in the ring it's contested and nothing moves. Harvesters, transports and flyers 
 | --- | --- | --- |
 | Village | Recruit it: +1 Starshard a second, light that stops the creep, and up to 3 Militia volunteers who defend it | Infect it: +1 Starshard a second, and up to 3 zombies rise there to defend it |
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
-| Pillager outpost | Its 3 pillagers and a vindicator attack anyone who comes within about 20 blocks. Whoever kills the last guard gets the loot (+400 Starshard). Then hold the ground to take it | Same |
-| Holding an outpost | Hire mercenaries in the Units tab: 3 Pillagers (300), 2 Vindicators (350) or a Ravager (700). They fight for you for 3 minutes, then go home | Same |
+| Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 300, 2 Vindicators 350, a Ravager 700), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+500) |
+| Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
 | Wolf den | Hold it for about 6 seconds to tame its 3 wolves | Wolves hunt the undead: kill them for the bounty |
 
-Hover a site's name for a reminder. The AI goes for sites too: it sends squads to villages, outposts and (Hearth) dens,
-and hires mercenaries when it holds an outpost.
+Hover a site's name for a reminder. The AI goes for sites too: it sends squads to villages and (Hearth) dens, the
+Hearth AI talks to outposts and hires bands there, and the Blight AI consumes them.
+
+### Tech levels (v0.15)
+
+Your main building climbs a ladder: select the **Town Hall** (Hearth: Wood, Stone, Iron, Redstone) or **the Heart**
+(Blight: Surface, Caves, Deep Dark) and click **Upgrade**. Each level needs one building of the level you're on, costs
+Starshard and takes a while; the main building trains nothing meanwhile (cancel for a full refund). Your level shows
+under your Starshard.
+
+| Level | Needs | Cost | Unlocks | Every unit |
+| --- | --- | --- | --- | --- |
+| Hearth Stone | Militia Hall | 600, 45 s | Stables, Lantern Tower, Golem Forge; Clerics, Lancers, Snow Golems | +15% health, +10% damage |
+| Hearth Iron | Golem Forge | 1200, 60 s | Ghast Dock; Iron and Siege Golems, Camel Riders | +30%, +20% |
+| Hearth Redstone | Ghast Dock or Stables | 2000, 90 s | Redstone Engine, Beacon Lance | +45%, +30% |
+| Blight Caves | Brood Nest | 900, 60 s | Web Nest, Coven (Witches, Endermen, Phantoms); Skeleton Horsemen; Storm Call | +22%, +15% |
+| Blight Deep Dark | Coven | 2000, 90 s | Deep Shrieker (Warden), Eclipse Altar | +44%, +30% |
+
+Units you already have get the bonus too, and show it: Lancers get barding, wolves armour, undead chainmail then iron.
+The base is rebuilt in the new materials (wood, stone, iron, redstone and copper; moss, deepslate, sculk), and Hearth
+walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
+
+- **Camel Rider** (Hearth, Stables, Iron): heavy cavalry. A crossbowman shoots from the back; up close the front rider's spear joins in.
+- **Skeleton Horseman** (Blight, Graveyard, Caves): fast mounted archer that shoots on the move.
+- **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
+- **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
 
 ### Walls (Hearth)
 
@@ -169,6 +193,8 @@ changes the music.
 - **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
 
 ## Changelog
+
+- **v0.15**: tech levels (see above): levels unlock buildings and units, toughen every unit and restyle the base; free wall upgrades; Camel Rider, Skeleton Horseman, Redstone Engine, Storm Call. Pillager outposts keep the peace: talk to hire a band and send it at a target, attack them for their Starshard, or (Blight) consume them.
 
 - **v0.14**: a game speed slider (half speed to double) in the skirmish setup and the options panel, and pause (P); no weather during matches (your world's rain comes back afterwards).
 - **v0.13**: units no longer spin after fights (the stuck detector mistook standing still to fight for being stuck, and "fixed" it with random sidesteps; stuck episodes fell from hundreds to a few dozen per match); a stuck unit re-plans its route before sidestepping; units are drawn however far out you zoom; the Eclipse circle and its countdown are shown on the map and minimap, and its dark drains Hearth units at 1 health a second (was 3, invisibly) with soul particles on the units it hits.

@@ -122,7 +122,7 @@ public class Match {
 
 	/**
 	 * Whether units {@code a} and {@code b} are foes (it works both ways). The two sides always fight; outpost guards
-	 * fight everyone; wild wolves and the Blight fight (wolves hunt the undead, as in vanilla), but wild wolves and the
+	 * fight only sides that attacked their outpost; wild wolves and the Blight fight (wolves hunt the undead, as in vanilla), but wild wolves and the
 	 * Hearth leave each other alone unless one attacks the other (then it hits back on its own).
 	 */
 	public boolean hostile(Unit a, Unit b) {
@@ -131,6 +131,7 @@ public class Match {
 		if (wild == null) return true;
 		Unit other = wild == a ? b : a;
 		if (wild.type == UnitType.WOLF) return other.faction.side == Side.BLIGHT;
+		if (wild.guardOf != null) return wild.guardOf.provoked.contains(other.faction.side); // outposts keep the peace until attacked
 		return true;
 	}
 
@@ -1269,6 +1270,7 @@ public class Match {
 	public void damageUnit(Unit target, float amount, Unit attacker) {
 		if (!target.alive()) return;
 		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
+		if (target.guardOf != null && attacker != null && attacker.faction != neutral) sites.provoke(target.guardOf, attacker.faction);
 		target.lastHurtTick = tick;
 		target.lastAttacker = attacker;
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
@@ -2107,9 +2109,11 @@ public class Match {
 		for (Sites.Site s : sites.list) {
 			v.sites.add(new MatchView.SiteEntry(s.kind.ordinal(), s.center.getX(), s.center.getY(), s.center.getZ(),
 					s.owner == null ? -1 : s.owner.ordinal(), s.capturing == null ? -1 : s.capturing.ordinal(),
-					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius));
+					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius,
+					(s.contacted.contains(f.side) ? MatchView.SiteEntry.TALKED : 0) | (s.provoked.contains(f.side) ? MatchView.SiteEntry.HOSTILE : 0)
+							| (s.kind == Sites.Kind.OUTPOST && s.cleared ? MatchView.SiteEntry.RUINED : 0)));
 		}
-		v.mercs = sites.outpostOf(f.side) != null;
+		v.mercs = sites.canHire(f);
 		v.speed = speed;
 		v.paused = paused;
 		for (Territory.DarkZone d : territory.darkZones) {
@@ -2375,7 +2379,7 @@ public class Match {
 			case "hire" -> {
 				Sites.Band band = null;
 				for (Sites.Band x : Sites.Band.values()) if (x.name().equals(a.arg())) band = x;
-				String err = band == null ? "Unknown mercenaries" : sites.hire(f, band);
+				String err = band == null ? "Unknown mercenaries" : sites.hire(f, band, a.x() == 0 && a.z() == 0 ? null : point);
 				if (err != null) announce(f, err, "");
 			}
 			default -> {}

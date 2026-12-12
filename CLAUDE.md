@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.14, Dec 2026)
+## State at handoff (v0.15, Dec 2026)
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -133,9 +133,26 @@ v0.14: game speed slider and pause (`MatchSettings.speed`, `Match.setSpeed/setPa
 freeze`, restored at cleanup; `MatchManager` skips `Match.tick` while paused) and no weather during matches
 (`/weather clear`, the world's rain/thunder restored). Self-test checks 2x = 40 ticks/s and pause/resume.
 
+v0.15: tech levels (`Tech`: names, costs, gates, unit multipliers, wall health; `Faction.level/levelling/levelProgress`,
+`Match.startLevelUp/tickLevel/levelUp/equipForLevel`). A level gates buildings/units (`Faction.canBuild/canTrain`), raises
+every unit's health and damage (`damageMultiplier` starts from `Faction.damageMult()`; `equipForLevel` also runs on
+`changeOwner`), restyles buildings (`Structures.template(type, side, level)` maps materials; `Building.tickRestyle`)
+and rebuilds Hearth walls free (`Building.maxHp`). Research is SHELVED by Zac (levels improve units instead; revisit
+with the Nether); the three old researches stay. New: Camel Rider, Skeleton Horseman (mounted: riders are cosmetic
+mobs in `Match.riders`, a list per mount; `shotOrigin` shoots from the rider), Redstone Engine (250 power, blows up),
+Storm Call (Blight power at Caves: `Match.stormCall`, up to 3 creepers within 8 blocks, 4-min cooldown, 3 charged alive
+max; the powered aura is set by reflection on `DATA_IS_POWERED`; `Unit.charged` doubles the blast). Pillager outposts
+reworked by Zac: guards (`Unit.guardOf`) fight only sides in `Site.provoked` (any damage provokes, `Sites.provoke`);
+walking within 16 blocks adds `Site.contacted` (Hearth, later Nether), which allows `Sites.hire(f, band, target)`
+(the band attack-moves to the target); killing all 5 guards gives +500; the Blight consumes an outpost by holding it
+(12 s) for +500. `SiteEntry.flags` carries TALKED/HOSTILE/RUINED. Self-test: tech check at 135 s (riders, level
+health), Storm Call the first second the Blight is at Caves, verdict lines `LVB SELFTEST: tech ...` (fails if a side
+never levels, units miss their level health, or the yard keeps its old look); seed 42 tests hiring with a target and
+the Blight consuming an outpost.
+
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
-2. Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
+2. (done, v0.15) Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
    2-3 research upgrades per level) plus missing units: camels, skeleton horsemen, charged creepers, redstone engine.
 3. The Nether as a third faction (no doctrines, ever; no mobs shared between factions; 1v1 in any pairing). Roster:
    Piglin, Piglin Brute, Hoglin, Wither Skeleton, Blaze, Ghast, Magma Cube, Strider; superweapon the Wither;
@@ -179,8 +196,7 @@ Open / next candidates (ask Zac which he wants):
   next). Diagnostics are in (`LVB AI: base sites`, `no good ... site`, `... base check:` lines); read them when it
   fails again, then fix base-site selection (`Match.findBaseSite`) or the check in `MatchManager`.
 - Balance: recent ratios 0.61 to 1.43 (Hearth/Blight); closer than before.
-- Planned and unbuilt: camels (Hearth heavy cavalry), skeleton horsemen, charged creeper (lightning research), redstone
-  engine (tier-2 generator), Hearth material tiers and Blight depth tiers, a fuller research list (3 today), the Wither
+- Planned and unbuilt: a fuller research list (shelved until the Nether), the Wither
   (unused superweapon idea), doctrines (3 per side), the Nether as a third faction, multiplayer. Hero mode dropped.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
 - Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).

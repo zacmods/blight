@@ -28,15 +28,17 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  * <li>Villages: the Hearth recruits them, the Blight infects them. Either way they pay Starshard and send volunteers
  * (Militia or zombies) who defend them; a Hearth village also gives light. Curing an infected village takes a Cleric.</li>
- * <li>Pillager outposts: guarded by raiders who attack everyone. Whoever kills the last guard gets the loot; then the
- * outpost can be held, and its holder hires mercenaries there for a few minutes at a time.</li>
+ * <li>Pillager outposts (v0.15): the raiders keep to themselves until someone attacks them. The Hearth (and later the
+ * Nether) talks to them by walking up, then hires bands for a few minutes at a time and sends them at a target. Attack
+ * them instead and their fighters defend the place; beat them all and their Starshard is yours. The Blight doesn't
+ * bargain: holding the ground consumes the outpost and takes the Starshard.</li>
  * <li>Wolf dens: wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.</li>
  * </ul>
  */
 public class Sites {
 	public enum Kind {
 		VILLAGE("Village", 10, 20),
-		OUTPOST("Pillager Outpost", 7, 15),
+		OUTPOST("Pillager Outpost", 7, 12),
 		DEN("Wolf Den", 5, 6);
 
 		public final String label;
@@ -55,7 +57,9 @@ public class Sites {
 	public static final double VILLAGE_INCOME = 1.0; // Starshard per second
 	public static final int VILLAGE_VOLUNTEERS = 3;
 	public static final int VOLUNTEER_SECONDS = 45;
-	public static final int OUTPOST_LOOT = 400;
+	public static final int OUTPOST_LOOT = 500;
+	/** Walking this close to an outpost opens talks with the raiders. */
+	public static final double CONTACT_RANGE = 16;
 	public static final int MERC_SECONDS = 180;
 
 	/** Mercenary bands an outpost holder can hire. */
@@ -104,6 +108,11 @@ public class Sites {
 		/** Footprints of the site's structures (minX, minZ, maxX, maxZ), kept free of buildings and creep. */
 		final List<int[]> footprints = new ArrayList<>();
 		boolean clericHintGiven;
+		/** Outpost: sides that have talked to the raiders (can hire), and sides they're fighting (attacked them). */
+		public final java.util.EnumSet<Side> contacted = java.util.EnumSet.noneOf(Side.class);
+		public final java.util.EnumSet<Side> provoked = java.util.EnumSet.noneOf(Side.class);
+		/** Outpost: who destroyed or consumed it (it is a ruin from then on). */
+		public Side ruinedBy;
 
 		Site(int index, Kind kind, BlockPos center) {
 			this.index = index;
@@ -160,9 +169,28 @@ public class Sites {
 		return false;
 	}
 
-	public Site outpostOf(Side side) {
-		for (Site s : list) if (s.kind == Kind.OUTPOST && s.owner == side) return s;
-		return null;
+	/** An outpost still standing that this side has talked to and not attacked: it sells mercenaries. */
+	public Site outpostFor(Faction f, Vec3 near) {
+		if (f.side == Side.BLIGHT || f.side == Side.NEUTRAL) return null;
+		Site best = null;
+		for (Site s : list) {
+			if (s.kind != Kind.OUTPOST || s.cleared || !s.contacted.contains(f.side) || s.provoked.contains(f.side)) continue;
+			if (best == null || near != null && s.distanceTo(near) < best.distanceTo(near)) best = s;
+		}
+		return best;
+	}
+
+	public boolean canHire(Faction f) {
+		return outpostFor(f, null) != null;
+	}
+
+	/** The raiders turn on a side that hurt one of them. */
+	public void provoke(Site s, Faction by) {
+		if (s.cleared || by.side == Side.NEUTRAL || !s.provoked.add(by.side)) return;
+		match.announce(by, "You attacked the pillagers: their fighters defend the outpost, and they won't deal with you now", "event.raid.horn");
+		Fx.sound(match.level, s.pos(), SoundEvents.RAID_HORN.value(), 3f, 1.1f);
+		for (Unit g : s.guards) if (g.alive()) g.anchor = s.pos();
+		LightVsBlight.LOGGER.info("LVB AI: {} provoked outpost {}", by.side, s.index);
 	}
 
 	public int heldBy(Side side, Kind kind) {
@@ -190,11 +218,14 @@ public class Sites {
 	public void populate() {
 		for (Site s : list) {
 			if (s.kind == Kind.OUTPOST) {
-				UnitType[] crew = {UnitType.PILLAGER, UnitType.PILLAGER, UnitType.PILLAGER, UnitType.VINDICATOR};
+				UnitType[] crew = {UnitType.PILLAGER, UnitType.PILLAGER, UnitType.PILLAGER, UnitType.VINDICATOR, UnitType.VINDICATOR};
 				for (int i = 0; i < crew.length; i++) {
-					double a = i * Math.PI / 2 + 0.4;
+					double a = i * Math.PI * 2 / crew.length + 0.4;
 					Unit u = match.spawnUnit(match.neutral, crew[i], s.pos().add(Math.cos(a) * 4, 0, Math.sin(a) * 4));
-					if (u != null) s.guards.add(u);
+					if (u != null) {
+						u.guardOf = s;
+						s.guards.add(u);
+					}
 				}
 			} else if (s.kind == Kind.DEN) {
 				for (int i = 0; i < 3; i++) {
@@ -327,7 +358,8 @@ public class Sites {
 	private void setFlag(Site s) {
 		if (s.flag == null) return;
 		Block b = s.owner == Side.HEARTH ? Blocks.WOOL.yellow() : s.owner == Side.BLIGHT ? Blocks.WOOL.purple()
-				: s.kind == Kind.OUTPOST ? Blocks.WOOL.gray() : Blocks.WOOL.white();
+				: s.kind == Kind.OUTPOST ? (s.ruinedBy == Side.BLIGHT ? Blocks.SCULK : s.ruinedBy != null ? Blocks.WOOL.black() : Blocks.WOOL.gray())
+				: Blocks.WOOL.white();
 		match.level.setBlock(s.flag, b.defaultBlockState(), 3);
 	}
 
@@ -385,6 +417,20 @@ public class Sites {
 			s.cleared = true;
 			if (s.kind == Kind.OUTPOST) clearOutpost(s, null);
 		}
+		if (s.kind == Kind.OUTPOST && !s.cleared) {
+			// walking up opens talks (the Blight doesn't talk)
+			for (Faction f : match.factions()) {
+				if (f.side == Side.BLIGHT || s.contacted.contains(f.side) || s.provoked.contains(f.side)) continue;
+				for (Unit u : f.units) {
+					if (holds(u) && s.distanceTo(u.pos()) <= CONTACT_RANGE) {
+						s.contacted.add(f.side);
+						match.announce(f, "The pillagers will sell you their swords: hire a band from the Units tab and pick its target", "block.bell.use");
+						LightVsBlight.LOGGER.info("LVB AI: {} made contact with outpost {}", f.side, s.index);
+						break;
+					}
+				}
+			}
+		}
 
 		int hearth = 0, blight = 0;
 		boolean cleric = false;
@@ -401,7 +447,7 @@ public class Sites {
 		}
 		s.contested = hearth > 0 && blight > 0;
 		Side taker = hearth > 0 && blight == 0 ? Side.HEARTH : blight > 0 && hearth == 0 ? Side.BLIGHT : null;
-		if (s.kind == Kind.OUTPOST && !s.cleared) taker = null; // the guards have to go first
+		if (s.kind == Kind.OUTPOST && (s.cleared || taker != Side.BLIGHT)) taker = null; // only the Blight consumes an outpost
 		if (s.kind == Kind.DEN && (s.cleared || taker != Side.HEARTH)) taker = null; // only the Hearth tames wolves
 		if (s.kind == Kind.VILLAGE && taker == Side.HEARTH && s.owner == Side.BLIGHT && !cleric) {
 			taker = null;
@@ -445,12 +491,9 @@ public class Sites {
 		}
 	}
 
-	/** Self-test only: the outpost's guards are sent away and the side takes it, as if it had fought for it. */
-	void forceTake(Site s, Side side) {
-		for (Unit g : s.guards) if (g.alive()) g.mob.discard();
-		s.guards.clear();
-		s.cleared = true;
-		capture(s, side);
+	/** Self-test only: as if one of the side's units had walked up to the outpost. */
+	void forceContact(Site s, Side side) {
+		s.contacted.add(side);
 	}
 
 	private void capture(Site s, Side side) {
@@ -481,10 +524,22 @@ public class Sites {
 				}
 			}
 			case OUTPOST -> {
-				setFlag(s);
-				Fx.sound(level, s.pos(), SoundEvents.RAID_HORN.value(), 2f, 1.2f);
-				match.announce(f, "Pillager outpost taken: hire mercenaries there from the Units tab", "block.bell.use");
-				match.announce(enemy, "The enemy holds a pillager outpost", "");
+				// the Blight consumes it: the raiders are gone and their Starshard is the Blight's
+				s.owner = null;
+				for (Unit g : new ArrayList<>(s.guards)) {
+					if (!g.alive()) continue;
+					Fx.burst(level, ParticleTypes.SCULK_SOUL, g.pos().add(0, 1, 0), 12, 0.4, 0.04);
+					g.mob.discard();
+				}
+				s.guards.clear();
+				s.cleared = true;
+				s.ruinedBy = side;
+				ruin(s);
+				f.earn(OUTPOST_LOOT);
+				Fx.sound(level, s.pos(), SoundEvents.SCULK_CATALYST_BLOOM, 3f, 0.7f);
+				Fx.burst(level, ParticleTypes.SCULK_SOUL, s.pos().add(0, 2, 0), 40, 3, 0.04);
+				match.announce(f, "Pillager outpost consumed: +" + OUTPOST_LOOT + " Starshard", "entity.player.levelup");
+				if (enemy != null) match.announce(enemy, "The Blight consumed a pillager outpost", "");
 			}
 			case DEN -> {
 				int tamed = 0;
@@ -515,36 +570,58 @@ public class Sites {
 		}
 	}
 
-	private void clearOutpost(Site s, Faction killer) {
+	/** The outpost is finished: loot gone, flag down, no more mercenaries there. */
+	private void ruin(Site s) {
 		if (s.chest != null) {
 			match.level.setBlock(s.chest, Blocks.AIR.defaultBlockState(), 3);
 			Fx.burst(match.level, ParticleTypes.END_ROD, Vec3.atCenterOf(s.chest), 20, 0.6, 0.08);
 		}
+		setFlag(s);
+		s.capturing = null;
+		s.progress = 0;
+	}
+
+	private void clearOutpost(Site s, Faction killer) {
+		s.ruinedBy = killer != null ? killer.side : Side.NEUTRAL;
+		ruin(s);
 		if (killer == null || killer.enemy() == null) return;
-		killer.shards += OUTPOST_LOOT;
-		match.announce(killer, "Outpost cleared: +" + OUTPOST_LOOT + " Starshard from its loot. Hold it to hire mercenaries", "entity.player.levelup");
-		match.announce(killer.enemy(), "The enemy has cleared a pillager outpost", "");
+		killer.earn(OUTPOST_LOOT);
+		match.announce(killer, "Outpost destroyed: +" + OUTPOST_LOOT + " Starshard from the raiders' store", "entity.player.levelup");
+		match.announce(killer.enemy(), "The enemy has destroyed a pillager outpost", "");
 		LightVsBlight.LOGGER.info("LVB AI: {} cleared outpost {}", killer.side, s.index);
 	}
 
 	// =================================================================== mercenaries
 
-	/** Hires a band at an outpost the faction holds. Returns an error message, or null when hired. */
-	public String hire(Faction f, Band band) {
-		Site s = outpostOf(f.side);
-		if (s == null) return "Hold a pillager outpost to hire mercenaries";
+	/**
+	 * Hires a band at an outpost the faction has talked to, and sends it at {@code target} (attack-move); with no target it
+	 * goes for the enemy building nearest the outpost. Returns an error message, or null when hired.
+	 */
+	public String hire(Faction f, Band band, Vec3 target) {
+		if (f.side == Side.BLIGHT) return "The pillagers won't deal with the Blight";
+		Site s = outpostFor(f, target);
+		if (s == null) return "Send a unit to a pillager outpost to talk with the raiders first";
 		if (f.shards < band.cost) return "Not enough Starshard";
 		if (f.pop() + band.pop() > Faction.POP_CAP) return "Not enough room in your army";
 		f.shards -= band.cost;
+		Vec3 goal = target;
+		if (goal == null && f.enemy() != null) {
+			Building best = null;
+			for (Building b : f.enemy().buildings) {
+				if (!b.destroyed && !b.type.isWall() && (best == null || s.distanceTo(b.center()) < s.distanceTo(best.center()))) best = b;
+			}
+			if (best != null) goal = best.approachPoint(s.pos());
+		}
 		for (int i = 0; i < band.count; i++) {
 			Unit u = match.spawnUnit(f, band.type, s.pos().add(i * 1.5 - 1.5, 0, 4));
 			if (u == null) continue;
 			u.expiresAt = match.tick + 20 * MERC_SECONDS;
 			u.anchor = s.pos().add(i * 1.5 - 1.5, 0, 5);
+			if (goal != null) u.orderMove(goal.add(i * 1.5 - 1.5, 0, 0), true);
 		}
 		hires++;
 		Fx.sound(match.level, s.pos(), SoundEvents.RAID_HORN.value(), 2f, 1.0f);
-		match.announce(f, band.label + " hired at the outpost for " + MERC_SECONDS / 60 + " minutes", "");
+		match.announce(f, band.label + " hired for " + MERC_SECONDS / 60 + " minutes: they're on their way", "");
 		return null;
 	}
 

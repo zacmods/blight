@@ -54,6 +54,11 @@ public class Unit {
 	/** Ground-unit stuck recovery while walking somewhere. */
 	private Vec3 lastProgressPos;
 	private int noProgressTicks;
+	/** Goal progress watch for unstuck(): the goal, its route, the least distance left so far, ticks without beating it. */
+	private Vec3 goalWatch;
+	private java.util.List<int[]> goalRoute;
+	private double bestToGo = Double.MAX_VALUE;
+	private int noGoalTicks;
 	private int unstickAttempts;
 	/** Airship: units on board. */
 	public final java.util.List<Unit> cargo = new java.util.ArrayList<>();
@@ -657,7 +662,7 @@ public class Unit {
 			unstickAttempts = 0;
 			return true;
 		}
-		if (!type.isFlyer() && unstuck()) return false;
+		if (!type.isFlyer() && unstuck(to)) return false;
 		navigate(to);
 		return false;
 	}
@@ -722,6 +727,8 @@ public class Unit {
 	public boolean aiIgnore;
 	/** Creeper struck by Storm Call: twice the blast. */
 	public boolean charged;
+	/** Outpost guard: the outpost it belongs to (it fights only sides that attacked the outpost). */
+	public Sites.Site guardOf;
 
 	/** Mercenaries: the match tick their contract runs out (they leave then); -1 for everyone else. */
 	public int expiresAt = -1;
@@ -812,19 +819,36 @@ public class Unit {
 	 * If we've been trying to walk somewhere without getting anywhere for a few seconds, sidestep; after a few
 	 * failed sidesteps, hop to the nearest open ground. Returns true while a recovery move is in progress.
 	 */
-	private boolean unstuck() {
+	private boolean unstuck(Vec3 to) {
 		Vec3 p = pos();
 		// Only count ticks we've spent trying to walk: a unit that stood still to fight (or wait) isn't stuck, and
 		// counting those ticks made units "unstick" themselves with random sidesteps right after a fight (spinning).
 		boolean walkingLastTick = lastWalkTick == match.tick - 1;
 		lastWalkTick = match.tick;
-		if (!walkingLastTick || lastProgressPos == null || p.distanceTo(lastProgressPos) > 1.0) {
+		// Also stuck: moving about (sliding along a cliff, bouncing between hops) for 8 s without getting any
+		// closer to the goal. Seen with a Lancer that never moved 1 block from one spot to the next for long.
+		double togo = route != null ? routeRemaining() : Math.hypot(to.x - p.x, to.z - p.z);
+		boolean newGoal = goalWatch == null || goalWatch.distanceToSqr(to) > 4 || route != goalRoute;
+		if (!walkingLastTick || newGoal || togo < bestToGo - 1.0) {
+			if (newGoal || !walkingLastTick) {
+				goalWatch = to;
+				goalRoute = route;
+			}
+			bestToGo = togo;
+			noGoalTicks = 0;
+		} else {
+			noGoalTicks++;
+		}
+		boolean wandering = noGoalTicks >= 160;
+		if (!wandering && (!walkingLastTick || lastProgressPos == null || p.distanceTo(lastProgressPos) > 1.0)) {
 			lastProgressPos = p;
 			noProgressTicks = 0;
 			return false;
 		}
-		if (++noProgressTicks < 80) return false;
+		if (!wandering && ++noProgressTicks < 80) return false;
 		noProgressTicks = 0;
+		noGoalTicks = 0;
+		bestToGo = togo;
 		unstickAttempts++;
 		match.noteStuck(this);
 		if (unstickAttempts == 1) {

@@ -55,7 +55,9 @@ public class CommanderScreen extends Screen {
 	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
 	private String siteTip;
 
-	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM }
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM, HIRE }
+	/** The mercenary band waiting for its target (Mode.HIRE). */
+	private String hireBand = "";
 
 	private record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
 		boolean contains(double mx, double my) {
@@ -485,6 +487,7 @@ public class CommanderScreen extends Screen {
 			case ATTACK_MOVE -> "Attack-move: left-click a destination";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			case STORM -> "Storm Call: click among your creepers";
+			case HIRE -> "Pick the band's target: an enemy building or position (Esc cancels)";
 			default -> "";
 		};
 		if (!hint.isEmpty()) {
@@ -838,8 +841,11 @@ public class CommanderScreen extends Screen {
 		String c = "\u2726" + cost;
 		g.text(font, c, x + w - 3 - font.width(c), y + 3, afford ? C_CRYSTAL : C_DIM);
 		buttons.add(new Btn(x, y, w, h, () -> {
-			if (afford) send(Net.ActionPayload.simple("hire", band));
-		}, null, tip + " Hired at the pillager outpost you hold."));
+			if (afford) {
+				hireBand = band;
+				mode = Mode.HIRE;
+			}
+		}, null, tip + " Click, then pick their target on the map: they march from the outpost and attack it."));
 	}
 
 	/** Villages, outposts and dens: a name in the owner's colour, the ground they're held from, and the capture bar. */
@@ -857,9 +863,23 @@ public class CommanderScreen extends Screen {
 				color = ownerColor(s.owner());
 				status = s.kind() == 2 ? "tamed" : ClientMatch.mine(s.owner()) ? "yours" : "enemy";
 				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
-			} else if (s.kind() == 1 && s.guards() > 0) {
-				color = 0xFFE07050;
-				status = s.guards() + " guards";
+			} else if (s.kind() == 1) {
+				boolean ruined = (s.flags() & MatchView.SiteEntry.RUINED) != 0;
+				boolean war = (s.flags() & MatchView.SiteEntry.HOSTILE) != 0;
+				boolean talked = (s.flags() & MatchView.SiteEntry.TALKED) != 0;
+				if (ruined) {
+					color = C_DIM;
+					status = "ruined";
+				} else if (war) {
+					color = 0xFFE07050;
+					status = "at war, " + s.guards() + " fighters";
+				} else if (talked) {
+					color = C_NEUTRAL;
+					status = "mercenaries for hire";
+				} else {
+					color = 0xFFE0E0E0;
+					status = ClientMatch.side == Side.BLIGHT ? "neutral (hold it to consume)" : "neutral (walk up to talk)";
+				}
 			} else if (s.kind() == 2) {
 				if (s.guards() == 0) continue;
 				color = C_NEUTRAL;
@@ -903,8 +923,12 @@ public class CommanderScreen extends Screen {
 			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
 					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight. "
 					+ "Curing an infected village takes a Cleric.";
-			case 1 -> "Pillager outpost. Its raiders attack anyone who comes near; whoever kills the last one gets the loot (+400 Starshard). "
-					+ "Then hold the ground to take it, and hire mercenaries there from the Units tab.";
+			case 1 -> ClientMatch.side == Side.BLIGHT
+					? "Pillager outpost. The raiders keep to themselves unless attacked. Hold the ground around the tower to consume it: "
+							+ "the raiders are gone and their Starshard is yours (+500). They won't deal with the Blight."
+					: "Pillager outpost. The raiders keep to themselves unless attacked. Walk a unit up to talk, then hire bands from the "
+							+ "Units tab and pick their target. Attack them instead and their fighters defend it; beat them all for their "
+							+ "Starshard (+500), but then there are no more mercenaries to hire.";
 			default -> "Wolf den. Wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.";
 		};
 	}
@@ -1026,7 +1050,8 @@ public class CommanderScreen extends Screen {
 		}
 		for (MatchView.SiteEntry s : view.sites) {
 			int sx = x + (int) ((s.x() - view.arenaMinX) * scale), sz = y + (int) ((s.z() - view.arenaMinZ) * scale);
-			int c = s.owner() < 0 ? (s.guards() > 0 && s.kind() == 1 ? 0xFF903020 : 0xFFE0E0E0) : ownerColor(s.owner());
+			int c = s.owner() < 0 ? (s.kind() == 1 && (s.flags() & MatchView.SiteEntry.RUINED) != 0 ? 0xFF505050
+					: s.kind() == 1 && (s.flags() & MatchView.SiteEntry.HOSTILE) != 0 ? 0xFF903020 : 0xFFE0E0E0) : ownerColor(s.owner());
 			if (s.kind() == 2) {
 				if (s.guards() > 0 || s.owner() >= 0) g.fill(sx - 1, sz - 1, sx + 2, sz + 2, s.owner() >= 0 ? c : 0xFF8A6A48);
 			} else {
@@ -1364,6 +1389,12 @@ public class CommanderScreen extends Screen {
 				case SUPERWEAPON -> {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 					if (hit != null) send(new Net.ActionPayload("superweapon", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
+				case HIRE -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("hire", hireBand, new int[0], hit.x, hit.y, hit.z, -1, -1));
 					mode = Mode.NONE;
 					return true;
 				}

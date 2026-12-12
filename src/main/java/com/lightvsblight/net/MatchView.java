@@ -101,7 +101,10 @@ public class MatchView {
 	 */
 	public record DarkZoneEntry(float x, float z, float radius, int secondsLeft) {}
 
-	public record SiteEntry(int kind, int x, int y, int z, int owner, int capturing, float progress, boolean contested, int guards, float radius) {}
+	public record SiteEntry(int kind, int x, int y, int z, int owner, int capturing, float progress, boolean contested, int guards, float radius, int flags) {
+		/** Outposts, from the viewer's side: talked to (can hire), at war with us, and destroyed or consumed. */
+		public static final int TALKED = 1, HOSTILE = 2, RUINED = 4;
+	}
 
 	public void write(RegistryFriendlyByteBuf buf) {
 		buf.writeInt(arenaMinX);
@@ -180,6 +183,7 @@ public class MatchView {
 			buf.writeBoolean(s.contested());
 			buf.writeVarInt(s.guards());
 			buf.writeFloat(s.radius());
+			buf.writeVarInt(s.flags());
 		}
 		buf.writeBoolean(mercs);
 		buf.writeFloat(speed);
@@ -245,7 +249,7 @@ public class MatchView {
 		int ns = buf.readVarInt();
 		for (int i = 0; i < ns; i++) {
 			v.sites.add(new SiteEntry(buf.readVarInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readFloat(),
-					buf.readBoolean(), buf.readVarInt(), buf.readFloat()));
+					buf.readBoolean(), buf.readVarInt(), buf.readFloat(), buf.readVarInt()));
 		}
 		v.mercs = buf.readBoolean();
 		v.speed = buf.readFloat();

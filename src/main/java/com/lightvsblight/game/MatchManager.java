@@ -331,25 +331,63 @@ public final class MatchManager {
 	}
 
 	/**
-	 * Map 42 only (it changes the match): each side is handed its own outpost at 70 s and hires a band there; the
-	 * bands must turn up on the right side and leave when their contract runs out.
+	 * Map 42 only (it changes the match). At 70 s the Hearth has talked to its nearest outpost, hires Pillagers there and
+	 * sends them at the Heart: they must turn up, head off, and leave when their contract runs out. Three test zombies
+	 * walk into the other outpost: the raiders must leave them alone (no war unless attacked) and the Blight must
+	 * consume the outpost for its Starshard.
 	 */
 	private static void selftestMercenaries(Match m) {
 		if (SELFTEST_SEED != 42L) return;
+		Faction hearth = m.faction(Side.HEARTH), blight = m.faction(Side.BLIGHT);
 		if (m.playTicks == 20 * 70) {
-			for (Side side : Side.PLAYERS) {
-				Faction f = m.faction(side);
-				Sites.Site outpost = nearestSite(m, Sites.Kind.OUTPOST, f.basePos);
-				if (outpost == null || outpost.owner != null && outpost.owner != side) continue;
-				if (outpost.owner == null) m.sites.forceTake(outpost, side);
-				f.shards += 400;
-				java.util.Set<Unit> before = new java.util.HashSet<>(f.units);
-				String err = m.sites.hire(f, side == Side.HEARTH ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS);
-				for (Unit u : f.units) if (!before.contains(u) && u.expiresAt > 0) testMercs.add(u);
-				LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, {} hired at outpost {}: {}", side, outpost.index, err == null ? "ok" : err);
-				if (err != null) unitProblems.add(side + " couldn't hire mercenaries: " + err);
+			Sites.Site outpost = nearestSite(m, Sites.Kind.OUTPOST, hearth.basePos);
+			if (outpost != null && !outpost.cleared) {
+				m.sites.forceContact(outpost, Side.HEARTH);
+				hearth.shards += 400;
+				java.util.Set<Unit> before = new java.util.HashSet<>(hearth.units);
+				Building heart = blight.constructionYard();
+				String err = m.sites.hire(hearth, Sites.Band.PILLAGERS, heart != null ? heart.center() : blight.basePos);
+				for (Unit u : hearth.units) if (!before.contains(u) && u.expiresAt > 0) testMercs.add(u);
+				for (Unit u : testMercs) u.aiIgnore = true;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, HEARTH hired at outpost {}: {}", outpost.index, err == null ? "ok" : err);
+				if (err != null) unitProblems.add("HEARTH couldn't hire mercenaries: " + err);
+				if (testMercs.isEmpty()) unitProblems.add("no mercenaries turned up");
+				mercStart.clear();
+				for (Unit u : testMercs) mercStart.put(u, u.pos());
 			}
-			if (testMercs.isEmpty()) unitProblems.add("no mercenaries turned up");
+			String bl = m.sites.hire(blight, Sites.Band.PILLAGERS, null);
+			if (bl == null) unitProblems.add("the Blight was able to hire pillagers");
+			consumeSite = null;
+			for (Sites.Site s : m.sites.list) {
+				if (s.kind == Sites.Kind.OUTPOST && !s.cleared && s != outpost) consumeSite = s;
+			}
+			if (consumeSite != null) {
+				consumeLoot = blight.shards;
+				for (int i = 0; i < 3; i++) {
+					Unit z = m.spawnUnit(blight, UnitType.ZOMBIE, consumeSite.pos().add(i * 1.5 - 1.5, 0, 3));
+					if (z == null) continue;
+					z.aiIgnore = true;
+					consumers.add(z);
+				}
+				LightVsBlight.LOGGER.info("LVB SELFTEST: outpost check, {} zombies walk into outpost {} ({} guards)", consumers.size(), consumeSite.index,
+						consumeSite.guards.size());
+			}
+		}
+		if (m.playTicks == 20 * 100) {
+			double moved = 0;
+			for (Unit u : testMercs) if (u.alive() && mercStart.containsKey(u)) moved = Math.max(moved, u.pos().distanceTo(mercStart.get(u)));
+			LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, the band went {} blocks toward its target", Math.round(moved));
+			if (!testMercs.isEmpty() && moved < 10) unitProblems.add("hired mercenaries didn't head for their target");
+		}
+		if (m.playTicks == 20 * 110 && consumeSite != null) {
+			int alive = 0;
+			for (Unit z : consumers) if (z.alive()) alive++;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: outpost check, outpost {} consumed={} by {}, zombies alive {}/{}, Blight provoked it {}, shards +{}",
+					consumeSite.index, consumeSite.cleared, consumeSite.ruinedBy, alive, consumers.size(), consumeSite.provoked.contains(Side.BLIGHT),
+					blight.shards - consumeLoot);
+			if (consumeSite.ruinedBy != Side.BLIGHT && !consumeSite.provoked.contains(Side.HEARTH)) unitProblems.add("the Blight didn't consume the outpost it stood in");
+			if (consumeSite.provoked.contains(Side.BLIGHT)) unitProblems.add("the outpost went to war with the Blight without being attacked");
+			for (Unit z : consumers) if (z.alive()) z.aiIgnore = false;
 		}
 		if (m.playTicks == 20 * (70 + Sites.MERC_SECONDS + 5)) {
 			int left = 0;
@@ -358,6 +396,11 @@ public final class MatchManager {
 			if (left > 0) unitProblems.add("mercenaries didn't leave when their contract ran out");
 		}
 	}
+
+	private static final java.util.Map<Unit, Vec3> mercStart = new java.util.HashMap<>();
+	private static final java.util.List<Unit> consumers = new java.util.ArrayList<>();
+	private static Sites.Site consumeSite;
+	private static int consumeLoot;
 
 	/**
 	 * Big units cross the map: at 90 s two Mounted Lancers and a Siege Golem leave the Hearth base for the middle

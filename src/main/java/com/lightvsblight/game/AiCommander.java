@@ -144,7 +144,8 @@ public class AiCommander {
 	private void manageSites() {
 		siteSquad.removeIf(u -> !u.alive());
 		if (siteTarget != null) {
-			boolean taken = siteTarget.owner == f.side || (siteTarget.kind == Sites.Kind.DEN && siteTarget.cleared);
+			boolean taken = siteTarget.owner == f.side || (siteTarget.kind == Sites.Kind.DEN && siteTarget.cleared)
+					|| (siteTarget.kind == Sites.Kind.OUTPOST && (siteTarget.cleared || siteTarget.contacted.contains(f.side)));
 			if (taken || siteSquad.size() < 2 || match.playTicks - siteSince > 20 * 150) {
 				// whoever is left keeps guarding it (their post is there now) but is free for attack waves again
 				attackers.removeAll(siteSquad);
@@ -171,8 +172,11 @@ public class AiCommander {
 		for (Sites.Site s : match.sites.list) {
 			if (s.owner == f.side) continue;
 			if (s.kind == Sites.Kind.DEN && (f.side != Side.HEARTH || s.cleared)) continue;
-			if (s.kind == Sites.Kind.OUTPOST && !difficulty.tricks) continue;
-			if (s.kind == Sites.Kind.OUTPOST && !s.cleared && pool.size() < 9) continue; // the guards need a real squad
+			if (s.kind == Sites.Kind.OUTPOST) {
+				// the Hearth walks up to talk (then hires there); the Blight walks in to consume it
+				if (!difficulty.tricks || s.cleared) continue;
+				if (f.side == Side.HEARTH && (s.contacted.contains(f.side) || s.provoked.contains(f.side))) continue;
+			}
 			if (s.kind == Sites.Kind.VILLAGE && f.side == Side.HEARTH && s.owner == Side.BLIGHT && freeCleric() == null) continue;
 			double home = s.distanceTo(f.basePos), away = s.distanceTo(f.enemy().basePos);
 			double score = home - (s.kind == Sites.Kind.VILLAGE ? 25 : 0) + (away < home ? 60 : 0);
@@ -183,7 +187,7 @@ public class AiCommander {
 		}
 		if (best == null) return;
 		Sites.Site target = best;
-		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST && !target.cleared ? 9 : 5;
+		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST ? (f.side == Side.HEARTH ? 2 : 4) : 5;
 		pool.sort(java.util.Comparator.comparingDouble(u -> target.distanceTo(u.pos())));
 		siteSquad.clear();
 		if (target.kind == Sites.Kind.VILLAGE && target.owner == Side.BLIGHT && f.side == Side.HEARTH) siteSquad.add(freeCleric());
@@ -207,12 +211,12 @@ public class AiCommander {
 		return null;
 	}
 
-	/** Holding an outpost and flush with Starshard: hire a band. */
+	/** Talked to an outpost and flush with Starshard: hire a band and send it at the enemy building nearest the outpost. */
 	private void manageMercenaries() {
-		if (!difficulty.tricks || match.playTicks < nextHire || match.sites.outpostOf(f.side) == null) return;
+		if (!difficulty.tricks || match.playTicks < nextHire || !match.sites.canHire(f)) return;
 		Sites.Band band = f.shards > 1500 ? Sites.Band.RAVAGER : f.shards > 550 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
 		if (band == null) return;
-		if (match.sites.hire(f, band) == null) {
+		if (match.sites.hire(f, band, null) == null) {
 			nextHire = match.playTicks + 20 * 150;
 			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} hires {}", f.side, band);
 		}
@@ -395,7 +399,9 @@ public class AiCommander {
 		}
 		if (f.building != null) return;
 		BuildingType next = nextBuilding();
-		if (next != null && f.shards >= next.cost) {
+		// saving for the next tech level: only economy buildings may dip into the savings
+		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR ? Tech.cost(f.side, f.level + 1) : 0;
+		if (next != null && f.shards >= next.cost + keep) {
 			f.shards -= next.cost;
 			f.building = next;
 			f.buildingProgress = 0;
@@ -629,7 +635,7 @@ public class AiCommander {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
 		}
-		if (levelDue() && army >= 6) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
+		if (levelDue() && army >= 3) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
