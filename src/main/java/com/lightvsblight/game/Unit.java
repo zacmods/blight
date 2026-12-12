@@ -754,10 +754,10 @@ public class Unit {
 		// vanilla magma cubes wait seconds between hops: we hop them ourselves, a short hop every half second
 		if (mob.onGround() && --hopTimer <= 0) {
 			double len = Math.sqrt(dx * dx + dz * dz);
-			double sp = mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.1;
+			double sp = mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * 1.35;
 			mob.setDeltaMovement(dx / len * sp, 0.42, dz / len * sp);
 			mob.setYRot(yaw);
-			hopTimer = 10;
+			hopTimer = 8;
 		}
 		try {
 			if (!slimeSteerLooked) {

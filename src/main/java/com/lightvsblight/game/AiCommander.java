@@ -242,6 +242,7 @@ public class AiCommander {
 	/** Talked to an outpost and flush with Starshard: hire a band and send it at the enemy building nearest the outpost. */
 	private void manageMercenaries() {
 		if (!difficulty.tricks || match.playTicks < nextHire || !match.sites.canHire(f)) return;
+		if (levelDue() && f.shards < Tech.cost(f.side, f.level + 1) + 800) return; // saving for the next level comes first
 		Sites.Band band = f.shards > 1500 ? Sites.Band.RAVAGER : f.shards > 550 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
 		if (band == null) return;
 		if (match.sites.hire(f, band, null) == null) {
