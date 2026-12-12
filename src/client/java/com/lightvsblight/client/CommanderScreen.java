@@ -1123,7 +1123,7 @@ public class CommanderScreen extends Screen {
 			g.text(font, "HP " + sel.hp() + "/" + sel.maxHp(), x + w - 6 - font.width("HP " + sel.hp() + "/" + sel.maxHp()), ty, C_DIM);
 			ty += 11;
 			for (String line : wrap(t.description, w - 12)) {
-				if (ty > this.height - 26) break;
+				if (ty > this.height - 52) break;
 				g.text(font, line, x + 6, ty, C_DIM);
 				ty += 10;
 			}
@@ -1167,13 +1167,24 @@ public class CommanderScreen extends Screen {
 				}
 			}
 			if (mine) {
-				Research r = t.research();
-				if (r != null && !view.research.contains(r.name())) {
+				for (Research r : Research.at(t)) {
+					if (view.research.contains(r.name())) continue;
 					boolean busy = view.researching.contains(r.name());
-					labels.add(busy ? "Researching..." : "Research " + r.displayName + " ✦" + r.cost);
-					tips.add(r.description);
+					boolean locked = view.level < r.level;
+					labels.add(busy ? r.displayName + "..." : locked ? r.displayName + " (" + Tech.name(r.side, r.level) + ")" : r.displayName + " ✦" + r.cost);
+					tips.add("Research " + r.displayName + " (✦" + r.cost + ", " + r.ticks / 20 + " s). " + r.description
+							+ (locked ? " Needs the " + Tech.name(r.side, r.level) + " level." : "") + (busy ? " Under way." : ""));
 					actions.add(() -> {
-						if (!busy) send(new Net.ActionPayload("research", r.name(), new int[0], 0, 0, 0, -1, sel.id()));
+						if (!busy && !locked) send(new Net.ActionPayload("research", r.name(), new int[0], 0, 0, 0, -1, sel.id()));
+					});
+				}
+				if (t == BuildingType.PORTAL_FRAME) {
+					boolean lighting = (sel.flags() & MatchView.BuildingEntry.FLAG_RELIGHTING) != 0;
+					boolean free = view.research.contains(Research.PORTAL_ANCHORS.name());
+					labels.add(lighting ? "Relighting..." : free ? "Relight (free)" : "Relight ✦125");
+					tips.add("Light the portal again: it rises in " + (free ? 5 : 15) + " seconds and joins the network.");
+					actions.add(() -> {
+						if (!lighting) send(new Net.ActionPayload("relight", "", new int[0], 0, 0, 0, -1, sel.id()));
 					});
 				}
 				if (t == BuildingType.GATE && mine) {
@@ -1260,19 +1271,20 @@ public class CommanderScreen extends Screen {
 					tips.add("Unpack into your construction yard right here.");
 					actions.add(() -> sendSelected("deploy", 0, 0, 0, -1, -1));
 				}
-				if (counts.containsKey(UnitType.AIRSHIP)) {
+				if (counts.containsKey(UnitType.AIRSHIP) || counts.containsKey(UnitType.STRIDER)) {
 					labels.add("Load (L)");
-					tips.add("Up to four nearby infantry board the airship (select them along with it to choose who).");
+					tips.add(counts.containsKey(UnitType.AIRSHIP) ? "Up to four nearby infantry board the airship (select them along with it to choose who)."
+							: "Up to three nearby infantry climb onto the Strider; riders never turn zombified. It sets them down where it stops.");
 					actions.add(() -> sendSelected("load", 0, 0, 0, -1, -1));
 					labels.add("Unload (U)");
 					tips.add("Set everyone down on the ground below.");
 					actions.add(() -> sendSelected("unload", 0, 0, 0, -1, -1));
-				} else if (ClientMatch.side == Side.HEARTH && counts.keySet().stream().anyMatch(UnitType::canBeLoaded)) {
+				} else if (ClientMatch.side != Side.BLIGHT && counts.keySet().stream().anyMatch(UnitType::canBeLoaded)) {
 					labels.add("Board (L)");
-					tips.add("Walk to your nearest airship and climb aboard. You can also right-click an airship.");
+					tips.add("Walk to your nearest " + (ClientMatch.side == Side.HEARTH ? "airship" : "Strider") + " and climb aboard. You can also right-click it.");
 					actions.add(() -> sendSelected("load", 0, 0, 0, -1, -1));
 				}
-				if (counts.containsKey(UnitType.COPPER_GOLEM) || counts.containsKey(UnitType.STRIDER_HAULER)) {
+				if (counts.containsKey(UnitType.COPPER_GOLEM) || counts.containsKey(UnitType.EMBER_GLUTTON)) {
 					labels.add("Harvest (H)");
 					tips.add("Go back to harvesting Starshard.");
 					actions.add(() -> sendSelected("harvest", 0, 0, 0, -1, -1));
@@ -1284,12 +1296,32 @@ public class CommanderScreen extends Screen {
 			g.text(font, "Drag a box around your units, or click a building.", x + 6, ty, C_DIM);
 		}
 
-		// action buttons along the bottom of the panel
-		int bx = x + 4, by = this.height - 14;
+		// action buttons along the bottom of the panel, wrapping onto rows above when there are many
+		List<Integer> rowStart = new ArrayList<>();
+		{
+			int rx = x + 4;
+			rowStart.add(0);
+			for (int i = 0; i < labels.size(); i++) {
+				int bw = font.width(labels.get(i)) + 8;
+				if (rx + bw > x + w - 2 && rx > x + 4) {
+					rowStart.add(i);
+					rx = x + 4;
+				}
+				rx += bw + 3;
+			}
+		}
+		int rows = Math.min(3, rowStart.size());
+		int bx = x + 4, by = this.height - 14 - (rows - 1) * 13;
+		int row = 0;
 		for (int i = 0; i < labels.size(); i++) {
 			String label = labels.get(i);
 			int bw = font.width(label) + 8;
-			if (bx + bw > x + w - 2) break;
+			if (row + 1 < rowStart.size() && i == rowStart.get(row + 1)) {
+				row++;
+				if (row >= rows) break;
+				bx = x + 4;
+				by += 13;
+			}
 			g.fill(bx, by, bx + bw, by + 11, 0xFF34404C);
 			g.text(font, label, bx + 4, by + 2, C_TEXT);
 			buttons.add(new Btn(bx, by, bw, 11, actions.get(i), null, tips.get(i)));
@@ -1480,7 +1512,7 @@ public class CommanderScreen extends Screen {
 			sendSelected("attack", 0, 0, 0, u, -1);
 			return;
 		}
-		if (ue != null && ue.type() == UnitType.AIRSHIP.ordinal() && !ClientMatch.selectedUnits.contains(u)) {
+		if (ue != null && (ue.type() == UnitType.AIRSHIP.ordinal() || ue.type() == UnitType.STRIDER.ordinal()) && !ClientMatch.selectedUnits.contains(u)) {
 			// right-click your own airship with infantry selected: walk over and climb aboard
 			sendSelected("board", 0, 0, 0, u, -1);
 			return;
@@ -1493,7 +1525,7 @@ public class CommanderScreen extends Screen {
 		boolean golems = false;
 		for (int id : ClientMatch.selectedUnits) {
 			MatchView.UnitEntry s = ClientMatch.unit(id);
-			if (s != null && (s.type() == UnitType.COPPER_GOLEM.ordinal() || s.type() == UnitType.STRIDER_HAULER.ordinal())) golems = true;
+			if (s != null && (s.type() == UnitType.COPPER_GOLEM.ordinal() || s.type() == UnitType.EMBER_GLUTTON.ordinal())) golems = true;
 		}
 		if (golems && fieldAt(mx, my)) {
 			sendSelected("harvest", 0, 0, 0, -1, -1);

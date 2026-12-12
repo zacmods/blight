@@ -330,6 +330,13 @@ public final class Structures {
 				t.fill(0, 4, 1, 2, 4, 1, Blocks.OBSIDIAN);
 				t.set(1, 2, 1, Blocks.STAINED_GLASS.purple()).set(1, 3, 1, Blocks.STAINED_GLASS.purple());
 			}
+			case PORTAL_FRAME -> {
+				t.floor(Blocks.NETHER_BRICKS);
+				t.fill(0, 1, 1, 2, 1, 1, Blocks.OBSIDIAN);
+				t.fill(0, 2, 1, 0, 3, 1, Blocks.OBSIDIAN);
+				t.set(2, 2, 1, Blocks.CRYING_OBSIDIAN);
+				t.set(0, 4, 1, Blocks.OBSIDIAN);
+			}
 			case BASTION_VAULT -> {
 				t.floor(Blocks.POLISHED_BLACKSTONE_BRICKS);
 				t.walls(0, 1, 0, 4, 2, 4, Blocks.BLACKSTONE);

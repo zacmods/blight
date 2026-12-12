@@ -661,10 +661,16 @@ public class AiCommander {
 
 	private void manageResearch() {
 		for (Building b : f.buildings) {
-			Research r = b.type.research();
-			if (r != null && b.complete && b.researching == null && !f.research.contains(r) && f.shards > r.cost + 600) {
+			if (!b.complete || b.destroyed || b.researching != null) continue;
+			for (Research r : Research.at(b.type)) {
+				if (f.research.contains(r) || f.level < r.level || f.shards <= r.cost + 600) continue;
+				boolean busy = false;
+				for (Building o : f.buildings) busy |= o.researching == r;
+				if (busy) continue;
 				f.shards -= r.cost;
 				b.researching = r;
+				b.researchProgress = 0;
+				break;
 			}
 		}
 	}
@@ -678,8 +684,13 @@ public class AiCommander {
 			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		if (f.side == Side.NETHER) {
+			// relight fallen portals first: they hold the netherrack and the network together
+			for (Building b : new ArrayList<>(f.buildings)) {
+				if (b.type == BuildingType.PORTAL_FRAME && b.relightAt < 0 && f.shards >= 125) match.relight(f, b);
+			}
+			if (f.countUnits(UnitType.STRIDER) < 2 && f.canTrain(UnitType.STRIDER) && f.shards > 600) queue(UnitType.STRIDER);
 			int vaults = f.count(BuildingType.BASTION_VAULT);
-			if (f.countUnits(UnitType.STRIDER_HAULER) < Math.min(6, vaults * 2 + 2)) queue(UnitType.STRIDER_HAULER);
+			if (f.countUnits(UnitType.EMBER_GLUTTON) < Math.min(6, vaults * 2 + 2)) queue(UnitType.EMBER_GLUTTON);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
@@ -780,8 +791,16 @@ public class AiCommander {
 		Vec3 target = pickTarget();
 		if (target == null) return;
 		if (f.side == Side.NETHER && !portalNear(target, 70)) {
-			// piglins and hoglins would turn zombified on a long march: they stay home until a portal reaches out there
-			home.removeIf(u -> u.type.zombifies());
+			// piglins would turn zombified on a long march: they ride Striders (3 each), or stay home until a portal reaches out
+			for (Unit s : f.units) {
+				if (s.type != UnitType.STRIDER || !s.alive() || s.aiIgnore || !s.cargo.isEmpty()) continue;
+				List<Unit> riders = new ArrayList<>();
+				for (Unit u : home) if (u.type.zombifies() && u.type.canBeLoaded() && !u.mob.isPassenger()) riders.add(u);
+				s.loadNearby(riders);
+				if (!s.cargo.isEmpty()) home.add(s);
+			}
+			home.removeIf(u -> u.type.zombifies() && !u.mob.isPassenger());
+			home.removeIf(u -> u.mob.isPassenger());
 			if (home.size() < 3) return;
 		}
 		// keep a few defenders home

@@ -534,7 +534,7 @@ public class Match {
 			spawnUnit(f, UnitType.PIGLIN, e.add(-2, 0, 0));
 			spawnUnit(f, UnitType.PIGLIN_CROSSBOW, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.HOGLIN, e.add(4, 0, 2));
-			spawnUnit(f, UnitType.STRIDER_HAULER, e.add(-4, 0, 2));
+			spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 2));
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
 			spawnUnit(f, UnitType.ZOMBIE, e.add(2, 0, 0));
@@ -599,6 +599,7 @@ public class Match {
 						Fx.sound(level, u.pos(), Sounds.AIRSHIP_CREAK, 3f, 0.5f);
 					}
 					if (u.type == UnitType.MAGMA_CUBE && u.mob.isDeadOrDying()) splitMagma(u);
+					if (u.mob.isDeadOrDying() && f.side != Side.BLIGHT && f != neutral) sculkCatalyst(u);
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -644,6 +645,7 @@ public class Match {
 		tickDefenses();
 		tickStrikes();
 		tickWithers();
+		tickFrames();
 		if (tick % 5 == 0) tickRain();
 		if (tick % 10 == 0) tickGates();
 		if (tick % 20 == 0) tickWebNests();
@@ -742,12 +744,17 @@ public class Match {
 			if (e instanceof ServerPlayer) continue;
 			if (!inArena(e.getX(), e.getZ(), 0)) continue;
 			if (e instanceof Mob) {
-				if (!unitsByEntity.containsKey(e.getId()) && !isRider(e) && !sites.isDecor(e)) remove.add(e);
+				if (!unitsByEntity.containsKey(e.getId()) && !isRider(e) && !sites.isDecor(e) && !isWitherVisual(e)) remove.add(e);
 			} else if (e.getType() == EntityTypes.ITEM || e.getType() == EntityTypes.EXPERIENCE_ORB) {
 				remove.add(e);
 			}
 		}
 		for (Entity e : remove) e.discard();
+	}
+
+	private boolean isWitherVisual(Entity e) {
+		for (WitherRaid w : withers) if (w.boss() == e) return true;
+		return false;
 	}
 
 	private void checkVictory() {
@@ -940,7 +947,7 @@ public class Match {
 		Faction f = u.faction;
 		if (f.side == Side.NEUTRAL) return;
 		int lvl = f.level;
-		float newMax = u.type.maxHp * f.hpMult();
+		float newMax = u.type.maxHp * f.hpMult() * researchHpMult(f, u.type);
 		float oldMax = u.mob.getMaxHealth();
 		if (Math.abs(newMax - oldMax) > 0.01f) {
 			float health = u.mob.getHealth();
@@ -1027,6 +1034,41 @@ public class Match {
 
 	public int stormCalls;
 
+	/** A research just finished: refresh what it changes on units already out. */
+	private void onResearched(Faction f, Research r) {
+		switch (r) {
+			case IRON_ARMOUR, BARDING, HOGLIN_HIDES -> {
+				for (Unit u : f.units) if (u.alive() && u.type.role != UnitType.Role.DEPLOYER) equipForLevel(u);
+			}
+			default -> {}
+		}
+	}
+
+	/** Research health bonuses for one unit type (on top of the tech level's). */
+	public float researchHpMult(Faction f, UnitType t) {
+		float m = 1f;
+		if (f.research.contains(Research.IRON_ARMOUR) && t.isVillager()) m *= 1.25f;
+		if (f.research.contains(Research.BARDING) && (t == UnitType.LANCER || t == UnitType.CAMEL_RIDER)) m *= 1.3f;
+		if (f.research.contains(Research.HOGLIN_HIDES) && (t == UnitType.HOGLIN || t == UnitType.MAGMA_CUBE || t == UnitType.STRIDER)) m *= 1.25f;
+		return m;
+	}
+
+	/** Extra weapon reach from research. */
+	public double rangeBonus(Unit u) {
+		Faction f = u.faction;
+		if (f.research.contains(Research.PIERCING_BOLTS) && (u.type == UnitType.CROSSBOWMAN || u.type == UnitType.CAMEL_RIDER)) return 3;
+		if (f.research.contains(Research.BONE_BOWS) && (u.type == UnitType.SKELETON || u.type == UnitType.SKELETON_HORSEMAN)) return 3;
+		return 0;
+	}
+
+	/** A building's light (creep-stopping) radius, research included. */
+	public double lightRadius(Building b) {
+		double r = b.type.lightRadius;
+		if (b.type == BuildingType.LANTERN_TOWER && b.faction.research.contains(Research.BRIGHT_LANTERNS)) r += 4;
+		if (b.type == BuildingType.BRAZIER && b.faction.research.contains(Research.BLAZE_RODS)) r += 4;
+		return r;
+	}
+
 	/** Each side's signature particle (building rise, level-up, restyle). */
 	public static net.minecraft.core.particles.ParticleOptions sideParticle(Side side) {
 		return side == Side.HEARTH ? ParticleTypes.WAX_ON : side == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL;
@@ -1055,6 +1097,17 @@ public class Match {
 		announce(owner, "A " + u.type.displayName + " turned zombified away from the netherrack", "");
 	}
 
+	/** Blight Sculk Catalyst: an enemy dying on creep feeds the Blight. */
+	private void sculkCatalyst(Unit u) {
+		Faction blight = faction(Side.BLIGHT);
+		if (blight == null || !blight.research.contains(Research.SCULK_CATALYST)) return;
+		Vec3 p = u.pos();
+		if (!territory.isCreep((int) Math.floor(p.x), (int) Math.floor(p.z))) return;
+		blight.earn(10);
+		Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, 0.5, 0), 12, 0.5, 0.05);
+		Fx.sound(level, p, SoundEvents.SCULK_CATALYST_BLOOM, 1.5f, 1f);
+	}
+
 	private void splitMagma(Unit u) {
 		Vec3 p = u.pos();
 		for (int i = 0; i < 2; i++) {
@@ -1074,6 +1127,29 @@ public class Match {
 		}
 		return out;
 	}
+
+	/** Relight a fallen portal's frame: 125 Starshard and 15 s (free and 5 s with Portal Anchors). */
+	public void relight(Faction f, Building frame) {
+		if (frame == null || frame.faction != f || frame.type != BuildingType.PORTAL_FRAME || frame.relightAt >= 0) return;
+		boolean anchors = f.research.contains(Research.PORTAL_ANCHORS);
+		if (!anchors && !f.spend(125)) return;
+		frame.relightAt = tick + 20 * (anchors ? 5 : 15);
+		announce(f, "Relighting the portal", "block.portal.trigger");
+	}
+
+	private void tickFrames() {
+		for (Building b : new ArrayList<>(buildings)) {
+			if (b.type != BuildingType.PORTAL_FRAME || b.destroyed || b.relightAt < 0) continue;
+			if (tick % 10 == 0) Fx.burst(level, ParticleTypes.PORTAL, b.center().add(0, 2, 0), 10, 0.8, 0.3);
+			if (tick < b.relightAt) continue;
+			int cx = b.minX() + b.type.sizeX / 2, cz = b.minZ() + b.type.sizeZ / 2;
+			removeQuietly(b);
+			place(b.faction, BuildingType.PORTAL, cx, cz);
+			relights++;
+		}
+	}
+
+	public int relights;
 
 	/** Standing in (or right by) one of the faction's own buildings. */
 	public boolean inOwnFootprint(Faction f, Vec3 p) {
@@ -1449,6 +1525,7 @@ public class Match {
 			}
 		}
 		if (u.mob.hasEffect(MobEffects.WEAKNESS)) m *= 0.7f;
+		if ((u.type == UnitType.PIGLIN || u.type == UnitType.PIGLIN_BRUTE) && u.faction.research.contains(Research.GILDED_BLADES)) m *= 1.2f;
 		return m;
 	}
 
@@ -1460,6 +1537,7 @@ public class Match {
 		if (!target.alive()) return;
 		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
 		if (target.guardOf != null && attacker != null && attacker.faction != neutral) sites.provoke(target.guardOf, attacker.faction);
+		if (target.type == UnitType.MILITIA && attacker != null && attacker.type.isRanged() && target.faction.research.contains(Research.SHIELD_WALL)) amount *= 0.7f;
 		target.lastHurtTick = tick;
 		target.lastAttacker = attacker;
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
@@ -1572,6 +1650,11 @@ public class Match {
 		buildings.remove(b);
 		tapFields.remove(b);
 		if (b.type == BuildingType.REDSTONE_ENGINE) engineBlast(b);
+		if (b.type == BuildingType.PORTAL) {
+			// a fallen portal leaves its obsidian frame: the Nether can relight it (or the enemy can smash that too)
+			Building frame = place(b.faction, BuildingType.PORTAL_FRAME, b.minX() + b.type.sizeX / 2, b.minZ() + b.type.sizeZ / 2);
+			while (!frame.complete) frame.tickRise(level);
+		}
 		announce(b.faction, b.type.displayName + " lost", "entity.generic.explode");
 		announce(b.faction.enemy(), "Enemy " + b.type.displayName + " destroyed", "");
 	}
@@ -1847,7 +1930,7 @@ public class Match {
 	private void onBuildingComplete(Building b) {
 		Faction f = b.faction;
 		if (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT) {
-			Unit g = spawnUnit(f, b.type == BuildingType.DEPOT ? UnitType.COPPER_GOLEM : UnitType.STRIDER_HAULER, b.door());
+			Unit g = spawnUnit(f, b.type == BuildingType.DEPOT ? UnitType.COPPER_GOLEM : UnitType.EMBER_GLUTTON, b.door());
 			if (g != null) g.orderHarvest();
 		}
 		if (f.commander != null && b.type != BuildingType.PYLON && b.type != BuildingType.HEART_NODE && b.type != BuildingType.PORTAL) {
@@ -1981,6 +2064,7 @@ public class Match {
 				if (b.researchProgress >= b.researching.ticks) {
 					f.research.add(b.researching);
 					announce(f, b.researching.displayName + " researched", "entity.player.levelup");
+					onResearched(f, b.researching);
 					if (b.researching == Research.IRON_HELMS) {
 						for (Unit u : f.units) if (u.type.isUndead()) u.mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 						for (Unit u : f.units) {
@@ -2029,7 +2113,10 @@ public class Match {
 			if (f.lowPower()) continue;
 			if (b.charge < Building.SUPER_CHARGE_TICKS) {
 				b.charge++;
-				if (b.charge == Building.SUPER_CHARGE_TICKS) {
+				// Repeaters: a quarter faster (an extra tick every fourth)
+				if (b.type == BuildingType.BEACON_LANCE && f.research.contains(Research.REPEATERS) && tick % 4 == 0) b.charge++;
+				if (b.charge >= Building.SUPER_CHARGE_TICKS) {
+					b.charge = Building.SUPER_CHARGE_TICKS;
 					announce(f, b.type.displayName + " ready. Select it and click Fire.", "block.beacon.power_select");
 					announce(f.enemy(), "Warning: enemy " + b.type.displayName + " is ready", "block.bell.use");
 				}
@@ -2082,7 +2169,7 @@ public class Match {
 			boss.setPersistenceRequired();
 			level.addFreshEntity(boss);
 		}
-		withers.add(new WitherRaid(f, at, boss, tick + 20 * 20));
+		withers.add(new WitherRaid(f, at, boss, tick + 20 * (f.research.contains(Research.WITHER_ROSES) ? 30 : 20)));
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 1f);
 		announce(f, "The Wither descends", "");
 		announce(f.enemy(), "The Wither! Get out from under it", "entity.wither.spawn");
@@ -2116,7 +2203,8 @@ public class Match {
 					if (!u.alive() || u.pos().distanceTo(hit) > 3.5) continue;
 					((EntityAccessor) u.mob).lvb$setInvulnerableTime(0);
 					u.mob.hurtServer(level, level.damageSources().magic(), 9f);
-					u.mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.WITHER, 80, 1, false, true));
+					u.mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.WITHER, 80,
+							w.owner().research.contains(Research.WITHER_ROSES) ? 2 : 1, false, true));
 				}
 			}
 			if (foe != null) for (Building b : new ArrayList<>(foe.buildings)) if (b.distanceTo(hit) <= 3) damageBuilding(b, 45, w.owner());
@@ -2177,7 +2265,7 @@ public class Match {
 	public static final double CREEP_INCOME_CAP = 5.0;
 
 	/** Starshard a second each Bastion Vault earns by bartering (counted up to 3 vaults), and the Great Portal's own. */
-	public static final double VAULT_BARTER = 0.75, PORTAL_BARTER = 0.5;
+	public static final double VAULT_BARTER = 0, PORTAL_BARTER = 0; // v0.17: off, the Ember Glutton carries the economy
 
 	/** The Nether's piglins barter: a small steady income from its vaults and the Great Portal (called once a second). */
 	private void netherIncome() {
@@ -2185,7 +2273,7 @@ public class Match {
 		if (nether == null || nether.constructionYard() == null) return;
 		int vaults = 0;
 		for (Building b : nether.buildings) if (b.type == BuildingType.BASTION_VAULT && b.complete && b.active && !b.destroyed) vaults++;
-		nether.earn(PORTAL_BARTER + VAULT_BARTER * Math.min(3, vaults));
+		if (PORTAL_BARTER + VAULT_BARTER > 0) nether.earn(PORTAL_BARTER + VAULT_BARTER * Math.min(3, vaults));
 	}
 
 	private void creepIncome() {
@@ -2261,7 +2349,8 @@ public class Match {
 				continue;
 			}
 			Unit target = null;
-			double best = b.type.attackRange;
+			boolean rods = b.type == BuildingType.BRAZIER && b.faction.research.contains(Research.BLAZE_RODS);
+			double best = b.type.attackRange + (rods ? 4 : 0);
 			for (Unit u : b.faction.enemy().units) {
 				if (!u.alive()) continue;
 				double d = b.distanceTo(u.pos());
@@ -2280,7 +2369,7 @@ public class Match {
 					1.5f, 1.4f);
 			if (bs == Side.NETHER && !territory.isWet(target.pos().x, target.pos().z)) target.mob.igniteForSeconds(3);
 			((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
-			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage);
+			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage + (rods ? 2 : 0));
 		}
 	}
 
@@ -2395,7 +2484,7 @@ public class Match {
 				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
 				v.buildings.add(new MatchView.BuildingEntry(b.id, b.type.ordinal(), any.side.ordinal(), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
 						Math.max(0, Math.round(b.hp)), Math.round(b.maxHp()), b.complete ? 1f : b.placed / (float) Math.max(1, b.template.size()), status,
-						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0)));
+						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0) | (b.relightAt >= 0 ? 4 : 0)));
 			}
 		}
 		for (Sites.Site s : sites.list) {
@@ -2573,7 +2662,7 @@ public class Match {
 					if (ship.type.role != UnitType.Role.TRANSPORT) continue;
 					anyShip = true;
 					int loaded = ship.loadNearby(selected);
-					announce(f, loaded > 0 ? loaded + " unit" + (loaded == 1 ? "" : "s") + " boarded" : "Nothing to load: bring infantry within 10 blocks of the airship", "");
+					announce(f, loaded > 0 ? loaded + " unit" + (loaded == 1 ? "" : "s") + " boarded" : "Nothing to load: bring infantry within 10 blocks", "");
 				}
 				if (!anyShip) {
 					// only infantry selected: send them to the nearest airship of ours
@@ -2588,7 +2677,7 @@ public class Match {
 						}
 					}
 					if (ship == null) {
-						announce(f, "You have no airship to board", "");
+						announce(f, "You have no transport to board", "");
 					} else {
 						int n = 0;
 						for (Unit u : selected) {
@@ -2597,7 +2686,7 @@ public class Match {
 								n++;
 							}
 						}
-						announce(f, n > 0 ? n + " unit" + (n == 1 ? "" : "s") + " heading for the airship" : "Only infantry can board an airship", "");
+						announce(f, n > 0 ? n + " unit" + (n == 1 ? "" : "s") + " heading for the transport" : "Only infantry can board", "");
 					}
 				}
 			}
@@ -2611,7 +2700,7 @@ public class Match {
 						n++;
 					}
 				}
-				if (n == 0) announce(f, "Only infantry can board an airship", "");
+				if (n == 0) announce(f, "Only infantry can board", "");
 			}
 			case "unload" -> {
 				for (Unit ship : selected) if (ship.type.role == UnitType.Role.TRANSPORT) ship.unload();
@@ -2636,8 +2725,15 @@ public class Match {
 			}
 			case "research" -> {
 				Building b = buildingById(a.building());
-				Research r = b == null ? null : b.type.research();
-				if (b == null || b.faction != f || r == null || !b.complete || b.researching != null || f.research.contains(r)) return;
+				Research r = Research.byName(a.arg());
+				if (b == null || b.faction != f || r == null || r.building != b.type || !b.complete || b.researching != null || f.research.contains(r)) return;
+				if (f.level < r.level) {
+					announce(f, r.displayName + " needs the " + Tech.name(f.side, r.level) + " level", "entity.villager.no");
+					return;
+				}
+				for (Building o : f.buildings) {
+					if (o.researching == r) return; // already under way elsewhere
+				}
 				if (f.spend(r.cost)) {
 					b.researching = r;
 					b.researchProgress = 0;
@@ -2646,6 +2742,7 @@ public class Match {
 			}
 			case "levelup" -> startLevelUp(f);
 			case "cancel_levelup" -> cancelLevelUp(f);
+			case "relight" -> relight(f, buildingById(a.building()));
 			case "rain" -> {
 				String err = rainstorm(f, point);
 				if (err != null) announce(f, err, "entity.villager.no");

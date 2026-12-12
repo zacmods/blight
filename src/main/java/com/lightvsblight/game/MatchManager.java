@@ -286,10 +286,10 @@ public final class MatchManager {
 				int off = 0;
 				for (Unit u : f.units) {
 					if (!u.alive() || u.type.role == UnitType.Role.DEPLOYER) continue;
-					if (Math.abs(u.mob.getMaxHealth() - u.type.maxHp * f.hpMult()) > 0.6f) {
+					if (Math.abs(u.mob.getMaxHealth() - u.type.maxHp * f.hpMult() * m.researchHpMult(f, u.type)) > 0.6f) {
 						off++;
 						LightVsBlight.LOGGER.info("LVB SELFTEST: tech, {} {} ({}) has max health {}, want {}", f.side, u.type,
-								u.mob.getType().toShortString(), u.mob.getMaxHealth(), u.type.maxHp * f.hpMult());
+								u.mob.getType().toShortString(), u.mob.getMaxHealth(), u.type.maxHp * f.hpMult() * m.researchHpMult(f, u.type));
 					}
 				}
 				Building yard = f.constructionYard();
@@ -300,6 +300,7 @@ public final class MatchManager {
 						if (m.level.getBlockState(yard.origin.offset(pl.dx(), pl.dy(), pl.dz())) == pl.state()) match++;
 					}
 				}
+				LightVsBlight.LOGGER.info("LVB SELFTEST: research {} has {}", f.side, f.research);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: tech {} level {} ({}) {}; units off their level's health {}; yard look {}/{}; charged creepers used {}",
 						f.side, f.level, Tech.name(f.side, f.level), when, off, match, total, f.side == Side.BLIGHT ? m.stormCalls : -1);
 				if (f.level == 0) problems.append(f.side).append(" never climbed a tech level; ");
@@ -319,9 +320,9 @@ public final class MatchManager {
 					hf.ai != null ? hf.ai.raidsDropped : -1, hf.count(BuildingType.GHAST_DOCK), hf.countUnits(UnitType.AIRSHIP), m.rainstorms);
 			Faction nf = m.faction(Side.NETHER);
 			if (nf != null) {
-				LightVsBlight.LOGGER.info("LVB SELFTEST: nether netherrack={} portals={} portal jumps={} zombified={} haulers={} buildings={}",
+				LightVsBlight.LOGGER.info("LVB SELFTEST: nether netherrack={} portals={} portal jumps={} zombified={} gluttons={} buildings={}",
 						m.territory.groundCount(Side.NETHER), nf.count(BuildingType.PORTAL), m.portalJumps, m.zombified,
-						nf.countUnits(UnitType.STRIDER_HAULER), nf.buildings.size());
+						nf.countUnits(UnitType.EMBER_GLUTTON), nf.buildings.size());
 				if (m.territory.groundCount(Side.NETHER) < 200) problems.append("the Nether's netherrack never spread (").append(m.territory.groundCount(Side.NETHER)).append("); ");
 			}
 			LightVsBlight.LOGGER.info("LVB SELFTEST final: {}", summary(m));
@@ -615,6 +616,7 @@ public final class MatchManager {
 				if (far == null || b.distanceTo(nether.basePos) > far.distanceTo(nether.basePos)) far = b;
 			}
 			if (near != null && far != null && near != far && near.distanceTo(far.center()) > 30) {
+				farPortal = far.type == BuildingType.PORTAL ? far : null;
 				portalTest = m.spawnUnit(nether, UnitType.WITHER_SKELETON, near.door());
 				if (portalTest != null) {
 					portalTest.aiIgnore = true;
@@ -631,10 +633,70 @@ public final class MatchManager {
 					portalTest.pathDiag());
 			if (portalTest.alive() && m.portalJumps == portalJumpsBefore) unitProblems.add("the portal network didn't move a unit across");
 			portalTest.aiIgnore = false;
+			// knock the far portal down: it must leave a frame that relights
+			if (farPortal != null && !farPortal.destroyed) {
+				frameSpot = farPortal.center();
+				m.destroyBuilding(farPortal);
+				Building frame = null;
+				for (Building b : nether.buildings) if (b.type == BuildingType.PORTAL_FRAME && b.distanceTo(frameSpot) < 2) frame = b;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: portal frame check, frame left={}", frame != null);
+				if (frame == null) unitProblems.add("a fallen portal left no frame");
+				else {
+					nether.shards += 125;
+					m.relight(nether, frame);
+				}
+			}
+		}
+		if (frameSpot != null && portalTest != null && m.playTicks == portalTestAt + 20 * 50) {
+			boolean back = false;
+			for (Building b : nether.buildings) if (b.type == BuildingType.PORTAL && b.distanceTo(frameSpot) < 2) back = true;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: portal frame check, relit={} (relights {})", back, m.relights);
+			if (!back) unitProblems.add("a portal frame didn't relight");
+		}
+		// a Strider carries three piglins out past the netherrack and sets them down where it stops
+		if (m.playTicks == 20 * 150 && nether.basePos != null) {
+			Vec3 at = nether.basePos.add(-6, 0, 12);
+			testStrider = m.spawnUnit(nether, UnitType.STRIDER, at);
+			if (testStrider != null) {
+				testStrider.aiIgnore = true;
+				java.util.List<Unit> riders = new java.util.ArrayList<>();
+				for (int i = 0; i < 3; i++) {
+					Unit p = m.spawnUnit(nether, UnitType.PIGLIN, at.add(i - 1, 0, 2));
+					if (p != null) {
+						p.aiIgnore = true;
+						riders.add(p);
+					}
+				}
+				int n = testStrider.loadNearby(riders);
+				testRidersN = new java.util.ArrayList<>(testStrider.cargo);
+				Vec3 dir = m.center().subtract(at).normalize();
+				striderStart = testStrider.pos();
+				testStrider.orderMove(at.add(dir.x * 30, 0, dir.z * 30), false);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: strider check, {} piglins aboard", n);
+				if (n == 0) unitProblems.add("piglins couldn't board a Strider");
+			}
+		}
+		if (testStrider != null && m.playTicks == 20 * 180) {
+			int down = 0, aboard = 0;
+			for (Unit p : testRidersN) {
+				if (!p.alive()) continue;
+				if (p.mob.isPassenger()) aboard++;
+				else down++;
+				p.aiIgnore = false;
+			}
+			double moved = testStrider.alive() ? testStrider.pos().distanceTo(striderStart) : -1;
+			LightVsBlight.LOGGER.info("LVB SELFTEST: strider check, moved {} blocks, riders set down {} still aboard {}", Math.round(moved), down, aboard);
+			if (testStrider.alive() && moved < 10) unitProblems.add("the Strider didn't carry its riders");
+			if (aboard > 0 && testStrider.alive() && testStrider.order == Unit.Order.IDLE) unitProblems.add("the Strider didn't set its riders down");
+			testStrider.aiIgnore = false;
 		}
 	}
 
 	private static int portalTestAt;
+	private static Building farPortal;
+	private static Vec3 frameSpot, striderStart;
+	private static Unit testStrider;
+	private static java.util.List<Unit> testRidersN = new java.util.ArrayList<>();
 
 	private static Sites.Site nearestSite(Match m, Sites.Kind kind, Vec3 from) {
 		Sites.Site best = null;
@@ -674,7 +736,7 @@ public final class MatchManager {
 				UnitType[] kinds = switch (f.side) {
 					case HEARTH -> new UnitType[]{UnitType.SIEGE_GOLEM, UnitType.LANCER};
 					case BLIGHT -> new UnitType[]{UnitType.PHANTOM, UnitType.CAVE_SPIDER};
-					default -> new UnitType[]{UnitType.MAGMA_CUBE, UnitType.BLAZE, UnitType.GHAST, UnitType.STRIDER_HAULER};
+					default -> new UnitType[]{UnitType.MAGMA_CUBE, UnitType.BLAZE, UnitType.GHAST, UnitType.EMBER_GLUTTON, UnitType.STRIDER};
 				};
 				for (UnitType t : kinds) {
 					Unit u = m.spawnUnit(f, t, fb.add(movers.size() * 3, 0, 0));

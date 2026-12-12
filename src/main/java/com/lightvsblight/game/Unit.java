@@ -186,7 +186,8 @@ public class Unit {
 
 	public void tick() {
 		if (type == UnitType.AIRSHIP) tickAirshipSounds();
-		if (mob.isPassenger()) return; // riding in an airship: nothing to do until unloaded
+		if (mob.isPassenger()) return; // riding a transport: nothing to do until unloaded
+		if (type == UnitType.STRIDER) tickStriderCargo();
 		if (boardShip != null) tickBoarding();
 		if (type.isFlyer()) tickFlight();
 		if (type.isSlime()) steerSlime();
@@ -325,7 +326,7 @@ public class Unit {
 	/** Units on a plain move keep walking but still shoot (or swing at) anything within weapon range. */
 	private void fireOnTheMove() {
 		if (cooldown > 0 || type.damage <= 0 || type.role == UnitType.Role.SAPPER || type.role == UnitType.Role.HARVESTER) return;
-		Unit near = match.nearestEnemyUnit(this, type.range + 0.5, java.util.Set.of());
+		Unit near = match.nearestEnemyUnit(this, range() + 0.5, java.util.Set.of());
 		if (near == null) return;
 		fightUnit = near;
 		fightBuilding = null;
@@ -372,7 +373,7 @@ public class Unit {
 			blink(fightPoint());
 			return;
 		}
-		if (dist <= type.range) {
+		if (dist <= range()) {
 			stopMoving();
 			pathGoal = null;
 			mob.getLookControl().setLookAt(aim.x, aim.y, aim.z);
@@ -454,7 +455,7 @@ public class Unit {
 			}
 			Fx.burst(lv, ParticleTypes.EXPLOSION, aim, 3, 0.8, 0);
 			Fx.sound(lv, aim, SoundEvents.GENERIC_EXPLODE.value(), 2.5f, 1.3f);
-			double r = type.splash();
+			double r = type.splash() * (type == UnitType.GHAST && faction.research.contains(Research.GHAST_TEARS) ? 1.5 : 1.0);
 			for (Unit u : match.foesOf(this)) {
 				double d = u.pos().distanceTo(aim);
 				if (d <= r) {
@@ -473,6 +474,11 @@ public class Unit {
 			match.damageUnit(fightUnit, dmg, this);
 			if (fightUnit.alive()) {
 				if (type == UnitType.WITHER_SKELETON) fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0, false, true));
+				if ((type == UnitType.PIGLIN || type == UnitType.PIGLIN_BRUTE) && faction.research.contains(Research.FIRE_ASPECT)
+						&& !match.territory.isWet(fightUnit.pos().x, fightUnit.pos().z)) fightUnit.mob.igniteForSeconds(3);
+				if (type == UnitType.SPIDER && faction.research.contains(Research.VENOM) && !fightUnit.type.isGolem()) {
+					fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0, false, true));
+				}
 				if (type == UnitType.BLAZE && !match.territory.isWet(fightUnit.pos().x, fightUnit.pos().z)) fightUnit.mob.igniteForSeconds(4);
 				if (type == UnitType.HOGLIN && !fightUnit.type.isGolem()) {
 					Vec3 push = fightUnit.pos().subtract(pos());
@@ -541,6 +547,11 @@ public class Unit {
 
 	// ------------------------------------------------------------ support
 
+	/** Weapon reach, research included. */
+	public double range() {
+		return type.range + match.rangeBonus(this);
+	}
+
 	private void tickSupport() {
 		if (supportCooldown > 0) return;
 		supportCooldown = type.cooldown;
@@ -553,6 +564,16 @@ public class Unit {
 			if (type == UnitType.CLERIC) {
 				Fx.sound(level, pos(), SoundEvents.VILLAGER_YES, 1.0f, 1.2f);
 				Fx.swing(mob);
+				if (faction.research.contains(Research.HOLY_WATER)) {
+					// splash water: puts the patient out, scalds Nether units and the undead around them
+					patient.mob.clearFire();
+					Fx.burst(level, ParticleTypes.SPLASH, patient.pos().add(0, 1, 0), 20, 1.5, 0.1);
+					for (Unit foe : match.foesOf(this)) {
+						if (foe.alive() && foe.pos().distanceTo(patient.pos()) <= 4 && (foe.faction.side == Side.NETHER || foe.type.isUndead())) {
+							match.damageUnit(foe, 4, this);
+						}
+					}
+				}
 			}
 		}
 	}
@@ -578,7 +599,7 @@ public class Unit {
 		}
 		stopMoving();
 		pathGoal = null;
-		b.hp = Math.min(b.maxHp(), b.hp + 1.4f);
+		b.hp = Math.min(b.maxHp(), b.hp + (faction.research.contains(Research.MASONRY) ? 2.8f : 1.4f));
 		if (match.tick % 10 == 0) {
 			Vec3 c = b.center().add(0, 1, 0);
 			mob.getLookControl().setLookAt(c.x, c.y, c.z);
@@ -615,7 +636,7 @@ public class Unit {
 			}
 			return;
 		}
-		if (carry >= CARRY_MAX) {
+		if (carry >= (faction.research.contains(Research.COPPER_CARTS) ? CARRY_MAX + 1 : CARRY_MAX)) {
 			deliver();
 			return;
 		}
@@ -1021,12 +1042,35 @@ public class Unit {
 		mob.setDeltaMovement(Vec3.ZERO);
 	}
 
+	/** A Strider with riders sets them down where it stops, or as soon as enemies are close. */
+	private void tickStriderCargo() {
+		cargo.removeIf(c -> !c.alive() || !c.mob.isPassenger());
+		if (cargo.isEmpty()) {
+			unloadOnArrival = false;
+			return;
+		}
+		if (order == Order.MOVE || order == Order.ATTACK_MOVE) unloadOnArrival = true;
+		if (!unloadOnArrival || match.tick % 10 != 0) return;
+		boolean arrived = order == Order.IDLE;
+		boolean danger = match.nearestEnemyUnit(this, 8) != null;
+		if (arrived || danger) {
+			stopMoving();
+			java.util.List<Unit> riders = new java.util.ArrayList<>(cargo);
+			unload();
+			if (danger) for (Unit r : riders) if (r.alive()) r.orderMove(r.pos(), true);
+		}
+	}
+
 	// ------------------------------------------------------------ airship
 
 	private float airshipLastHp = -1;
 	private int airshipHurtCooldown, airshipSailTimer = 100;
 
 	private void boardingSound() {
+		if (type != UnitType.AIRSHIP) {
+			Fx.sound(level(), pos(), SoundEvents.STRIDER_AMBIENT, 1.5f, 1.2f);
+			return;
+		}
 		Fx.sound(level(), pos(), Sounds.AIRSHIP_BELL, 1.5f, 1.5f);
 		Fx.sound(level(), pos(), Sounds.AIRSHIP_CREAK, 1.5f, 0.7f);
 	}
@@ -1057,7 +1101,7 @@ public class Unit {
 		others.sort(java.util.Comparator.comparingDouble(u -> u.pos().distanceTo(pos())));
 		candidates.addAll(others);
 		for (Unit u : candidates) {
-			if (cargo.size() >= 4) break;
+			if (cargo.size() >= type.capacity()) break;
 			if (u == this || !u.alive() || !u.type.canBeLoaded() || u.mob.isPassenger() || cargo.contains(u)) continue;
 			if (Math.hypot(u.pos().x - pos().x, u.pos().z - pos().z) > 10) continue;
 			if (u.mob.startRiding(mob, true, false)) {
@@ -1073,7 +1117,7 @@ public class Unit {
 	/** Takes one unit aboard if there's room and it's close enough. */
 	public boolean board(Unit u) {
 		cargo.removeIf(c -> !c.alive() || !c.mob.isPassenger());
-		if (cargo.size() >= 4 || u == this || !u.alive() || !u.type.canBeLoaded() || u.mob.isPassenger()) return false;
+		if (cargo.size() >= type.capacity() || u == this || !u.alive() || !u.type.canBeLoaded() || u.mob.isPassenger()) return false;
 		if (Math.hypot(u.pos().x - pos().x, u.pos().z - pos().z) > 10) return false;
 		if (!u.mob.startRiding(mob, true, false)) return false;
 		cargo.add(u);
@@ -1093,7 +1137,7 @@ public class Unit {
 			if (!ship.board(this)) {
 				boardShip = null;
 				orderStop();
-				if (ship.cargo.size() >= 4) match.announce(faction, "The airship is full (4 units)", "");
+				if (ship.cargo.size() >= ship.type.capacity()) match.announce(faction, "The " + ship.type.displayName + " is full (" + ship.type.capacity() + " units)", "");
 			}
 		} else if (match.tick % 20 == 0 && ship.pos().distanceTo(dest) > 3) {
 			// the ship moved: follow it
@@ -1101,10 +1145,17 @@ public class Unit {
 		}
 	}
 
+	/** Strider: it set off with riders, so it sets them down wherever it stops. */
+	public boolean unloadOnArrival;
+
 	/** Set everyone down on the ground below the ship. */
 	public void unload() {
 		Vec3 p = pos();
-		if (!cargo.isEmpty()) Fx.sound(level(), p, Sounds.AIRSHIP_CREAK, 2f, 0.75f);
+		unloadOnArrival = false;
+		if (!cargo.isEmpty()) {
+			if (type == UnitType.AIRSHIP) Fx.sound(level(), p, Sounds.AIRSHIP_CREAK, 2f, 0.75f);
+			else Fx.sound(level(), p, SoundEvents.STRIDER_AMBIENT, 1.5f, 1f);
+		}
 		int i = 0;
 		for (Unit u : cargo) {
 			if (!u.alive()) continue;
@@ -1161,14 +1212,15 @@ public class Unit {
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
 			}
 			if (type.zombifies() && faction.constructionYard() != null) {
-				boolean home = onRack || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
+				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
 				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
 				else offRackTicks += 20;
-				if (offRackTicks >= Tech.ZOMBIFY_SECONDS * 20) {
+				int limit = (faction.research.contains(Research.RACKWALKERS) ? 90 : Tech.ZOMBIFY_SECONDS) * 20;
+				if (offRackTicks >= limit) {
 					match.zombify(this);
 					return;
 				}
-				if (offRackTicks >= Tech.ZOMBIFY_SECONDS * 10) Fx.burst(level, ParticleTypes.ANGRY_VILLAGER, p.add(0, mob.getBbHeight() + 0.3, 0), 1, 0.2, 0);
+				if (offRackTicks >= limit / 2) Fx.burst(level, ParticleTypes.ANGRY_VILLAGER, p.add(0, mob.getBbHeight() + 0.3, 0), 1, 0.2, 0);
 			}
 		}
 		if (faction.side == Side.HEARTH) {

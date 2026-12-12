@@ -24,6 +24,8 @@ public class Building {
 	public List<Structures.Placement> template;
 	/** Restyling after a level-up: next template index to swap to the new look, or -1. */
 	public int restyleAt = -1;
+	/** Portal frame: the tick it relights, or -1. */
+	public int relightAt = -1;
 	public final int height;
 	public int placed;
 	public float hp;
@@ -101,6 +103,8 @@ public class Building {
 
 	public float maxHp() {
 		if (type.isWall() && faction.side == Side.HEARTH) return Tech.wallHp(type, faction.level);
+		if (type == BuildingType.PORTAL && faction.research.contains(Research.PORTAL_ANCHORS)) return type.maxHp * 1.5f;
+		if (faction.side == Side.HEARTH && faction.research.contains(Research.MASONRY)) return type.maxHp * 1.3f;
 		return type.maxHp;
 	}
 

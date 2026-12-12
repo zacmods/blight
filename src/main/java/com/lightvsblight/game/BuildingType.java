@@ -60,15 +60,17 @@ public enum BuildingType {
 
 	// ---------------- Nether (v0.16) ----------------
 	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
-			"Construction yard. Spreads netherrack and sends out Strider Haulers; they can deliver Starshard here."),
+			"Construction yard. Spreads netherrack and sends out Ember Gluttons; they can deliver Starshard here."),
+	PORTAL_FRAME(Side.NETHER, "Portal Frame", 0, 0, 3, 3, 200, 0, 0, 0, 0, 0, 0, false,
+			"What's left of a fallen portal. Select it to relight it (125 Starshard, 15 seconds), or the enemy can smash it for good."),
 	PORTAL(Side.NETHER, "Portal", 250, 8, 3, 3, 350, 0, 0, 11, 0, 0, 0, true,
 			"Spreads netherrack and joins the portal network: your units walking somewhere far step through whichever portal saves them the walk."),
 	BASTION_VAULT(Side.NETHER, "Bastion Vault", 500, 14, 5, 5, 800, 0, 0, 0, 0, 0, 0, true,
-			"Strider Haulers deliver Starshard here, and its piglins barter: +0.75 Starshard a second (up to three vaults). Comes with a Strider Hauler."),
+			"Ember Gluttons deliver Starshard here. Comes with an Ember Glutton."),
 	BASTION(Side.NETHER, "Bastion", 400, 12, 7, 7, 800, 0, 0, 0, 0, 0, 0, true,
 			"Trains Piglins, Piglin Crossbows and (Fortress level) Piglin Brutes."),
 	HOGLIN_PEN(Side.NETHER, "Hoglin Pen", 450, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,
-			"Raises Hoglins and Magma Cubes."),
+			"Raises Hoglins, Magma Cubes and Striders."),
 	BRAZIER(Side.NETHER, "Blaze Brazier", 300, 10, 3, 3, 500, 0, 8, 0, 6, 13, 40, true,
 			"Defense: hurls fire at enemies. Its flames burn back creep around it."),
 	FORTRESS(Side.NETHER, "Nether Fortress", 800, 18, 7, 7, 1000, 0, 0, 0, 0, 0, 0, true,
@@ -161,22 +163,13 @@ public enum BuildingType {
 		return this == BEACON_LANCE || this == ECLIPSE_ALTAR || this == WITHER_ALTAR;
 	}
 
-	/** Research this building offers, or null. */
-	public Research research() {
-		return switch (this) {
-			case MILITIA_HALL -> Research.NIGHT_WATCH;
-			case GRAVEYARD -> Research.IRON_HELMS;
-			case TAP -> Research.GREEDY_ROOTS;
-			default -> null;
-		};
-	}
 
 	/** Hearth Wells: radius of water that holds back netherrack. */
 	public int wetRadius() {
 		return this == WELL ? 12 : 0;
 	}
 
-	/** Where Strider Haulers (and Copper Golems) may unload. */
+	/** Where Ember Gluttons (and Copper Golems) may unload. */
 	public boolean isDepot() {
 		return this == DEPOT || this == BASTION_VAULT || this == GREAT_PORTAL;
 	}

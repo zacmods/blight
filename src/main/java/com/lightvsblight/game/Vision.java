@@ -45,6 +45,14 @@ public final class Vision {
 		return cx * cells + cz;
 	}
 
+	/** Sight radius of a building, research included. */
+	public static double sight(Building b) {
+		double s = sight(b.type);
+		if (b.type == BuildingType.PYLON && b.faction.research.contains(Research.OBSERVERS)) s = 24;
+		if ((b.type == BuildingType.SHRIEKER || b.type == BuildingType.DEEP_SHRIEKER) && b.faction.research.contains(Research.ECHOLOCATION)) s += 16;
+		return s;
+	}
+
 	/** Sight radius of a building, in blocks. */
 	public static double sight(BuildingType t) {
 		double s = switch (t) {
@@ -91,7 +99,7 @@ public final class Vision {
 			for (Building b : f.buildings) {
 				if (b.destroyed) continue;
 				Vec3 c = b.center();
-				reveal(vis, c.x, c.z, sight(b.type) * (b.complete ? 1 : 0.6));
+				reveal(vis, c.x, c.z, sight(b) * (b.complete ? 1 : 0.6));
 			}
 			if (f.side == Side.BLIGHT) {
 				// the creep is the Blight's eyes

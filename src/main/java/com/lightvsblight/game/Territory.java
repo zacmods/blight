@@ -172,7 +172,7 @@ public class Territory {
 		wets.clear();
 		for (Building b : match.buildings) {
 			if (!b.complete || !b.active || b.destroyed) continue;
-			if (b.type.lightRadius > 0 && !isDarkened(b.centerX(), b.centerZ())) lights.add(new LightZone(b.centerX(), b.centerZ(), b.type.lightRadius));
+			if (b.type.lightRadius > 0 && !isDarkened(b.centerX(), b.centerZ())) lights.add(new LightZone(b.centerX(), b.centerZ(), match.lightRadius(b)));
 			if (b.type.wetRadius() > 0) wets.add(new LightZone(b.centerX(), b.centerZ(), b.type.wetRadius()));
 		}
 		// a village the Hearth holds keeps the creep away
@@ -183,11 +183,12 @@ public class Territory {
 		// --- ground sources: connected to their yard through a chain of overlapping circles of the same faction
 		sources.keySet().removeIf(b -> b.destroyed);
 		for (Building b : match.buildings) {
-			if (b.type.creepRadius > 0 && !b.destroyed && b.complete) sources.computeIfAbsent(b, CreepSource::new);
+			if ((b.type.creepRadius > 0 || isAnchor(b)) && !b.destroyed && b.complete) sources.computeIfAbsent(b, CreepSource::new);
 		}
 		List<CreepSource> frontier = new ArrayList<>();
 		for (CreepSource s : sources.values()) {
-			s.active = s.building.type.isConstructionYard();
+			// yards, and every Nether building (each holds its own patch of netherrack), are always fed
+			s.active = s.building.type.isConstructionYard() || isAnchor(s.building);
 			if (s.active) frontier.add(s);
 		}
 		while (!frontier.isEmpty()) {
@@ -203,7 +204,8 @@ public class Territory {
 			}
 		}
 		for (CreepSource s : sources.values()) {
-			if (s.active) s.radius = Math.min(s.building.type.creepRadius, s.radius + 0.35);
+			boolean rot = s.building.faction.research.contains(Research.CREEPING_ROT);
+			if (s.active) s.radius = Math.min(fullRadius(s.building), s.radius + (rot ? 0.46 : 0.35));
 			else s.radius = Math.max(0, s.radius - 0.5);
 		}
 
@@ -324,6 +326,19 @@ public class Territory {
 				}
 			}
 		}
+	}
+
+	/** A Nether building that isn't a portal: it keeps a small patch of netherrack under and around itself. */
+	public static boolean isAnchor(Building b) {
+		return b.faction.side == Side.NETHER && b.type.creepRadius == 0 && !b.type.isWall();
+	}
+
+	/** How far a source's ground reaches when fully grown. */
+	private static double fullRadius(Building b) {
+		if (isAnchor(b)) return Math.max(b.type.sizeX, b.type.sizeZ) / 2.0 + 2;
+		double r = b.type.creepRadius;
+		if (b.type == BuildingType.HEART_NODE && b.faction.research.contains(Research.CREEPING_ROT)) r += 2;
+		return r;
 	}
 
 	public double sourceRadius(Building b) {
