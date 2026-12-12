@@ -158,8 +158,11 @@ Vault depot, Bastion, Hoglin Pen, Brazier, Fortress, Ghast Roost, Wither Altar),
 `Territory` holds both grounds: cells have an owner side (`isCreep`/`isRack`/`isGround`); light holds creep, wet (Wells,
 `rainZones`) holds netherrack; neither spreads over the other. Zombification: `Unit.offRackTicks` in `tickEffects`
 (`Tech.ZOMBIFY_SECONDS`), `Match.zombify` spawns a neutral ZOMBIFIED_PIGLIN/ZOGLIN; vanilla zombification is switched
-off by reflection (`setImmuneToZombification`). Portal network: `Match.portalHop` from `Unit.arrive`. Magma cubes are
-steered and hopped by `Unit.steerSlime` (vanilla slimes ignore paths). Wither superweapon: `startWither/tickWithers`
+off by reflection (`setImmuneToZombification`). Portal network: `Match.portalHop` from `Unit.arrive`. Magma cubes (fighters,
+Gluttons, the Ember Core) get an ordinary `MoveControl` at spawn (`MobAccessor.lvb$setMoveControl`; vanilla slime
+control ignores paths and hand-rolled hops stalled on rough maps); `Unit.steerSlime` only adds a bounce, and
+`navigate` doesn't re-path mid-bounce. Nether units get a WATER pathfinding malus of -1 (they path around lakes; water
+hurts them), so a lake between a Nether march and its goal is expected, not a bug. Wither superweapon: `startWither/tickWithers`
 (a NoAI Wither entity as the visual). Income: haulers + `netherIncome()` (vault barter). Hearth vs Nether: Well
 (`BuildingType.wetRadius`), Rainstorm (`Match.rainstorm`, Redstone level), Snow Golems x2.5 vs Nether, fire bonus on
 Wood-level Hearth buildings in `damageBuilding`. Self-test pairings: 42 Hearth-Blight, 7 Hearth-Nether, 1234
@@ -169,7 +172,8 @@ Nether with fog off (`-Dlvb.shots=hearth:nether` in build.gradle).
 
 v0.17 (Zac's calls): the Nether's harvester is the invented **Ember Glutton** (a magma cube, `isSlime`), the **Strider**
 is its transport (`Role.TRANSPORT`, `UnitType.capacity()` 3; `Unit.tickStriderCargo` sets riders down where it stops
-or near enemies; riders never zombify). Vault bartering is off (`Match.VAULT_BARTER/PORTAL_BARTER = 0`). Portal counters:
+or near enemies; riders never zombify). Vault bartering is off (`Match.VAULT_BARTER/PORTAL_BARTER = 0`); a Glutton carries 8 crystals a trip
+(`Unit.carryMax`), and the AI saves for its next level before hiring mercenaries. Portal counters:
 every Nether building anchors its own netherrack (`Territory.isAnchor`, always-active sources), and a destroyed PORTAL
 leaves a PORTAL_FRAME (`Match.relight`, `tickFrames`; 125 and 15 s, free and 5 s with Portal Anchors). **Research is
 back on** (Zac reversed the shelving): `Research` has side, building, level; `Research.at(type)` lists what a building
