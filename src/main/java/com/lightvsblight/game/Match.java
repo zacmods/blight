@@ -1739,7 +1739,7 @@ public class Match {
 					if (!groundNear(f.side, cx, cz, 4)) return "Portals must touch the netherrack";
 				}
 				default -> {
-					if (creep * 2 < cols) return "Nether structures must be built on netherrack";
+					if (creep * 3 < cols) return "Nether structures must be built on netherrack";
 				}
 			}
 		} else {

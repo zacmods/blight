@@ -40,7 +40,7 @@ public class AiCommander {
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
 	private static final BuildingType[] NETHER_ORDER = {
-			BuildingType.BASTION, BuildingType.BASTION_VAULT, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BRAZIER,
+			BuildingType.BASTION_VAULT, BuildingType.BASTION, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BRAZIER,
 			BuildingType.PORTAL, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BRAZIER, BuildingType.BASTION, BuildingType.PORTAL,
 			BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
 			BuildingType.BASTION_VAULT, BuildingType.PORTAL};
@@ -632,7 +632,7 @@ public class AiCommander {
 			return switch (type) {
 				case GREAT_PORTAL -> true;
 				case PORTAL -> match.groundNear(Side.NETHER, cx, cz, 3);
-				default -> match.territory.isRack(cx, cz);
+				default -> match.groundNear(Side.NETHER, cx, cz, 2);
 			};
 		}
 		if (match.territory.isLit(cx + 0.5, cz + 0.5)) return false;
@@ -690,7 +690,7 @@ public class AiCommander {
 			}
 			if (f.countUnits(UnitType.STRIDER) < 2 && f.canTrain(UnitType.STRIDER) && f.shards > 600) queue(UnitType.STRIDER);
 			int vaults = f.count(BuildingType.BASTION_VAULT);
-			if (f.countUnits(UnitType.EMBER_GLUTTON) < Math.min(6, vaults * 2 + 2)) queue(UnitType.EMBER_GLUTTON);
+			if (f.countUnits(UnitType.EMBER_GLUTTON) < Math.min(7, vaults * 2 + 3)) queue(UnitType.EMBER_GLUTTON);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;

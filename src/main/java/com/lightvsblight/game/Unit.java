@@ -734,10 +734,14 @@ public class Unit {
 	 * at wherever the pathfinder wants to go each tick.
 	 */
 	private void steerSlime() {
-		net.minecraft.world.entity.ai.control.MoveControl mc = mob.getMoveControl();
-		// the slime's move control drops back to WAIT each tick, so ask the navigation whether it's still going somewhere
-		if (mob.getNavigation().isDone() && !mc.hasWanted()) return;
-		double dx = mc.getWantedX() - mob.getX(), dz = mc.getWantedZ() - mob.getZ();
+		// Where to: the path's next node while there is a path; otherwise the leg we last set out for (the pathfinder
+		// often finds nothing for a hopping cube, and its move control drops back to WAIT every tick anyway).
+		net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
+		Vec3 tgt = null;
+		if (path != null && !path.isDone()) tgt = path.getNextEntityPos(mob);
+		else if (lastLeg != null && order != Order.IDLE) tgt = lastLeg;
+		if (tgt == null) return;
+		double dx = tgt.x - mob.getX(), dz = tgt.z - mob.getZ();
 		if (dx * dx + dz * dz < 0.04) return;
 		float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
 		// vanilla magma cubes wait seconds between hops: we hop them ourselves, a short hop every half second
@@ -1002,6 +1006,7 @@ public class Unit {
 	}
 
 	private void stopMoving() {
+		lastLeg = null;
 		if (type.isFlyer()) flyGoal = null;
 		else mob.getNavigation().stop();
 	}
