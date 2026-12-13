@@ -465,6 +465,7 @@ public final class MatchManager {
 
 	private static final java.util.List<Unit> medicPatients = new java.util.ArrayList<>();
 	private static final java.util.List<Float> medicStart = new java.util.ArrayList<>();
+	private static final java.util.List<Unit> medicTeam = new java.util.ArrayList<>();
 
 	/**
 	 * Medics: at 100 s an Iron Golem and a Militia stand hurt (40% health) near the Hearth base with an idle Engineer
@@ -476,6 +477,7 @@ public final class MatchManager {
 		if (m.playTicks == 20 * 100) {
 			medicPatients.clear();
 			medicStart.clear();
+			medicTeam.clear();
 			Vec3 at = hearth.basePos.add(-10, 0, 10);
 			UnitType[] kinds = {UnitType.IRON_GOLEM, UnitType.MILITIA, UnitType.ENGINEER, UnitType.CLERIC};
 			Vec3[] spots = {at, at.add(2, 0, 0), at.add(-5, 0, 5), at.add(7, 0, 5)};
@@ -484,6 +486,7 @@ public final class MatchManager {
 				if (u == null) continue;
 				u.aiIgnore = true;
 				u.anchor = u.pos();
+				medicTeam.add(u);
 				if (i < 2) {
 					u.mob.setHealth(u.mob.getMaxHealth() * 0.4f);
 					medicPatients.add(u);
@@ -499,6 +502,7 @@ public final class MatchManager {
 						Math.round(gain), Math.round(u.mob.getHealth()), Math.round(u.mob.getMaxHealth()));
 				if (u.alive() && gain < 10) unitProblems.add((u.type.isGolem() ? "an Engineer didn't repair a hurt golem" : "a Cleric didn't heal a hurt Militia") + " (gained " + Math.round(gain) + ")");
 			}
+			for (Unit u : medicTeam) if (u.alive()) u.mob.discard();
 		}
 	}
 
@@ -537,6 +541,8 @@ public final class MatchManager {
 				// Nether units won't wade through water (it burns them), so a lake in the way is their problem, not a bug
 				if (left > Math.max(25, start * 0.4) && u.faction.side != Side.NETHER) unitProblems.add(u.type + " got stuck crossing the map (" + Math.round(left) + " blocks short)");
 			}
+			// the test units leave, so they don't fight in the AI match (a free Siege Golem in the middle skewed the scores)
+			for (Unit u : testMarchers.keySet()) if (u.alive()) u.mob.discard();
 		}
 	}
 
