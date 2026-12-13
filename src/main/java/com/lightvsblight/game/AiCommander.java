@@ -34,9 +34,9 @@ public class AiCommander {
 			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
 
 	private static final BuildingType[] BLIGHT_ORDER = {
-			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST,
+			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST, BuildingType.GRAVEYARD,
 			BuildingType.TAP, BuildingType.BONE_SPIRE, BuildingType.WEB_NEST,
-			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.SHRIEKER, BuildingType.GRAVEYARD, BuildingType.DEEP_SHRIEKER,
+			BuildingType.COVEN, BuildingType.BONE_SPIRE, BuildingType.SHRIEKER, BuildingType.DEEP_SHRIEKER,
 			BuildingType.ECLIPSE_ALTAR, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
 
 	private static final BuildingType[] NETHER_ORDER = {
@@ -217,6 +217,14 @@ public class AiCommander {
 		if (best == null) return;
 		Sites.Site target = best;
 		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST ? (f.side == Side.HEARTH ? 2 : 4) : 5;
+		if (target.owner != null && target.owner != Side.NEUTRAL) {
+			// taking a site from the enemy is a fight: go in strength, and the Blight goes at night
+			want = 8;
+			if (f.side == Side.BLIGHT && !match.night) return;
+			int defenders = 0;
+			for (Unit e : f.enemy().units) if (e.alive() && e.type.damage > 0 && target.distanceTo(e.pos()) < 24) defenders++;
+			if (pool.size() < want || defenders * 1.3 > Math.min(want, pool.size())) return;
+		}
 		pool.sort(java.util.Comparator.comparingDouble(u -> target.distanceTo(u.pos())));
 		siteSquad.clear();
 		if (target.kind == Sites.Kind.VILLAGE && target.owner == Side.BLIGHT && f.side == Side.HEARTH) siteSquad.add(freeCleric());
@@ -228,6 +236,7 @@ public class AiCommander {
 		for (Unit u : siteSquad) {
 			u.orderMove(at.add((random.nextDouble() - 0.5) * 5, 0, (random.nextDouble() - 0.5) * 5), true);
 			attackers.add(u);
+			u.inWave = true;
 		}
 		siteTarget = target;
 		siteSince = match.playTicks;
@@ -413,7 +422,8 @@ public class AiCommander {
 							f.side, f.readyToPlace, spot[0], spot[1], tf == null ? "-" : tf.index, tf == null ? 0 : tf.core.getX(), tf == null ? 0 : tf.core.getZ(),
 							tf == null ? -1 : (int) Math.hypot(tf.core.getX() - spot[0], tf.core.getZ() - spot[1]), tf != null && creepReaches(tf));
 				}
-				if (f.readyToPlace == BuildingType.HEART_NODE && lastTapTarget != null) nodesTowardTarget++;
+				if (f.readyToPlace == BuildingType.HEART_NODE && homeNode) homeNode = false;
+				else if (f.readyToPlace == BuildingType.HEART_NODE && lastTapTarget != null) nodesTowardTarget++;
 				match.place(f, f.readyToPlace, spot[0], spot[1]);
 				f.readyToPlace = null;
 			} else {
@@ -421,7 +431,10 @@ public class AiCommander {
 				if (f.readyToPlace == BuildingType.TAP) tapMisses++;
 				if (com.lightvsblight.game.MatchManager.DIAG) com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} found no spot for {}", f.side, f.readyToPlace);
 				f.shards += f.readyToPlace.cost;
-				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * 45);
+				boolean needsCreep = f.side == Side.BLIGHT && f.readyToPlace != BuildingType.TAP && f.readyToPlace != BuildingType.HEART_NODE;
+				// the Blight is short of creep at home: grow a Heart Node there and try again soon
+				if (needsCreep) homeNode = true;
+				blockedUntil.put(f.readyToPlace, match.playTicks + 20 * (needsCreep ? 12 : 45));
 				if (f.side == Side.HEARTH && f.readyToPlace != BuildingType.PYLON) needPylon = true;
 				f.readyToPlace = null;
 			}
@@ -447,6 +460,7 @@ public class AiCommander {
 			return BuildingType.GENERATOR;
 		}
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
+		if (homeNode && f.side == Side.BLIGHT && f.count(BuildingType.HEART_NODE) < 18 && !match.territory.stillSpreading(f)) return BuildingType.HEART_NODE;
 		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : f.side == Side.NETHER ? NETHER_ORDER : BLIGHT_ORDER;
 		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
 			// against fire: every other Lantern Tower becomes a Well
@@ -466,6 +480,8 @@ public class AiCommander {
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
 					if (field == null) continue;
+					// early on, the army comes before a long chain of Heart Nodes to a far field
+					if (!creepReaches(field) && creepGap(field) > 27 && armySize() < 12 && match.playTicks < 20 * 240) continue;
 					// Creep doesn't reach the field yet: grow a Heart Node toward it first.
 					if (field != lastTapTarget) {
 						lastTapTarget = field;
@@ -582,6 +598,8 @@ public class AiCommander {
 			goal = f.count(BuildingType.PORTAL) % 2 == 0 && fieldGoal != null ? Vec3.atCenterOf(fieldGoal.core)
 					: f.basePos.add(e.subtract(f.basePos).scale(0.5));
 			maxR = 60;
+		} else if (type == BuildingType.HEART_NODE && homeNode) {
+			maxR = 30; // a node at home widens the creep for production buildings
 		} else if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
 				|| (type == BuildingType.PYLON)) {
 			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null
@@ -600,6 +618,7 @@ public class AiCommander {
 				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
 				if (type == BuildingType.PYLON) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
 				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
+				if (type == BuildingType.HEART_NODE && homeNode) score = Math.abs(toHome - 15) + random.nextDouble() * 4; // on the edge of the home creep
 				candidates.add(new double[]{score, cx, cz});
 			}
 		}
@@ -752,6 +771,14 @@ public class AiCommander {
 	}
 
 	// ------------------------------------------------------------ fighting
+
+	private int armySize() {
+		int n = 0;
+		for (Unit u : f.units) if (isArmy(u)) n++;
+		return n;
+	}
+
+	private boolean homeNode;
 
 	private boolean isArmy(Unit u) {
 		return u.alive() && !u.aiIgnore && u.type.role != UnitType.Role.HARVESTER && u.type.role != UnitType.Role.DEPLOYER && u.type.role != UnitType.Role.TRANSPORT;
