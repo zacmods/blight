@@ -601,6 +601,7 @@ public class Match {
 					if (u.type == UnitType.MAGMA_CUBE && u.mob.isDeadOrDying()) splitMagma(u);
 					if (u.mob.isDeadOrDying() && f.side != Side.BLIGHT && f != neutral) sculkCatalyst(u);
 					if (u.mob.isDeadOrDying()) f.unitsLost++;
+					if (u.mob.isDeadOrDying() && u.type.role == UnitType.Role.HARVESTER) f.harvestersLost++;
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -656,7 +657,7 @@ public class Match {
 			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
-				tap.faction.earn(e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)));
+				tap.faction.earn(e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)), "taps");
 			}
 		}
 		if (tick % 20 == 0) {
@@ -1098,6 +1099,7 @@ public class Match {
 		Vec3 p = u.pos();
 		float share = u.mob.getHealth() / Math.max(1f, u.mob.getMaxHealth());
 		Faction owner = u.faction;
+		owner.zombified++;
 		u.mob.discard();
 		Unit z = spawnUnit(neutral, to, p);
 		if (z != null) {
@@ -1116,7 +1118,7 @@ public class Match {
 		if (blight == null || !blight.research.contains(Research.SCULK_CATALYST)) return;
 		Vec3 p = u.pos();
 		if (!territory.isCreep((int) Math.floor(p.x), (int) Math.floor(p.z))) return;
-		blight.earn(10);
+		blight.earn(10, "catalyst");
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, 0.5, 0), 12, 0.5, 0.05);
 		Fx.sound(level, p, SoundEvents.SCULK_CATALYST_BLOOM, 1.5f, 1f);
 	}
@@ -1583,13 +1585,14 @@ public class Match {
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
 		if (!target.alive()) {
 			kills++;
+			target.faction.lostTo.merge(attacker.faction.side.name().charAt(0) + ":" + attacker.type.name(), 1, Integer::sum);
 			onKill(attacker.faction, target);
 		}
 	}
 
 	private void onKill(Faction killer, Unit victim) {
 		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
-			killer.earn(victim.type.cost * 0.25);
+			killer.earn(victim.type.cost * 0.25, "kills");
 		}
 		if (victim.faction == neutral) sites.onNeutralKilled(victim, killer);
 	}
@@ -2320,7 +2323,7 @@ public class Match {
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
 		if (blight == null || blight.constructionYard() == null) return;
-		blight.earn(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD));
+		blight.earn(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD), "creep");
 	}
 
 	/** Blight income from creep, per minute (shown in the sidebar). */

@@ -58,13 +58,24 @@ public class Faction {
 
 	/** Income (harvest, Taps, creep, bounties), scaled by the difficulty multiplier; fractions carry over. */
 	public void earn(double amount) {
+		earn(amount, "other");
+	}
+
+	/** Income, tagged with where it came from (self-test bookkeeping). */
+	public void earn(double amount, String source) {
 		if (amount <= 0) return;
 		earnCarry += amount * incomeMult;
 		int whole = (int) earnCarry;
 		shards += whole;
 		earnCarry -= whole;
 		earned += whole;
+		earnedBy.merge(source, whole, Integer::sum);
 	}
+
+	/** Self-test bookkeeping: income by source, deliveries, what killed our units, units zombified, harvesters lost. */
+	public final java.util.Map<String, Integer> earnedBy = new java.util.TreeMap<>();
+	public final java.util.Map<String, Integer> lostTo = new java.util.TreeMap<>();
+	public int deliveries, zombified, harvestersLost;
 
 	/** Self-test bookkeeping: Starshard earned, and spent by kind. */
 	public int earned, unitsLost;

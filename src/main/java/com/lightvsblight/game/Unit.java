@@ -791,7 +791,8 @@ public class Unit {
 		}
 		resetStuck();
 		int gained = carry * StarshardField.VALUE;
-		faction.earn(gained);
+		faction.earn(gained, "harvest");
+		faction.deliveries++;
 		match.deliveries++;
 		carry = 0;
 		Fx.burst(level(), ParticleTypes.END_ROD, depot.center().add(0, 2, 0), 8, 0.5, 0.05);

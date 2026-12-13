@@ -475,7 +475,7 @@ public class Sites {
 
 		if (s.kind == Kind.VILLAGE && s.owner != null) {
 			Faction owner = match.faction(s.owner);
-			owner.earn(VILLAGE_INCOME);
+			owner.earn(VILLAGE_INCOME, "village");
 			if (match.tick >= s.nextVolunteerTick && s.volunteers.size() < VILLAGE_VOLUNTEERS) {
 				s.nextVolunteerTick = match.tick + 20 * VOLUNTEER_SECONDS;
 				UnitType t = s.owner == Side.HEARTH ? UnitType.MILITIA : s.owner == Side.NETHER ? UnitType.PIGLIN : UnitType.ZOMBIE;
@@ -551,7 +551,7 @@ public class Sites {
 				s.cleared = true;
 				s.ruinedBy = side;
 				ruin(s);
-				f.earn(OUTPOST_LOOT);
+				f.earn(OUTPOST_LOOT, "outpost");
 				Fx.sound(level, s.pos(), SoundEvents.SCULK_CATALYST_BLOOM, 3f, 0.7f);
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, s.pos().add(0, 2, 0), 40, 3, 0.04);
 				match.announce(f, "Pillager outpost consumed: +" + OUTPOST_LOOT + " Starshard", "entity.player.levelup");
@@ -601,7 +601,7 @@ public class Sites {
 		s.ruinedBy = killer != null ? killer.side : Side.NEUTRAL;
 		ruin(s);
 		if (killer == null || killer.enemy() == null) return;
-		killer.earn(OUTPOST_LOOT);
+		killer.earn(OUTPOST_LOOT, "outpost");
 		match.announce(killer, "Outpost destroyed: +" + OUTPOST_LOOT + " Starshard from the raiders' store", "entity.player.levelup");
 		match.announce(killer.enemy(), "The enemy has destroyed a pillager outpost", "");
 		LightVsBlight.LOGGER.info("LVB AI: {} cleared outpost {}", killer.side, s.index);

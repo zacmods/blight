@@ -304,7 +304,8 @@ public final class MatchManager {
 					}
 				}
 				LightVsBlight.LOGGER.info("LVB SELFTEST: research {} has {}", f.side, f.research);
-				LightVsBlight.LOGGER.info("LVB SELFTEST: economy {} earned {}, spent {}, {} left, {} units lost", f.side, f.earned, f.spent, f.shards, f.unitsLost);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: economy {} earned {} {} from {} deliveries, spent {}, {} left, {} units lost ({} harvesters, {} zombified), killed by {}",
+						f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards, f.unitsLost, f.harvestersLost, f.zombified, f.lostTo);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: tech {} level {} ({}) {}; units off their level's health {}; yard look {}/{}; charged creepers used {}",
 						f.side, f.level, Tech.name(f.side, f.level), when, off, match, total, f.side == Side.BLIGHT ? m.stormCalls : -1);
 				if (f.level == 0) problems.append(f.side).append(" never climbed a tech level; ");
