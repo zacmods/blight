@@ -824,6 +824,8 @@ public class Unit {
 	public int offRackTicks;
 	/** The AI called this unit home before it turned zombified. */
 	public boolean recalled;
+	/** Self-test bookkeeping: the AI sent this unit in an attack wave. */
+	public boolean inWave;
 
 	/** Ticks off netherrack before this unit turns zombified. */
 	public int zombifyLimit() {

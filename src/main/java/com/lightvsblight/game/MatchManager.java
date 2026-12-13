@@ -306,6 +306,7 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: research {} has {}", f.side, f.research);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: economy {} earned {} {} from {} deliveries, spent {}, {} left, {} units lost ({} harvesters, {} zombified, {} called home in time), killed by {}",
 						f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards, f.unitsLost, f.harvestersLost, f.zombified, f.recalls, f.lostTo);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: economy {} trained {}, died {}", f.side, f.trained, f.diedWhere);
 				if (f.deliveries > 0) LightVsBlight.LOGGER.info("LVB SELFTEST: economy {} harvesters walk {} blocks/s, a round trip takes {} s on average",
 						f.side, String.format("%.2f", f.harvestWalkDist / Math.max(1, f.harvestWalkTicks) * 20),
 						f.trips == 0 ? "?" : String.valueOf(f.tripTicks / f.trips / 20));

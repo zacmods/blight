@@ -747,6 +747,7 @@ public class AiCommander {
 		if (best == null || best.queue.size() >= 2) return;
 		f.shards -= t.cost;
 		f.noteSpent("units", t.cost);
+		f.trained.merge(t.name(), 1, Integer::sum);
 		best.queue.add(t);
 	}
 
@@ -852,11 +853,17 @@ public class AiCommander {
 		}
 		// keep a few defenders home
 		int keep = Math.min(3, home.size() / 5);
+		java.util.Map<String, Integer> mix = new java.util.TreeMap<>();
 		for (int i = keep; i < home.size(); i++) {
 			Unit u = home.get(i);
 			u.orderMove(target.add((random.nextDouble() - 0.5) * 6, 0, (random.nextDouble() - 0.5) * 6), true);
 			attackers.add(u);
+			u.inWave = true;
+			mix.merge(u.type.name(), 1, Integer::sum);
 		}
+		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} wave {} at {}s ({}): {} units {}, {} kept home, target {} blocks away, enemy army {}", f.side, wave + 1,
+				match.playTicks / 20, match.night ? "night" : "day", home.size() - keep, mix, keep, Math.round(target.distanceTo(f.basePos)),
+				f.enemy().units.stream().filter(e -> e.alive() && e.type.damage > 0 && e.type.role != UnitType.Role.HARVESTER).count());
 		wave++;
 		nextWaveCheck = match.playTicks + 20 * difficulty.waveGapSeconds;
 		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : f.side == Side.NETHER ? "The Nether is coming"

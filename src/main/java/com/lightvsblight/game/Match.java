@@ -600,7 +600,11 @@ public class Match {
 					}
 					if (u.type == UnitType.MAGMA_CUBE && u.mob.isDeadOrDying()) splitMagma(u);
 					if (u.mob.isDeadOrDying() && f.side != Side.BLIGHT && f != neutral) sculkCatalyst(u);
-					if (u.mob.isDeadOrDying()) f.unitsLost++;
+					if (u.mob.isDeadOrDying()) {
+						f.unitsLost++;
+						Vec3 dp = u.pos();
+						f.diedWhere.merge((u.inWave ? "attacking" : "home") + (territory.isLit(dp.x, dp.z) ? "-lit" : "") + (night ? "-night" : "-day"), 1, Integer::sum);
+					}
 					if (u.mob.isDeadOrDying() && u.type.role == UnitType.Role.HARVESTER) f.harvestersLost++;
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);

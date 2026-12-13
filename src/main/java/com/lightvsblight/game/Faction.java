@@ -75,6 +75,8 @@ public class Faction {
 	/** Self-test bookkeeping: income by source, deliveries, what killed our units, units zombified, harvesters lost. */
 	public final java.util.Map<String, Integer> earnedBy = new java.util.TreeMap<>();
 	public final java.util.Map<String, Integer> lostTo = new java.util.TreeMap<>();
+	public final java.util.Map<String, Integer> diedWhere = new java.util.TreeMap<>();
+	public final java.util.Map<String, Integer> trained = new java.util.TreeMap<>();
 	public int recalls, deliveries, zombified, harvestersLost, harvestWalkTicks, trips;
 	public long tripTicks;
 	public double harvestWalkDist;
