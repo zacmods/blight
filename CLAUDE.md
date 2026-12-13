@@ -203,6 +203,17 @@ zombified on long walks: `AiCommander.recallStragglers` sends piglins/hoglins ho
 (`Unit.recalled`, `Faction.recalls`). (3) the Hearth killed ~10 Gluttons a match: `manageDefense` (all AIs) now
 sends the home army to a harvester hurt within 70 blocks of base. Run 49049841513: all pass; seed 7 Nether 5.6k vs Hearth
 4.9k, 2 Gluttons lost, ratio 1.22; Nether vs Blight 0.86; Hearth vs Blight 2.25 (the Blight is now the weakest AI).
+Then the Blight (Zac: "look at Blight now"). Diagnostics: `LVB AI: X wave N` lines (size, mix, day/night, enemy
+army) and economy lines `trained` / `died` (`Unit.inWave` set for waves and site squads; died attacking/home, -lit,
+-day/-night). Found: the Blight out-earned the Hearth but its army sat at 8-16 vs 30: (1) it froze production for ~3 min
+saving 900 for Caves (`manageProduction` now saves for a level only while `army >= max(6, enemyArmy()*0.6)`, all AIs);
+(2) Graveyards found no creep at start and were blocked 45 s (now: `homeNode` builds a Heart Node on the edge of the
+home creep and retries in 12 s; second Graveyard earlier in BLIGHT_ORDER); (3) it fed 5-unit squads into Hearth-held
+villages by day (site squads on enemy-held sites now take 8, need 1.3x the defenders, and the Blight goes at night).
+A limit on early far node chains was tried and dropped (it cut Tap income in half). Also the march and medic test
+units now leave after their checks: an idle test Siege Golem in the middle was killing ~15 enemy units a match.
+Run 49058012274: all pass; Hearth/Blight 1.24, Blight/Nether 1.08, Hearth/Nether 1.23.
+Flake seen once (seed 7): a test Lancer covered 13 of 108 blocks (`unstick=3`, route 1/15); not chased yet.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
