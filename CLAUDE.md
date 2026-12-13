@@ -194,9 +194,14 @@ infected village's zombies (now rise with smoke/souls), or units popping out of 
 (verdict `medic check`, `SELFTEST: medics`).
 Verdict also has `SELFTEST: economy` (earned, spent by kind via `Faction.noteSpent`, units lost). A side still at
 level 0 at 320 s is given the cost (`SELFTEST: tech, ... given`), so the check tests the mechanism, not the economy. AI
-research now waits while a level is due. OPEN: seed 7 (Hearth vs Nether) fails in most runs because the Hearth AI wipes
-the Nether (it earns ~1.9k vs the Hearth's ~4.4k, loses ~36 units, loses its village); vs the Blight the Nether earns
-fine. Balance question for Zac.
+research now waits while a level is due. Seed 7 (Hearth vs Nether) used to fail: the Nether earned
+~1.9k vs ~4.4k. Causes found with the economy line (`earnedBy`, `lostTo`, deliveries, harvester walk speed and round
+trip): (1) Gluttons crawled: `steerSlime`'s hop left the cube in the air most of the time with no grip, so the hop now
+carries it along its path (`Path.getNextEntityPos`), harvesters every 40 ticks, fighters every 20; deliveries doubled
+(Glutton ~3.3 b/s, 63 s round trip for 8 crystals vs a golem's 3.8 b/s, 40-52 s for 5). (2) ~10 piglins a match turned
+zombified on long walks: `AiCommander.recallStragglers` sends piglins/hoglins home at 40% of `Unit.zombifyLimit()`
+(`Unit.recalled`, `Faction.recalls`). After: Nether ~4.2k vs Hearth ~5.6k, ratio ~1.9, like Hearth/Blight. The Hearth
+AI beats both others; that's balance for Zac.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

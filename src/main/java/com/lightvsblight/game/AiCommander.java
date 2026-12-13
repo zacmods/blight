@@ -791,7 +791,7 @@ public class AiCommander {
 		Building home = null;
 		for (Unit u : f.units) {
 			if (!u.alive() || !u.type.zombifies() || u.aiIgnore || u.mob.isPassenger() || u.recalled) continue;
-			if (u.offRackTicks < u.zombifyLimit() * 0.55) continue;
+			if (u.offRackTicks < u.zombifyLimit() * 0.4) continue;
 			Building near = nearestNetherBuilding(u.pos());
 			if (near == null) return;
 			u.orderMove(near.door(), false);
