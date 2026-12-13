@@ -480,8 +480,6 @@ public class AiCommander {
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
 					if (field == null) continue;
-					// early on, the army comes before a long chain of Heart Nodes to a far field
-					if (!creepReaches(field) && creepGap(field) > 27 && armySize() < 12 && match.playTicks < 20 * 240) continue;
 					// Creep doesn't reach the field yet: grow a Heart Node toward it first.
 					if (field != lastTapTarget) {
 						lastTapTarget = field;
@@ -723,7 +721,8 @@ public class AiCommander {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
 		}
-		if (levelDue() && army >= 3) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
+		// save for the level only while the army can hold: an army much smaller than the enemy's keeps training
+		if (levelDue() && army >= Math.max(6, enemyArmy() * 0.6)) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
@@ -772,9 +771,10 @@ public class AiCommander {
 
 	// ------------------------------------------------------------ fighting
 
-	private int armySize() {
+	private int enemyArmy() {
 		int n = 0;
-		for (Unit u : f.units) if (isArmy(u)) n++;
+		if (f.enemy() == null) return 0;
+		for (Unit u : f.enemy().units) if (u.alive() && u.type.damage > 0 && u.type.role != UnitType.Role.HARVESTER) n++;
 		return n;
 	}
 
