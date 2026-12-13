@@ -81,6 +81,7 @@ public class AiCommander {
 		manageResearch();
 		manageProduction();
 		manageDefense();
+		recallStragglers();
 		manageAttacks();
 		manageSuperweapon();
 		manageWalls();
@@ -784,11 +785,42 @@ public class AiCommander {
 		}
 	}
 
+	/** Nether units that have been off netherrack too long head home before they turn zombified. */
+	private void recallStragglers() {
+		if (f.side != Side.NETHER || match.tick % 20 != 0) return;
+		Building home = null;
+		for (Unit u : f.units) {
+			if (!u.alive() || !u.type.zombifies() || u.aiIgnore || u.mob.isPassenger() || u.recalled) continue;
+			if (u.offRackTicks < u.zombifyLimit() * 0.55) continue;
+			Building near = nearestNetherBuilding(u.pos());
+			if (near == null) return;
+			u.orderMove(near.door(), false);
+			u.recalled = true;
+			attackers.remove(u);
+			f.recalls++;
+		}
+		for (Unit u : f.units) if (u.recalled && u.offRackTicks == 0) u.recalled = false;
+	}
+
+	private Building nearestNetherBuilding(Vec3 p) {
+		Building best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Building b : f.buildings) {
+			if (b.destroyed || !b.complete) continue;
+			double d = b.distanceTo(p);
+			if (d < bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+
 	private void manageAttacks() {
 		attackers.removeIf(u -> !u.alive());
 		if (match.playTicks < nextWaveCheck) return;
 		List<Unit> home = new ArrayList<>();
-		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u)) home.add(u);
+		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u) && !u.recalled) home.add(u);
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);

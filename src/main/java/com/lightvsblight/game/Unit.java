@@ -208,6 +208,7 @@ public class Unit {
 		if (boardShip != null) tickBoarding();
 		if (type.isFlyer()) tickFlight();
 		if (type.isSlime()) steerSlime();
+		if (type.role == UnitType.Role.HARVESTER && order == Order.HARVEST) noteHarvestWalk();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
@@ -775,6 +776,19 @@ public class Unit {
 		}
 	}
 
+	private Vec3 lastWalkPos;
+	private int lastDeliveryTick = -1;
+
+	/** Self-test bookkeeping: how fast this side's harvesters actually cover ground while walking. */
+	private void noteHarvestWalk() {
+		Vec3 p = pos();
+		if (lastWalkPos != null && !mob.getNavigation().isDone()) {
+			faction.harvestWalkTicks++;
+			faction.harvestWalkDist += Math.sqrt(Math.pow(p.x - lastWalkPos.x, 2) + Math.pow(p.z - lastWalkPos.z, 2));
+		}
+		lastWalkPos = p;
+	}
+
 	private void deliver() {
 		Building depot = match.nearestDepot(faction, pos());
 		if (depot == null) {
@@ -793,6 +807,11 @@ public class Unit {
 		int gained = carry * StarshardField.VALUE;
 		faction.earn(gained, "harvest");
 		faction.deliveries++;
+		if (lastDeliveryTick >= 0) {
+			faction.tripTicks += match.tick - lastDeliveryTick;
+			faction.trips++;
+		}
+		lastDeliveryTick = match.tick;
 		match.deliveries++;
 		carry = 0;
 		Fx.burst(level(), ParticleTypes.END_ROD, depot.center().add(0, 2, 0), 8, 0.5, 0.05);
@@ -803,6 +822,13 @@ public class Unit {
 
 	/** Ticks this piglin or hoglin has spent off netherrack (it turns zombified at Tech.ZOMBIFY_SECONDS). */
 	public int offRackTicks;
+	/** The AI called this unit home before it turned zombified. */
+	public boolean recalled;
+
+	/** Ticks off netherrack before this unit turns zombified. */
+	public int zombifyLimit() {
+		return (faction.research.contains(Research.RACKWALKERS) ? 90 : Tech.ZOMBIFY_SECONDS) * 20;
+	}
 	/** No portal jumps before this tick (no bouncing between portals). */
 	public int portalCooldownUntil;
 
@@ -822,9 +848,17 @@ public class Unit {
 	 * only adds a little bounce while they're under way, so they still look like magma cubes.
 	 */
 	private void steerSlime() {
-		if (!mob.onGround() || mob.getNavigation().isDone() || match.tick % 10 != 0) return;
-		Vec3 v = mob.getDeltaMovement();
-		mob.setDeltaMovement(v.x * 1.2, 0.3, v.z * 1.2);
+		// A hop now and then so they still read as slimes. In the air a mob has almost no grip, so the hop carries
+		// it forward along its path at walking pace; harvesters, heavy with crystals, hop less often.
+		int every = type.role == UnitType.Role.HARVESTER ? 40 : 20;
+		if (!mob.onGround() || mob.getNavigation().isDone() || (match.tick + mob.getId()) % every != 0) return;
+		net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
+		if (path == null || path.isDone()) return;
+		Vec3 next = path.getNextEntityPos(mob);
+		Vec3 d = new Vec3(next.x - mob.getX(), 0, next.z - mob.getZ());
+		if (d.lengthSqr() < 0.04) return;
+		d = d.normalize().scale(0.22);
+		mob.setDeltaMovement(d.x, 0.3, d.z);
 	}
 
 	/** Walk towards a point. Returns true once within reach. */
@@ -1278,7 +1312,7 @@ public class Unit {
 				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
 				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
 				else offRackTicks += 20;
-				int limit = (faction.research.contains(Research.RACKWALKERS) ? 90 : Tech.ZOMBIFY_SECONDS) * 20;
+				int limit = zombifyLimit();
 				if (offRackTicks >= limit) {
 					match.zombify(this);
 					return;
