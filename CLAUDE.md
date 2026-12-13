@@ -200,8 +200,9 @@ trip): (1) Gluttons crawled: `steerSlime`'s hop left the cube in the air most of
 carries it along its path (`Path.getNextEntityPos`), harvesters every 40 ticks, fighters every 20; deliveries doubled
 (Glutton ~3.3 b/s, 63 s round trip for 8 crystals vs a golem's 3.8 b/s, 40-52 s for 5). (2) ~10 piglins a match turned
 zombified on long walks: `AiCommander.recallStragglers` sends piglins/hoglins home at 40% of `Unit.zombifyLimit()`
-(`Unit.recalled`, `Faction.recalls`). After: Nether ~4.2k vs Hearth ~5.6k, ratio ~1.9, like Hearth/Blight. The Hearth
-AI beats both others; that's balance for Zac.
+(`Unit.recalled`, `Faction.recalls`). (3) the Hearth killed ~10 Gluttons a match: `manageDefense` (all AIs) now
+sends the home army to a harvester hurt within 70 blocks of base. Run 49049841513: all pass; seed 7 Nether 5.6k vs Hearth
+4.9k, 2 Gluttons lost, ratio 1.22; Nether vs Blight 0.86; Hearth vs Blight 2.25 (the Blight is now the weakest AI).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
