@@ -28,13 +28,19 @@ Workflow `.github/workflows/build.yml`:
 - **build**: `./gradlew build`, uploads the jar as `light-vs-blight` (that's what Zac downloads), and prints a few
   client API signatures via `javap` (handy when you need an exact 26.3 method signature: add classes there).
 - **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
-  in a fresh random world (seed 1234 plays on Hard AI with short days; the others on Normal). Every map checks the
+  in a fresh random world. Pairings (`MatchManager.SELFTEST_SETTINGS`): 42 Hearth vs Blight, 7 Hearth vs Nether,
+  1234 Nether vs Blight (Hard AI, short days); the others on Normal. Every map checks the
   sites (placed and reachable; test squads recruit/infect a village and tame a den at 32-65 s); map 42 also hands each
   side its outpost at 70 s, hires a band and checks it leaves when the contract ends. The job ends with a
   `=== verdict` block (PASS/FAIL, score, site lines, `LVB PERF` server tick timing every 30 s): read that first.
   Seed 1234 also keeps Natural forests (the others use the default Thinned).
-  The status lines include each Copper Golem's walking state (`goal=`, `route=`, `stuck=`, `noPath=`). Logs `LVB SELFTEST PASS/FAIL`, `LVB SELFTEST SCORE ... ratio=` (Hearth/Blight), plus
-  `LVB STATUS` (every 30 s per faction) and `LVB AI:` diagnostic lines. The checks live in `MatchManager`.
+  The status lines include each harvester's walking state (`goal=`, `route=`, `stuck=`, `noPath=`). Logs `LVB SELFTEST PASS/FAIL`,
+  `LVB SELFTEST SCORE ... ratio=` (first side / second side of the pairing), plus `LVB STATUS` (every 30 s per faction)
+  and `LVB AI:` diagnostic lines. The checks live in `MatchManager`. For balance or AI questions read the verdict's
+  `LVB SELFTEST: economy` lines first (income by source, spending by kind, deliveries, harvester speed and round trip,
+  units trained, where units died, what killed them, zombified/recalled) and the `LVB AI: X wave N` lines. The verdict
+  is the workflow's `grep -E ... | tail -150` over selftest.log: add new verdict line patterns to that grep. Each
+  run is one random world per pairing, so judge balance over several runs, not one.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
   steers the camera through ~20 scenes and saves PNGs via `Screenshot.grab(Minecraft, boolean)`. Results are
@@ -112,7 +118,30 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## State at handoff (v0.17, Dec 2026)
+## Start here (current state, Dec 13 2026)
+
+- **Version v0.18.** Latest passing run with Zac's jar: 49058012274 (all three pairings pass; scores Hearth/Blight
+  1.24, Blight/Nether 1.08, Hearth/Nether 1.23). Commits after it were docs only.
+- **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
+  `e4e5b3bd-668a` (rev 84 after this handoff). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
+  "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
+- **What Zac is doing:** play-testing v0.17/v0.18. His last hands-on (v0.17) gave the v0.18 medic/villager/spawning
+  fixes. He hasn't yet confirmed: the medic changes in play, whether the held items are readable from the commander
+  camera (never checked in screenshots), and the "Blight units spawning outside my base" explanation (turned villagers
+  most likely; could also be an infected village or units leaving the fog).
+- **Decided with Zac:** three factions (Hearth = GDI/strong, Blight = Nod/many, Nether = Scrin/fierce), 1v1 in any
+  pairing, no doctrines ever, Hero mode out, research on, Ember Glutton + Strider, portal frames relight, outposts
+  talk/hire/loot/consume (v0.15 rework). Balance is his call after he plays; AI fixes (mistakes, not numbers) are fine.
+- **Open with Zac:** faction name for the Nether and the game's name; whether the Eclipse should drain Nether units;
+  next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
+- **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
+  still 0.1.0 (never bumped, so the jar name doesn't change).
+- **Known flakes:** a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
+  in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
+
+## History by version (oldest first)
+
 
 Done: two factions (Hearth vs Blight) with full rosters, walls/gates (lockable), superweapons, day/night,
 Greedy Roots, creep income, airship boarding and AI raids, playable-board checks, see-through canopy, fog of war,
@@ -255,13 +284,12 @@ Open / next candidates (ask Zac which he wants):
   (bees), a village producing Militia directly, creep spreading from an infected village.
 - Harvest stalls: before v0.10 some worlds had golems that never delivered (field in a valley, straight legs couldn't
   get there). Routing fixed the cases seen; if `deliveries` is low on a map again, read the golem `goal/route/stuck` diag.
-- Self-test flake: a test Lancer once spawned a block above the ground (`below=air`) and never moved (seed 1234, one
-  world). Not reproduced yet.
-- Base-check flake fixed in v0.15: the check tested one column 8 blocks in front of the base (a single tree there failed
-  it, share around it 0.65); it now uses `reachableShare(...) >= 0.25` like the site check.
-- Balance: recent ratios 0.61 to 1.43 (Hearth/Blight); closer than before.
-- Planned and unbuilt: a fuller research list (shelved until the Nether), the Wither
-  (unused superweapon idea), doctrines (3 per side), the Nether as a third faction, multiplayer. Hero mode dropped.
+- Self-test flakes: a test Lancer once spawned a block above the ground (`below=air`) and never moved (seed 1234);
+  another stuck near its start (seed 7, v0.18). Neither reproduced.
+- Balance (v0.18 AI-vs-AI): all pairings within ~1.25 to 1 in the last run; earlier runs swung 0.6 to 3.8. Single runs
+  are noisy. Zac judges balance by playing.
+- Planned and unbuilt: player vs player 1v1, moats. Built since this list was written: the Nether, the Wither
+  superweapon, research (26 upgrades). Dropped: doctrines (never), Hero mode.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
 - Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).
 
@@ -271,3 +299,7 @@ Open / next candidates (ask Zac which he wants):
 - Report to Zac in plain language: what changed, what to try, the run link for the jar. He tests in batches.
 - When the self-test fails on a new map, add diagnostics first (the `LVB AI:` / `LVB STATUS` style), read the
   logs, then fix the cause; world seeds differ per run, so map-specific bugs show up as one failing seed.
+- Test-only units (march, medic checks) must leave after their check (`mob.discard()`), or they fight in the AI match
+  and skew the scores. Site test squads use `aiIgnore`.
+- When shipping a version: README "Version history" line, design doc "Added in vX" table, and a paragraph in
+  "History by version" here; update "Start here" (version, run id, doc rev, what's waiting for Zac).

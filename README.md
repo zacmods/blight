@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.17)
+# Light vs. Blight (v0.18)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
