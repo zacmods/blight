@@ -766,7 +766,17 @@ public class AiCommander {
 		}
 		Vec3 threat = null;
 		if (hurt != null) threat = hurt.center();
-		else {
+		if (threat == null && f.basePos != null) {
+			// harvesters under attack on our side of the map get help too
+			for (Unit h : f.units) {
+				if (h.alive() && h.type.role == UnitType.Role.HARVESTER && match.tick - h.lastHurtTick < 100
+						&& h.lastAttacker != null && h.lastAttacker.faction != f && h.pos().distanceTo(f.basePos) < 70) {
+					threat = h.pos();
+					break;
+				}
+			}
+		}
+		if (threat == null) {
 			for (Unit enemy : f.enemy().units) {
 				if (!enemy.alive()) continue;
 				for (Building b : f.buildings) {
