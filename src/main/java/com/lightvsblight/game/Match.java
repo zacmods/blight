@@ -346,7 +346,29 @@ public class Match {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
 			if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Light vs. Blight: preparing the battlefield... " + pct + "%"), true);
 		}
-		if (loaded >= total || prepTimer > 20 * 90) setupBattlefield();
+		if (loaded >= total || prepTimer > 20 * 90) {
+			if (duelMode) setupDuelGround();
+			else setupBattlefield();
+		}
+	}
+
+	/** Duel test (CI): no bases, sites or AI; unit groups fight on a flat platform above the arena (see Duels). */
+	public boolean duelMode;
+	/** Height of the duel platform's floor. */
+	public static final int DUEL_Y = 250;
+
+	private void setupDuelGround() {
+		BlockState floor = Blocks.SMOOTH_STONE.defaultBlockState();
+		for (int x = x0 + 4; x < x0 + SIZE - 4; x++) {
+			for (int z = z0 + 4; z < z0 + SIZE - 4; z++) level.setBlock(new BlockPos(x, DUEL_Y, z), floor, 2);
+		}
+		baseY = DUEL_Y + 1;
+		for (Faction f : factions.values()) f.basePos = new Vec3(x0 + SIZE / 2.0, DUEL_Y + 1, z0 + SIZE / 2.0);
+		startClock();
+		phase = Phase.PLAYING;
+		tickRateAtStart = server.tickRateManager().tickrate();
+		holdWeather();
+		LightVsBlight.LOGGER.info("LVB DUEL: platform ready at y={} ({})", DUEL_Y, settings.summary());
 	}
 
 	private void setupBattlefield() {
@@ -671,7 +693,7 @@ public class Match {
 		if (tick % 20 == 0 && phase == Phase.PLAYING) sites.tick();
 		if (tick % 1200 == 0 && phase == Phase.PLAYING && server.overworld().isRaining()) holdWeather(); // someone made it rain
 		if (tick % 40 == 0) purgeStrays();
-		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200) checkVictory();
+		if (tick % 20 == 0 && phase == Phase.PLAYING && playTicks > 200 && !duelMode) checkVictory();
 		long p4 = System.nanoTime();
 		perf[3] += p4 - p3;
 		if (tick % 10 == 0) {

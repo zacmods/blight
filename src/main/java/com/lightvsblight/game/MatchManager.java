@@ -101,6 +101,22 @@ public final class MatchManager {
 
 	public static void registerEvents() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			if (Duels.ON) {
+				ServerLevel arena = server.getLevel(ARENA);
+				if (arena == null) {
+					LightVsBlight.LOGGER.info("LVB DUEL DONE: arena dimension missing");
+					server.halt(false);
+					return;
+				}
+				Side[] s = Duels.sides();
+				int[] origin = findArenaOrigin(arena, RandomSource.create(99));
+				MatchSettings ms = new MatchSettings(s[0], MatchSettings.Difficulty.NORMAL, MatchSettings.DayLength.NORMAL, 0, false,
+						MatchSettings.Forests.NATURAL, 1f, s[1]);
+				current = new Match(server, arena, origin[0], origin[1], ms);
+				current.duelMode = true;
+				current.beginPreparing();
+				return;
+			}
 			if (!SELFTEST) return;
 			ServerLevel arena = server.getLevel(ARENA);
 			if (arena == null) {
@@ -144,6 +160,7 @@ public final class MatchManager {
 				return;
 			}
 			if (SELFTEST && current != null) selftestTick(server);
+			if (Duels.ON && current != null) Duels.tick(server, current);
 			if (current != null && current.phase == Match.Phase.DONE) finish(server);
 		});
 

@@ -23,6 +23,12 @@ loom {
 			vmArg "-Dlvb.selftest.seed=${project.findProperty('lvb.seed') ?: '42'}"
 			runDir "run-selftest"
 		}
+		duel {
+			server()
+			name = "Duel"
+			vmArg "-Dlvb.duel=${project.findProperty('lvb.duel') ?: 'hearth:blight'}"
+			runDir "run-duel"
+		}
 		shotserver {
 			server()
 			name = "Shot Server"

@@ -95,6 +95,32 @@ jobs:
           name: selftest-log-${{ matrix.seed }}
           path: selftest.log
 
+  duels:
+    # Who beats whom: every fighter against every enemy fighter at equal Starshard, plus mixed armies (see Duels.java).
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['hearth:blight', 'hearth:nether', 'nether:blight']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Duels
+        run: |
+          chmod +x gradlew
+          mkdir -p run-duel
+          echo "eula=true" > run-duel/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-duel/server.properties
+          timeout -k 30 2400 ./gradlew runDuel --console=plain --no-daemon -Plvb.duel=${{ matrix.pair }} > duel.log 2>&1 || true
+          grep -E "ERROR|Exception" duel.log | head -20
+          echo "=== duels"; grep -E "LVB DUEL" duel.log | cut -c1-700
+          grep -q "LVB DUEL DONE" duel.log
+
   screenshots:
     # Runs a real client on a virtual display against a dedicated server, plays a skirmish with the AI on both
     # sides, and grabs the screen at set moments. The pictures land on the "screens" branch.
