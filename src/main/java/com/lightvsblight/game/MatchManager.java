@@ -698,6 +698,7 @@ public final class MatchManager {
 			Building near = null, far = null;
 			for (Building b : nether.buildings) {
 				if (b.destroyed || !b.complete || (b.type != BuildingType.PORTAL && b.type != BuildingType.GREAT_PORTAL)) continue;
+				if (b.breachUntil >= 0) continue; // a Portal Breach closes on its own and leaves no frame
 				if (near == null || b.distanceTo(nether.basePos) < near.distanceTo(nether.basePos)) near = b;
 				if (far == null || b.distanceTo(nether.basePos) > far.distanceTo(nether.basePos)) far = b;
 			}
