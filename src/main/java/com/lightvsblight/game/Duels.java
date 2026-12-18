@@ -132,6 +132,7 @@ public final class Duels {
 		if (blight) out.add(new String[]{"day", "stone"});
 		if (blight) out.add(new String[]{"night", "sculk"});
 		if (nether) out.add(new String[]{"night", "netherrack"});
+		if (s[0] == Side.HEARTH || s[1] == Side.HEARTH) out.add(new String[]{"night", "light"});
 		return out;
 	}
 
@@ -228,6 +229,9 @@ public final class Duels {
 			default -> net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState();
 		};
 		int cx = (int) Math.floor(c.x), cz = (int) Math.floor(c.z);
+		// the Hearth's home ground is its light: a lantern's circle over the whole cell
+		m.territory.testLights.removeIf(l -> Math.abs(l.x() - c.x) < 1 && Math.abs(l.z() - c.z) < 1);
+		if (ground.equals("light")) m.territory.testLights.add(new Territory.LightZone(c.x, c.z, 32));
 		for (int x = cx - 30; x < cx + 30; x++) {
 			for (int z = cz - 30; z < cz + 30; z++) m.level.setBlock(new net.minecraft.core.BlockPos(x, Match.DUEL_Y, z), st, 2);
 		}

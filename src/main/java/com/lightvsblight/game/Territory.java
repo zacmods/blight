@@ -47,6 +47,10 @@ public class Territory {
 	private final EnumMap<Side, Integer> counts = new EnumMap<>(Side.class);
 	private final Map<Building, CreepSource> sources = new HashMap<>();
 	private final List<LightZone> lights = new ArrayList<>();
+	/** The Hearth's own light (its lit buildings and the villages it holds): its home ground. */
+	private final List<LightZone> hearthLights = new ArrayList<>();
+	/** Duel test only: light circles laid by hand (Duels), counted as the Hearth's. */
+	public final List<LightZone> testLights = new ArrayList<>();
 	private final List<LightZone> wets = new ArrayList<>();
 	public final List<DarkZone> darkZones = new ArrayList<>();
 	public final List<RainZone> rainZones = new ArrayList<>();
@@ -101,8 +105,14 @@ public class Territory {
 		return false;
 	}
 
+	/** Light holds creep back here and weakens the Blight: Hearth lights, and (v0.20) the Rainstorm, which washes the creep away. */
 	public boolean isLit(double x, double z) {
-		return inAny(lights, x, z);
+		return inAny(lights, x, z) || isRaining(x, z);
+	}
+
+	/** In the Hearth's own light (its lanterns, Town Hall, held villages) or its called rain: the Hearth's home ground. */
+	public boolean isHearthLit(double x, double z) {
+		return inAny(hearthLights, x, z) || isRaining(x, z);
 	}
 
 	/** Water holds netherrack back here (a Well or the Rainstorm). */
@@ -169,15 +179,26 @@ public class Territory {
 
 		// --- light zones from powered Hearth lights and Nether braziers; wet zones from Hearth Wells
 		lights.clear();
+		hearthLights.clear();
 		wets.clear();
+		lights.addAll(testLights);
+		hearthLights.addAll(testLights);
 		for (Building b : match.buildings) {
 			if (!b.complete || !b.active || b.destroyed) continue;
-			if (b.type.lightRadius > 0 && !isDarkened(b.centerX(), b.centerZ())) lights.add(new LightZone(b.centerX(), b.centerZ(), match.lightRadius(b)));
+			if (b.type.lightRadius > 0 && !isDarkened(b.centerX(), b.centerZ())) {
+				LightZone z = new LightZone(b.centerX(), b.centerZ(), match.lightRadius(b));
+				lights.add(z);
+				if (b.faction.side == Side.HEARTH) hearthLights.add(z);
+			}
 			if (b.type.wetRadius() > 0) wets.add(new LightZone(b.centerX(), b.centerZ(), b.type.wetRadius()));
 		}
 		// a village the Hearth holds keeps the creep away
 		for (Sites.Site s : match.sites.list) {
-			if (s.kind == Sites.Kind.VILLAGE && s.owner == Side.HEARTH) lights.add(new LightZone(s.center.getX() + 0.5, s.center.getZ() + 0.5, 12));
+			if (s.kind == Sites.Kind.VILLAGE && s.owner == Side.HEARTH) {
+				LightZone z = new LightZone(s.center.getX() + 0.5, s.center.getZ() + 0.5, 12);
+				lights.add(z);
+				hearthLights.add(z);
+			}
 		}
 
 		// --- ground sources: connected to their yard through a chain of overlapping circles of the same faction
@@ -188,7 +209,7 @@ public class Territory {
 		List<CreepSource> frontier = new ArrayList<>();
 		for (CreepSource s : sources.values()) {
 			// yards, and every Nether building (each holds its own patch of netherrack), are always fed
-			s.active = s.building.type.isConstructionYard() || isAnchor(s.building);
+			s.active = s.building.type.isConstructionYard() || isAnchor(s.building) || s.building.breachUntil >= 0;
 			if (s.active) frontier.add(s);
 		}
 		while (!frontier.isEmpty()) {

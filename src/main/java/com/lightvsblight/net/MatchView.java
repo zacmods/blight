@@ -58,6 +58,8 @@ public class MatchView {
 	public int charged;
 	/** Hearth Rainstorm: seconds until ready (0 = ready, -1 = not available). */
 	public int rainSeconds = -1;
+	/** Nether Portal Breach: seconds until ready (0 = ready, -1 = not available). */
+	public int breachSeconds = -1;
 	/** Cells of the side's own ground (creep or netherrack). */
 	public int groundCells;
 	public boolean paused;
@@ -211,6 +213,7 @@ public class MatchView {
 		buf.writeInt(stormSeconds);
 		buf.writeVarInt(charged);
 		buf.writeInt(rainSeconds);
+		buf.writeInt(breachSeconds);
 		buf.writeVarInt(groundCells);
 		buf.writeVarInt(fogCells);
 		buf.writeByteArray(fog);
@@ -276,6 +279,7 @@ public class MatchView {
 		v.stormSeconds = buf.readInt();
 		v.charged = buf.readVarInt();
 		v.rainSeconds = buf.readInt();
+		v.breachSeconds = buf.readInt();
 		v.groundCells = buf.readVarInt();
 		v.fogCells = buf.readVarInt();
 		v.fog = buf.readByteArray();

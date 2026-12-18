@@ -25,6 +25,12 @@ public class Unit {
 	public static final double GOLEM_REPAIR_REACH = 6;
 
 	public static final int CARRY_MAX = 5;
+	/** Health a second the Blight and the Nether regain on their own ground. */
+	public static final float HOME_HEAL = 2.0f;
+	/** A Siege Golem can't fire its cannon at anything closer than this: up close it only kicks. */
+	public static final double SIEGE_MIN_RANGE = 5;
+	/** Militia spears do this much more damage to cavalry and big beasts. */
+	public static final float SPEAR_BONUS = 1.5f;
 
 	public Mob mob;
 	public final UnitType type;
@@ -489,6 +495,16 @@ public class Unit {
 			dmg *= 1.6f;
 			Fx.burst(level, ParticleTypes.SWEEP_ATTACK, aim, 1, 0, 0);
 		}
+		if (type == UnitType.SIEGE_GOLEM && fightUnit != null && fightUnit.pos().distanceTo(pos()) < SIEGE_MIN_RANGE) {
+			// too close for the cannon: a clumsy kick
+			Fx.swing(mob);
+			level.broadcastEntityEvent(mob, (byte) 4);
+			Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.2f, 0.7f);
+			match.damageUnit(fightUnit, dmg * 0.3f, this);
+			return;
+		}
+		// spears against riders and beasts
+		if (type == UnitType.MILITIA && fightUnit != null && fightUnit.type.isCavalry()) dmg *= SPEAR_BONUS;
 		if (type.splash() > 0) {
 			// visuals handled with the splash below
 		} else if (type.isRanged() || type == UnitType.WITCH) {
@@ -1328,8 +1344,8 @@ public class Unit {
 			Fx.burst(level, ParticleTypes.FALLING_WATER, p.add(0, 1, 0), 3, 0.3, 0.01);
 		}
 		if (faction.side == Side.NETHER) {
-			if (onRack) {
-				mob.heal(1.0f);
+			if (onRack && !wet) {
+				mob.heal(HOME_HEAL);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
 			}
 			// water and rain burn the Nether
@@ -1361,7 +1377,7 @@ public class Unit {
 			}
 		} else if (faction.side == Side.BLIGHT) {
 			if (onCreep && !lit) {
-				mob.heal(1.0f);
+				mob.heal(HOME_HEAL);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
 			}
 			if (type.isUndead()) {

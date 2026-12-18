@@ -167,6 +167,15 @@ public final class Tech {
 	public static final int RAIN_COOLDOWN_SECONDS = 240;
 	public static final int RAIN_LEVEL = 3;
 
+	// ------------------------------------------------------------ Portal Breach (Nether, Fortress and up)
+
+	/** A temporary portal torn open anywhere the Nether can see: it joins the network and spreads netherrack while it lasts. */
+	public static final int BREACH_LEVEL = 1;
+	public static final int BREACH_SECONDS = 45;
+	public static final int BREACH_COOLDOWN_SECONDS = 240;
+	/** Warning time before the portal opens (both sides see it coming). */
+	public static final int BREACH_OPEN_TICKS = 80;
+
 	// ------------------------------------------------------------ the Nether
 
 	/** Seconds a piglin or hoglin may spend off netherrack before it turns zombified (it shakes from half of that). */

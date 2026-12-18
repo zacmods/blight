@@ -27,6 +27,8 @@ public class Faction {
 	public float levelProgress;
 	/** Blight: match tick when Storm Call may be used again. */
 	public int stormReadyAt;
+	/** Nether: match tick when Portal Breach may be used again. */
+	public int breachReadyAt;
 	/** Hearth: match tick when the Rainstorm may be called again. */
 	public int rainReadyAt;
 	/** Tick each level was reached (self-test and logs). */

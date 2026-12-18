@@ -26,6 +26,8 @@ public class Building {
 	public int restyleAt = -1;
 	/** Portal frame: the tick it relights, or -1. */
 	public int relightAt = -1;
+	/** Portal Breach (Nether power): match tick when this temporary portal closes; -1 for an ordinary building. */
+	public int breachUntil = -1;
 	public final int height;
 	public int placed;
 	public float hp;

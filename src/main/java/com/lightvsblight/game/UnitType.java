@@ -20,7 +20,7 @@ public enum UnitType {
 			"Harvester. Picks ripe Starshard and carries it to a Depot."),
 	MILITIA(Side.HEARTH, "Militia", () -> EntityTypes.VILLAGER, VillagerProfession.WEAPONSMITH, 100, 8, 45, 5, 2.4, 20, 0.30, 12, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
 			"Spear infantry. Cheap and sturdy."),
-	CROSSBOWMAN(Side.HEARTH, "Crossbowman", () -> EntityTypes.VILLAGER, VillagerProfession.FLETCHER, 125, 9, 32, 4, 12, 30, 0.29, 14, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
+	CROSSBOWMAN(Side.HEARTH, "Crossbowman", () -> EntityTypes.VILLAGER, VillagerProfession.FLETCHER, 110, 9, 32, 5, 12, 30, 0.29, 14, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
 			"Ranged infantry."),
 	CLERIC(Side.HEARTH, "Cleric", () -> EntityTypes.VILLAGER, VillagerProfession.CLERIC, 150, 10, 30, 0, 8, 40, 0.29, 12, BuildingType.MILITIA_HALL, Role.HEALER, 1,
 			"Medic. Heals the most hurt living ally nearby every second, a little to those beside it. Can't heal golems. Right-click one of your units to keep it healed."),
@@ -28,9 +28,9 @@ public enum UnitType {
 			"Repairs buildings and golems. Right-click a damaged building to fix it, or one of your golems to stay with it and keep it patched up."),
 	WOLF(Side.HEARTH, "Wolf", () -> EntityTypes.WOLF, null, 75, 6, 26, 4, 2.0, 16, 0.40, 16, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
 			"Fast, cheap scout."),
-	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 100, 8, 24, 1.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
+	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 90, 8, 32, 2.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
 			"Cheap support. Snowballs slow whatever they hit."),
-	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 30, 22, 70, 0.25, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
+	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 27, 22, 70, 0.25, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
 			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings. Slow and fragile up close."),
 	LANCER(Side.HEARTH, "Mounted Lancer", () -> EntityTypes.HORSE, null, 300, 12, 70, 8, 2.8, 18, 0.42, 16, BuildingType.STABLES, Role.FIGHTER, 2,
 			"Cavalry. A militia lancer on horseback: fast, hits hard, great for raids and running down archers."),
@@ -46,11 +46,11 @@ public enum UnitType {
 			"Tears open into The Heart. Select it and press Deploy (G)."),
 	ZOMBIE(Side.BLIGHT, "Zombie", () -> EntityTypes.ZOMBIE, null, 50, 5, 32, 4, 2.2, 20, 0.26, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
 			"Cheap swarm infantry. Weak in daylight off the creep."),
-	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 90, 7, 24, 4, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
+	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 90, 7, 24, 5, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
 			"Archer. Weak in daylight off the creep."),
-	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 250, 12, 50, 4, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
+	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 250, 12, 60, 5, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
 			"Fast raider. A skeleton archer on a skeleton horse that shoots while riding past: good for picking off Copper Golems and lone towers."),
-	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 80, 6, 26, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
+	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 80, 6, 30, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
 			"All-terrain raider. Climbs walls."),
 	CREEPER(Side.BLIGHT, "Creeper", () -> EntityTypes.CREEPER, null, 125, 8, 20, 30, 2.6, 0, 0.27, 12, BuildingType.BROOD_NEST, Role.SAPPER, 1,
 			"Sapper. Walks up to its target and explodes. Devastating against buildings."),
@@ -73,23 +73,23 @@ public enum UnitType {
 			"Harvester. A magma cube that swallows 8 Starshard crystals a trip (a golem carries 5) and hops them home to the Great Portal or a Bastion Vault. Never turns zombified."),
 	STRIDER(Side.NETHER, "Strider", () -> EntityTypes.STRIDER, null, 200, 12, 100, 0, 0, 0, 0.48, 12, BuildingType.HOGLIN_PEN, Role.TRANSPORT, 2,
 			"Transport. Carries 3 infantry (L to load, U to unload; it sets them down by itself where it stops). Piglins riding it never turn zombified. Water hurts it."),
-	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 70, 7, 36, 6, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
+	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 75, 7, 28, 6, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
 			"Cheap golden-sword infantry. Turns zombified (and fights for nobody) after a minute off netherrack."),
-	PIGLIN_CROSSBOW(Side.NETHER, "Piglin Crossbow", () -> EntityTypes.PIGLIN, null, 100, 8, 30, 5, 12, 30, 0.29, 14, BuildingType.BASTION, Role.FIGHTER, 1,
+	PIGLIN_CROSSBOW(Side.NETHER, "Piglin Crossbow", () -> EntityTypes.PIGLIN, null, 100, 8, 28, 6, 12, 30, 0.29, 14, BuildingType.BASTION, Role.FIGHTER, 1,
 			"Crossbow infantry. Turns zombified after a minute off netherrack."),
-	PIGLIN_BRUTE(Side.NETHER, "Piglin Brute", () -> EntityTypes.PIGLIN_BRUTE, null, 250, 12, 110, 13, 2.6, 24, 0.30, 14, BuildingType.BASTION, Role.FIGHTER, 2,
+	PIGLIN_BRUTE(Side.NETHER, "Piglin Brute", () -> EntityTypes.PIGLIN_BRUTE, null, 250, 12, 85, 12, 2.6, 24, 0.30, 14, BuildingType.BASTION, Role.FIGHTER, 2,
 			"Heavy axe infantry. Turns zombified after a minute off netherrack."),
-	HOGLIN(Side.NETHER, "Hoglin", () -> EntityTypes.HOGLIN, null, 200, 10, 80, 9, 2.6, 22, 0.40, 14, BuildingType.HOGLIN_PEN, Role.FIGHTER, 2,
+	HOGLIN(Side.NETHER, "Hoglin", () -> EntityTypes.HOGLIN, null, 200, 10, 62, 9, 2.6, 22, 0.40, 14, BuildingType.HOGLIN_PEN, Role.FIGHTER, 2,
 			"Fast beast whose tusks throw enemies back. Turns into a Zoglin (and fights for nobody) after a minute off netherrack."),
-	MAGMA_CUBE(Side.NETHER, "Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 120, 8, 60, 7, 2.4, 24, 0.30, 12, BuildingType.HOGLIN_PEN, Role.FIGHTER, 1,
+	MAGMA_CUBE(Side.NETHER, "Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 120, 8, 42, 6, 2.4, 24, 0.30, 12, BuildingType.HOGLIN_PEN, Role.FIGHTER, 1,
 			"Bouncing tank that splits into two small cubes when it dies. Never zombifies."),
-	MAGMA_SPLIT(Side.NETHER, "Small Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 18, 3, 2.0, 18, 0.34, 10, null, Role.FIGHTER, 0,
+	MAGMA_SPLIT(Side.NETHER, "Small Magma Cube", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 12, 3, 2.0, 18, 0.34, 10, null, Role.FIGHTER, 0,
 			"Half of a Magma Cube."),
-	WITHER_SKELETON(Side.NETHER, "Wither Skeleton", () -> EntityTypes.WITHER_SKELETON, null, 300, 14, 90, 14, 2.6, 24, 0.30, 14, BuildingType.FORTRESS, Role.FIGHTER, 2,
+	WITHER_SKELETON(Side.NETHER, "Wither Skeleton", () -> EntityTypes.WITHER_SKELETON, null, 300, 14, 75, 14, 2.6, 24, 0.30, 14, BuildingType.FORTRESS, Role.FIGHTER, 2,
 			"Elite swordsman: its hits wither. Never zombifies."),
-	BLAZE(Side.NETHER, "Blaze", () -> EntityTypes.BLAZE, null, 225, 12, 40, 6, 11, 26, 0.30, 16, BuildingType.FORTRESS, Role.FIGHTER, 1,
+	BLAZE(Side.NETHER, "Blaze", () -> EntityTypes.BLAZE, null, 225, 12, 34, 6, 11, 26, 0.30, 16, BuildingType.FORTRESS, Role.FIGHTER, 1,
 			"Hovering fire-thrower: flies over walls and sets what it hits alight. Hurt by water."),
-	GHAST(Side.NETHER, "Ghast", () -> EntityTypes.GHAST, null, 650, 24, 160, 26, 22, 80, 0.22, 24, BuildingType.GHAST_ROOST, Role.FIGHTER, 4,
+	GHAST(Side.NETHER, "Ghast", () -> EntityTypes.GHAST, null, 650, 24, 120, 22, 22, 80, 0.22, 24, BuildingType.GHAST_ROOST, Role.FIGHTER, 4,
 			"Air artillery: fireballs that burst over a wide area and wreck buildings."),
 
 	// ---------------- turned (neutral) ----------------
@@ -213,6 +213,11 @@ public enum UnitType {
 	/** Moved by hopping (slimes): steered each tick. */
 	public boolean isSlime() {
 		return this == MAGMA_CUBE || this == MAGMA_SPLIT || this == EMBER_CORE || this == EMBER_GLUTTON;
+	}
+
+	/** Cavalry and big beasts: what spears are for (Militia do more damage to them). */
+	public boolean isCavalry() {
+		return isMounted() || this == HOGLIN || this == ZOGLIN || this == RAVAGER;
 	}
 
 	/** Mounted units: the mob is the mount, the riders are cosmetic (see Match.mountRiders). */

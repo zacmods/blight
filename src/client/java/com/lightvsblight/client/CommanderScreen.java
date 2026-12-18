@@ -55,7 +55,7 @@ public class CommanderScreen extends Screen {
 	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
 	private String siteTip;
 
-	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM, HIRE, RAIN }
+	private enum Mode { NONE, PLACE, ATTACK_MOVE, SUPERWEAPON, WALL, STORM, HIRE, RAIN, BREACH }
 	/** The mercenary band waiting for its target (Mode.HIRE). */
 	private String hireBand = "";
 
@@ -177,9 +177,10 @@ public class CommanderScreen extends Screen {
 		drawDragBox(g);
 		drawPlacementGhost(g, mc, view);
 		drawWallGhost(g, mc, view);
-		if ((mode == Mode.STORM || mode == Mode.RAIN) && view != null && !overUi(mouseX, mouseY)) {
+		if ((mode == Mode.STORM || mode == Mode.RAIN || mode == Mode.BREACH) && view != null && !overUi(mouseX, mouseY)) {
 			Vec3 hit = CommanderCamera.pickGround(mc, basis, mouseX, mouseY, this.width, this.height);
-			if (hit != null) circle(g, hit.x, hit.y + 0.2, hit.z, mode == Mode.RAIN ? Tech.RAIN_RADIUS : Tech.STORM_RADIUS, mode == Mode.RAIN ? 0xC060A0FF : 0xC080C0FF);
+			if (hit != null) circle(g, hit.x, hit.y + 0.2, hit.z, mode == Mode.RAIN ? Tech.RAIN_RADIUS : mode == Mode.BREACH ? 3 : Tech.STORM_RADIUS,
+					mode == Mode.RAIN ? 0xC060A0FF : mode == Mode.BREACH ? 0xC0FF7030 : 0xC080C0FF);
 		}
 		drawAnnouncements(g);
 		if (view != null && view.paused) {
@@ -492,6 +493,7 @@ public class CommanderScreen extends Screen {
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			case STORM -> "Storm Call: click among your creepers";
 			case RAIN -> "Rainstorm: click where the rain should fall";
+			case BREACH -> "Portal Breach: click where the portal should open (somewhere you can see)";
 			case HIRE -> "Pick the band's target: an enemy building or position (Esc cancels)";
 			default -> "";
 		};
@@ -667,6 +669,10 @@ public class CommanderScreen extends Screen {
 			if (side == Side.HEARTH && view.rainSeconds >= 0) {
 				String st = view.rainSeconds == 0 ? "Rain READY" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60);
 				g.text(font, st, this.width - 4 - font.width(st), y, view.rainSeconds == 0 ? C_WARN : C_DIM);
+			}
+			if (side == Side.NETHER && view.breachSeconds >= 0) {
+				String st = view.breachSeconds == 0 ? "Breach READY" : "Breach " + view.breachSeconds / 60 + ":" + String.format("%02d", view.breachSeconds % 60);
+				g.text(font, st, this.width - 4 - font.width(st), y, view.breachSeconds == 0 ? C_WARN : C_DIM);
 			}
 			y += 11;
 		}
@@ -1156,10 +1162,20 @@ public class CommanderScreen extends Screen {
 				if (sd == Side.HEARTH && view.rainSeconds >= 0) {
 					boolean ready = view.rainSeconds == 0;
 					labels.add(ready ? "Rainstorm" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60));
-					tips.add("Call " + Tech.RAIN_SECONDS + " seconds of rain over the spot you pick: it burns Nether units, holds back netherrack and puts out fires. Every "
+					tips.add("Call " + Tech.RAIN_SECONDS + " seconds of rain over the spot you pick: it burns Nether units and holds back netherrack, and it washes the Blight's creep away and weakens the Blight as light does. Every "
 							+ Tech.RAIN_COOLDOWN_SECONDS / 60 + " minutes.");
 					actions.add(() -> {
 						if (ready) mode = Mode.RAIN;
+					});
+				}
+				if (sd == Side.NETHER && view.breachSeconds >= 0) {
+					boolean ready = view.breachSeconds == 0;
+					labels.add(ready ? "Portal Breach" : "Breach " + view.breachSeconds / 60 + ":" + String.format("%02d", view.breachSeconds % 60));
+					tips.add("Tear a portal open anywhere you can see: after " + Tech.BREACH_OPEN_TICKS / 20 + " s it stands for " + Tech.BREACH_SECONDS
+							+ " s, joins your portal network and spreads netherrack around it (piglins there stop turning). The enemy sees it coming and can smash it. Every "
+							+ Tech.BREACH_COOLDOWN_SECONDS / 60 + " minutes.");
+					actions.add(() -> {
+						if (ready) mode = Mode.BREACH;
 					});
 				}
 				if (sd == Side.BLIGHT && view.stormSeconds >= 0) {
@@ -1462,6 +1478,12 @@ public class CommanderScreen extends Screen {
 				case STORM -> {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
 					if (hit != null) send(new Net.ActionPayload("storm", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+					mode = Mode.NONE;
+					return true;
+				}
+				case BREACH -> {
+					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					if (hit != null) send(new Net.ActionPayload("breach", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
 					mode = Mode.NONE;
 					return true;
 				}

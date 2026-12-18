@@ -93,11 +93,11 @@ public class AiCommander {
 		manageRain();
 	}
 
-	/** Hearth against the Nether: call the Rainstorm on a crowd of Nether units. */
+	/** Hearth: call the Rainstorm on a crowd of enemy units (it burns the Nether, and washes the Blight's creep and strength away). */
 	private void manageRain() {
 		if (f.side != Side.HEARTH || f.level < Tech.RAIN_LEVEL || match.tick < f.rainReadyAt) return;
 		Faction enemy = f.enemy();
-		if (enemy == null || enemy.side != Side.NETHER) return;
+		if (enemy == null) return;
 		Unit best = null;
 		int bestN = 3;
 		for (Unit u : enemy.units) {
@@ -110,7 +110,7 @@ public class AiCommander {
 			}
 		}
 		if (best != null && match.rainstorm(f, best.pos()) == null) {
-			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: HEARTH Rainstorm on {} Nether units", bestN);
+			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: HEARTH Rainstorm on {} {} units", bestN, enemy.side);
 		}
 	}
 
@@ -865,6 +865,16 @@ public class AiCommander {
 		if (!go) return;
 		Vec3 target = pickTarget();
 		if (target == null) return;
+		if (f.side == Side.NETHER && !portalNear(target, 70) && f.level >= Tech.BREACH_LEVEL && match.tick >= f.breachReadyAt) {
+			// tear a portal open short of the target: the wave steps through it and fights on netherrack
+			Vec3 back = f.basePos.subtract(target);
+			Vec3 at = target.add(new Vec3(back.x, 0, back.z).normalize().scale(22));
+			if (match.portalBreach(f, at) == null) {
+				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: NETHER Portal Breach {} blocks from the target, {} from home", 22, Math.round(at.distanceTo(f.basePos)));
+				nextWaveCheck = match.playTicks + 20 * 6;
+				return;
+			}
+		}
 		if (f.side == Side.NETHER && !portalNear(target, 70)) {
 			// piglins would turn zombified on a long march: they ride Striders (3 each), or stay home until a portal reaches out
 			for (Unit s : f.units) {
