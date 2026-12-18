@@ -116,7 +116,7 @@ jobs:
           mkdir -p run-duel
           echo "eula=true" > run-duel/eula.txt
           printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-duel/server.properties
-          timeout -k 30 2400 ./gradlew runDuel --console=plain --no-daemon -Plvb.duel=${{ matrix.pair }} > duel.log 2>&1 || true
+          timeout -k 30 3300 ./gradlew runDuel --console=plain --no-daemon -Plvb.duel=${{ matrix.pair }} > duel.log 2>&1 || true
           grep -E "ERROR|Exception" duel.log | head -20
           echo "=== duels"; grep -E "LVB DUEL" duel.log | cut -c1-700
           grep -q "LVB DUEL DONE" duel.log

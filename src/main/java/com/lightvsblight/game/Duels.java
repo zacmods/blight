@@ -28,21 +28,24 @@ public final class Duels {
 	public static final String PAIR = System.getProperty("lvb.duel", "");
 	public static final boolean ON = !PAIR.isEmpty();
 	public static final int BUDGET = Integer.getInteger("lvb.duel.budget", 1200);
-	private static final int CELL = 64, GRID = 4, LIMIT_TICKS = 20 * 60, CELL_REACH = 30, LEASH = 22;
+	private static final int CELL = 64, GRID = 4, LIMIT_TICKS = 20 * 60, LEASH = 22;
 
 	/** One fight: a group (or army) per side, in one cell. */
 	private static final class Bout {
 		final String label;
 		final boolean night;
+		/** The cell's floor: stone (neutral), sculk (creep) or netherrack. */
+		final String ground;
 		final Map<UnitType, Integer> a, b;
 		Vec3 center;
 		int startTick;
 		int spentA, spentB;
 		boolean done;
 
-		Bout(String label, boolean night, Map<UnitType, Integer> a, Map<UnitType, Integer> b) {
+		Bout(String label, boolean night, String ground, Map<UnitType, Integer> a, Map<UnitType, Integer> b) {
 			this.label = label;
 			this.night = night;
+			this.ground = ground;
 			this.a = a;
 			this.b = b;
 		}
@@ -121,24 +124,32 @@ public final class Duels {
 		return out;
 	}
 
+	/** The conditions each pairing is fought under: time of day and ground. */
+	private static List<String[]> conditions(Side[] s) {
+		List<String[]> out = new ArrayList<>();
+		boolean blight = s[0] == Side.BLIGHT || s[1] == Side.BLIGHT, nether = s[0] == Side.NETHER || s[1] == Side.NETHER;
+		out.add(new String[]{"night", "stone"});
+		if (blight) out.add(new String[]{"day", "stone"});
+		if (blight) out.add(new String[]{"night", "sculk"});
+		if (nether) out.add(new String[]{"night", "netherrack"});
+		return out;
+	}
+
 	private static void plan(Side[] s) {
-		boolean blight = s[0] == Side.BLIGHT || s[1] == Side.BLIGHT;
-		for (boolean night : blight ? new boolean[]{true, false} : new boolean[]{true}) {
+		boolean armies = Boolean.parseBoolean(System.getProperty("lvb.duel.armies", "true"));
+		for (String[] c : conditions(s)) {
+			boolean night = c[0].equals("night");
 			for (UnitType a : fighters(s[0])) {
 				for (UnitType b : fighters(s[1])) {
 					if (!night && (a.nightOnly() || b.nightOnly())) continue;
-					pending.add(new Bout(a.name() + " vs " + b.name(), night, group(a), group(b)));
+					pending.add(new Bout(a.name() + " vs " + b.name(), night, c[1], group(a), group(b)));
 				}
 			}
-		}
-		if (Boolean.parseBoolean(System.getProperty("lvb.duel.armies", "true"))) {
+			if (!armies) continue;
 			Map<String, Map<UnitType, Integer>> armiesA = armies(s[0]), armiesB = armies(s[1]);
-			for (boolean night : blight ? new boolean[]{true, false} : new boolean[]{true}) {
-				for (Map.Entry<String, Map<UnitType, Integer>> ea : armiesA.entrySet()) {
-					for (Map.Entry<String, Map<UnitType, Integer>> eb : armiesB.entrySet()) {
-						if (!night && (ea.getValue().containsKey(UnitType.PHANTOM) || eb.getValue().containsKey(UnitType.PHANTOM))) continue;
-						pending.add(new Bout("ARMY " + ea.getKey() + " vs " + eb.getKey(), night, ea.getValue(), eb.getValue()));
-					}
+			for (Map.Entry<String, Map<UnitType, Integer>> ea : armiesA.entrySet()) {
+				for (Map.Entry<String, Map<UnitType, Integer>> eb : armiesB.entrySet()) {
+					pending.add(new Bout("ARMY " + ea.getKey() + " vs " + eb.getKey(), night, c[1], ea.getValue(), eb.getValue()));
 				}
 			}
 		}
@@ -173,7 +184,7 @@ public final class Duels {
 		boolean allDone = true;
 		for (Bout bt : active) {
 			if (bt.done) continue;
-			List<Unit> ua = near(fa, bt.center), ub = near(fb, bt.center);
+			List<Unit> ua = near(m, fa, bt.center), ub = near(m, fb, bt.center);
 			for (Unit u : ua) leash(u, bt.center);
 			for (Unit u : ub) leash(u, bt.center);
 			boolean over = ua.isEmpty() || ub.isEmpty() || m.tick - bt.startTick >= LIMIT_TICKS;
@@ -199,6 +210,7 @@ public final class Duels {
 			it.remove();
 			int gx = n % GRID, gz = n / GRID;
 			bt.center = new Vec3(m.x0 + 32 + gx * CELL + 0.5, Match.DUEL_Y + 1, m.z0 + 32 + gz * CELL + 0.5);
+			lay(m, bt.center, bt.ground);
 			bt.startTick = m.tick;
 			Vec3 west = bt.center.add(-13, 0, 0), east = bt.center.add(13, 0, 0);
 			bt.spentA = spawn(m, fa, bt.a, west, east);
@@ -206,6 +218,25 @@ public final class Duels {
 			active.add(bt);
 			n++;
 		}
+	}
+
+	/** Floors a cell with the bout's ground (the whole 60-block square, so a chase stays on it). */
+	private static void lay(Match m, Vec3 c, String ground) {
+		net.minecraft.world.level.block.state.BlockState st = switch (ground) {
+			case "sculk" -> net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState();
+			case "netherrack" -> net.minecraft.world.level.block.Blocks.NETHERRACK.defaultBlockState();
+			default -> net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState();
+		};
+		int cx = (int) Math.floor(c.x), cz = (int) Math.floor(c.z);
+		for (int x = cx - 30; x < cx + 30; x++) {
+			for (int z = cz - 30; z < cz + 30; z++) m.level.setBlock(new net.minecraft.core.BlockPos(x, Match.DUEL_Y, z), st, 2);
+		}
+	}
+
+	/** Which cell a point belongs to (cells are 64 blocks apart, the first centred 32 blocks in). */
+	private static long cellOf(Match m, double x, double z) {
+		long gx = Math.round((x - m.x0 - 32.5) / CELL), gz = Math.round((z - m.z0 - 32.5) / CELL);
+		return gx * 1000 + gz;
 	}
 
 	private static int spawn(Match m, Faction f, Map<UnitType, Integer> group, Vec3 at, Vec3 goal) {
@@ -225,11 +256,12 @@ public final class Duels {
 		return spent;
 	}
 
-	private static List<Unit> near(Faction f, Vec3 c) {
+	private static List<Unit> near(Match m, Faction f, Vec3 c) {
 		List<Unit> out = new ArrayList<>();
+		long cell = cellOf(m, c.x, c.z);
 		for (Unit u : f.units) {
 			if (!u.alive() || u.mob.isPassenger()) continue;
-			if (Math.hypot(u.pos().x - c.x, u.pos().z - c.z) <= CELL_REACH) out.add(u);
+			if (cellOf(m, u.pos().x, u.pos().z) == cell) out.add(u);
 		}
 		return out;
 	}
@@ -250,7 +282,7 @@ public final class Duels {
 		double la = bt.spentA == 0 ? 0 : standing(ua) / bt.spentA, lb = bt.spentB == 0 ? 0 : standing(ub) / bt.spentB;
 		double score = la - lb;
 		int secs = (m.tick - bt.startTick) / 20;
-		String time = bt.night ? "night" : "day";
+		String time = (bt.night ? "night" : "day") + "-" + bt.ground;
 		String result = ua.isEmpty() && ub.isEmpty() ? "both gone" : ub.isEmpty() ? s[0] + " wins" : ua.isEmpty() ? s[1] + " wins" : "time up";
 		LightVsBlight.LOGGER.info("LVB DUEL {} {} | {} {} ({}) vs {} {} ({}) | {} in {}s | left {} / {} | score {}", time, bt.label, s[0], describe(bt.a),
 				bt.spentA, s[1], describe(bt.b), bt.spentB, result, secs, pct(la), pct(lb), String.format("%+.2f", score));

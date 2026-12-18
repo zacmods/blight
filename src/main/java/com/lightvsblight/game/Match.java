@@ -1419,8 +1419,9 @@ public class Match {
 		Unit best = null;
 		double bestD = radius * radius;
 		for (Unit u : foesOf(from)) {
-			if (!u.alive() || ignore.contains(u)) continue;
-			double d = u.pos().distanceToSqr(from.pos());
+			if (!u.alive() || ignore.contains(u) || !from.canHit(u)) continue;
+			double d = from.engageDistance(u);
+			d *= d;
 			if (d <= bestD) {
 				bestD = d;
 				best = u;
@@ -1436,7 +1437,7 @@ public class Match {
 		for (Unit ally : from.faction.units) {
 			if (ally == from || !ally.alive() || tick - ally.lastHurtTick > 60) continue;
 			Unit a = ally.lastAttacker;
-			if (a == null || !a.alive() || a.faction == from.faction || ignore.contains(a)) continue;
+			if (a == null || !a.alive() || a.faction == from.faction || ignore.contains(a) || !from.canHit(a)) continue;
 			if (ally.pos().distanceTo(from.pos()) > radius) continue;
 			double d = a.pos().distanceTo(from.pos());
 			if (d < bestD) {
@@ -1454,7 +1455,7 @@ public class Match {
 			Unit best = null;
 			double bestD = 12;
 			for (Unit e : from.faction.enemy().units) {
-				if (!e.alive() || ignore.contains(e)) continue;
+				if (!e.alive() || ignore.contains(e) || !from.canHit(e)) continue;
 				double d = b.distanceTo(e.pos());
 				if (d < bestD) {
 					bestD = d;
@@ -1514,6 +1515,9 @@ public class Match {
 		float worst = 0.999f;
 		for (Unit u : healer.faction.units) {
 			if (!u.alive() || (livingOnly && u.type.isGolem())) continue;
+			// medics don't treat medics, and nobody gets more than one treatment a second
+			if (u.type.role == UnitType.Role.HEALER || u.type.role == UnitType.Role.REPAIRER) continue;
+			if (tick - u.lastTreatedTick < Unit.TREAT_TICKS) continue;
 			if (u.pos().distanceTo(healer.pos()) > range) continue;
 			float ratio = u.mob.getHealth() / u.mob.getMaxHealth();
 			if (ratio < worst) {

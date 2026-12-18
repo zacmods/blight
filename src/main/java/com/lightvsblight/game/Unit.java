@@ -50,6 +50,8 @@ public class Unit {
 	private int scanTimer;
 	/** Last time this unit was hit, and by whom: lets nearby allies come to its aid. */
 	public int lastHurtTick = -1000;
+	/** Last time a Cleric or Witch treated this unit: one treatment a second, however many medics stand around. */
+	public int lastTreatedTick = -1000;
 	public Unit lastAttacker;
 	/** Enemies we gave up chasing (too far from our post), and until when we ignore them. */
 	private final java.util.Map<Unit, Integer> ignore = new java.util.HashMap<>();
@@ -334,7 +336,8 @@ public class Unit {
 		if (fightUnit != null && ignore.containsKey(fightUnit)) fightUnit = null;
 
 		// 1. Hit back at whoever hit us.
-		if (fightUnit == null && lastAttacker != null && match.tick - lastHurtTick < 60 && lastAttacker.alive() && !ignore.containsKey(lastAttacker)) {
+		if (fightUnit == null && lastAttacker != null && match.tick - lastHurtTick < 60 && lastAttacker.alive() && !ignore.containsKey(lastAttacker)
+				&& canHit(lastAttacker)) {
 			fightUnit = lastAttacker;
 		}
 		if (fightUnit == null && fightBuilding == null && scanTimer == 0) {
@@ -414,9 +417,30 @@ public class Unit {
 
 	// ------------------------------------------------------------ combat
 
+	/**
+	 * Whether this unit's weapon reaches the target. Melee can't hit a flyer up in the air (a Phantom diving low is fair
+	 * game); bows, crossbows, snowballs, potions, cannons and other flyers can, whatever its height.
+	 */
+	public boolean canHit(Unit t) {
+		if (t == null || !t.type.isFlyer()) return true;
+		if (shootsUp()) return true;
+		return t.pos().y - pos().y < 3.0;
+	}
+
+	/** Ranged weapons (and flyers) shoot up at flyers: their reach to one is measured along the ground. */
+	public boolean shootsUp() {
+		return type.isFlyer() || type.isRanged() || type == UnitType.WITCH || type.splash() > 0;
+	}
+
+	/** Distance from this unit to a foe for picking and striking: along the ground to a flyer when we shoot up. */
+	public double engageDistance(Unit t) {
+		if (t.type.isFlyer() && shootsUp()) return Math.hypot(t.pos().x - pos().x, t.pos().z - pos().z);
+		return t.pos().distanceTo(pos());
+	}
+
 	private double distanceToFight() {
 		if (fightUnit != null) {
-			double d = fightUnit.pos().distanceTo(pos());
+			double d = engageDistance(fightUnit);
 			return d - (fightUnit.mob.getBbWidth() + mob.getBbWidth()) / 2.0;
 		}
 		return fightBuilding.distanceTo(pos()) - mob.getBbWidth() / 2.0;
@@ -427,6 +451,11 @@ public class Unit {
 	}
 
 	private void fight() {
+		if (fightUnit != null && !canHit(fightUnit)) {
+			// out of reach overhead: leave it to the archers
+			if (targetUnit == fightUnit) targetUnit = null;
+			fightUnit = null;
+		}
 		if (fightUnit == null && fightBuilding == null) return;
 		if (type.damage <= 0 && type.role != UnitType.Role.SAPPER) return;
 		double dist = distanceToFight();
@@ -633,10 +662,12 @@ public class Unit {
 		supportCooldown = TREAT_TICKS;
 		boolean cleric = type == UnitType.CLERIC;
 		patient.mob.heal(treatment(cleric ? 5 : 4));
+		patient.lastTreatedTick = match.tick;
 		match.heals++;
 		// a little of it reaches whoever else is hurt beside the patient
 		for (Unit u : faction.units) {
 			if (u == patient || !u.alive() || (cleric && u.type.isGolem())) continue;
+			if (u.type.role == UnitType.Role.HEALER || u.type.role == UnitType.Role.REPAIRER) continue; // medics don't mend medics
 			if (u.mob.getHealth() < u.mob.getMaxHealth() && u.pos().distanceTo(patient.pos()) <= 3) u.mob.heal(treatment(2));
 		}
 		ServerLevel level = level();
