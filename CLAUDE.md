@@ -121,8 +121,8 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 ## Start here (current state, Dec 18 2026)
 
 - **Version v0.19** (the Nether's music: music download 1.2.0, faction stingers/cues, Countdown once per match).
-  Last gameplay-tested run: 49058012274 (v0.18; all three pairings pass; scores Hearth/Blight 1.24, Blight/Nether
-  1.08, Hearth/Nether 1.23). v0.19 changed only the music player and two MatchView fields; see the v0.19 CI run.
+  Latest passing run with Zac's jar: 50382653081 (v0.19; all three pairings pass; scores Hearth/Blight 2.24,
+  Blight/Nether 0.85, Hearth/Nether 1.15; single runs swing, v0.18's run gave 1.24 / 1.08 / 1.23 with the same AI).
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
   `e4e5b3bd-668a` (rev 87 after v0.19). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
