@@ -130,8 +130,12 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
   revisit "a few spots" before the music is final. Also play-testing v0.17/v0.18. His last hands-on (v0.17) gave the v0.18 medic/villager/spawning
   fixes. He hasn't yet confirmed: the medic changes in play, whether the held items are readable from the commander
-  camera (never checked in screenshots), and the "Blight units spawning outside my base" explanation (turned villagers
-  most likely; could also be an infected village or units leaving the fog).
+  camera (never checked in screenshots). The "Blight units spawning outside my base" report was most likely units
+  coming out of the fog (Zac, Dec 18).
+- **In discussion (Dec 18):** Zac questions matchup-specific kit (the Hearth has the Beacon Lance AND the Rainstorm vs
+  the Nether, and water isn't needed to win) and wants to dig into units/weapons/abilities before balancing. He no
+  longer likes "Light vs Blight" as the game name; the Nether faction needs a name; Hearth/Blight may change too.
+  Renaming the display name is cheap; changing the mod id `lightvsblight` would also rename the music jar's events.
 - **Decided with Zac:** three factions (Hearth = GDI/strong, Blight = Nod/many, Nether = Scrin/fierce), 1v1 in any
   pairing, no doctrines ever, Hero mode out, research on, Ember Glutton + Strider, portal frames relight, outposts
   talk/hire/loot/consume (v0.15 rework). Balance is his call after he plays; AI fixes (mistakes, not numbers) are fine.
