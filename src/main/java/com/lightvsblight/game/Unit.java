@@ -381,8 +381,9 @@ public class Unit {
 		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
 	}
 
-	/** Engineers without orders patch up damaged buildings and golems around them, then return to their post. */
+	/** Engineers without orders patch up hurt golems around them first (they're in the fight), then damaged buildings. */
 	private void tickIdleEngineer() {
+		if (goTreat(anchor, 16)) return;
 		if (match.tick % 20 == 0) {
 			Building damaged = match.nearestDamagedBuilding(faction, pos(), 16);
 			if (damaged != null) {
@@ -391,7 +392,6 @@ public class Unit {
 				return;
 			}
 		}
-		if (goTreat(anchor, 16)) return;
 		if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
 	}
 
