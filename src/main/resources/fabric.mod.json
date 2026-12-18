@@ -4,7 +4,7 @@
 	"version": "${version}",
 	"name": "Light vs. Blight",
 	"description": "A Command & Conquer-style RTS mode for Minecraft. Command the Hearth or the Blight from above.",
-	"authors": ["zacsup"],
+	"authors": ["ZacMods"],
 	"license": "All-Rights-Reserved",
 	"environment": "*",
 	"entrypoints": {
