@@ -30,6 +30,10 @@ public class MatchView {
 	public int superTicksLeft = -1;
 	/** The same for the enemy's superweapon (used by the music, which announces it like C&C does). */
 	public int enemySuperTicksLeft = -1;
+	/** The enemy's side (Side ordinal), or -1; the music picks the enemy's superweapon cue by it. */
+	public int enemySide = -1;
+	/** Rainstorms called so far this match (only the Hearth calls them); the music warns a Nether player when it rises. */
+	public int rainstorms;
 	public String readyBuilding = "";
 	public String buildingInProgress = "";
 	public float buildingProgress;
@@ -128,6 +132,8 @@ public class MatchView {
 		buf.writeInt(superCharge);
 		buf.writeInt(superTicksLeft);
 		buf.writeInt(enemySuperTicksLeft);
+		buf.writeInt(enemySide);
+		buf.writeVarInt(rainstorms);
 		buf.writeUtf(readyBuilding);
 		buf.writeUtf(buildingInProgress);
 		buf.writeFloat(buildingProgress);
@@ -228,6 +234,8 @@ public class MatchView {
 		v.superCharge = buf.readInt();
 		v.superTicksLeft = buf.readInt();
 		v.enemySuperTicksLeft = buf.readInt();
+		v.enemySide = buf.readInt();
+		v.rainstorms = buf.readVarInt();
 		v.readyBuilding = buf.readUtf();
 		v.buildingInProgress = buf.readUtf();
 		v.buildingProgress = buf.readFloat();

@@ -10,6 +10,7 @@ import java.util.Random;
 import com.lightvsblight.LightVsBlight;
 import com.lightvsblight.client.ClientMatch;
 import com.lightvsblight.client.Settings;
+import com.lightvsblight.game.Side;
 import com.lightvsblight.net.MatchView;
 
 import net.minecraft.client.Minecraft;
@@ -26,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * Rules: tracks shuffle with no repeats until the pool is used up; at nightfall and daybreak the current track
  * finishes and the next one comes from the night or day pool. Layered tracks fade their battle layer in when fighting
- * breaks out near your units. The first charge of each side's superweapon gets Countdown, timed so its last hit lands
- * when the weapon is ready. Stingers mark the start and the end of a match, and short cues (nightfall, daybreak,
+ * breaks out near your units. The first superweapon charge of the match (yours or the enemy's) gets Countdown, timed so
+ * its last hit lands when the weapon is ready; it plays once per match, and later charges only get the cues. Stingers mark the start and the end of a match, and short cues (nightfall, daybreak,
  * superweapon ready, enemy superweapon, base under attack) play on top of the music, which dips under them.
  */
 public final class MusicDirector {
@@ -45,10 +46,15 @@ public final class MusicDirector {
 			new Track("hollow_heart", null), new Track("dust_roads", null), new Track("rot_engine", null),
 			new Track("creeping", null),
 			new Track("copper_groove", null), new Track("briefing", null), new Track("supply_line", null),
-			new Track("breach", null), new Track("dead_reckoning", null), new Track("last_stand", null));
+			new Track("breach", null), new Track("dead_reckoning", null), new Track("last_stand", null),
+			// the Nether
+			new Track("weight", null), new Track("pyre", null), new Track("signal", null), new Track("rite", null),
+			new Track("brimstone", null), new Track("bastion", null), new Track("molten", "molten_battle"),
+			new Track("tusk", null), new Track("lava_sea", null), new Track("warpath", null), new Track("banner", null));
 	private static final List<Track> NIGHT = List.of(
 			new Track("night_watch", null), new Track("deep_dark", null), new Track("lamplight", null),
-			new Track("embers", null), new Track("hollow_moon", null), new Track("sentry", null), new Track("ashfall", null));
+			new Track("embers", null), new Track("hollow_moon", null), new Track("sentry", null), new Track("ashfall", null),
+			new Track("low_fire", null), new Track("soul_valley", null), new Track("wail", null), new Track("turning", null));
 	/** The first track of a match comes from here. */
 	private static final List<String> OPENING = List.of("briefing", "dead_reckoning");
 	/** Countdown comes as a full 4-minute version and shorter tails, for when a charge is already under way. */
@@ -69,6 +75,7 @@ public final class MusicDirector {
 	private static int lastSuperCharge = -1;
 	private static int lastEnemyLeft = -1;
 	private static boolean enemySeen;
+	private static int lastRainstorms = -1;
 	private static final int[] countdownEndedAt = {-100000, -100000};
 	private static String pendingStinger;
 	private static int pendingStingerAt;
@@ -82,8 +89,9 @@ public final class MusicDirector {
 	private static final Deque<Track> nightBag = new ArrayDeque<>();
 	private static String lastId = "";
 
-	/** Countdown state: index 0 is your superweapon, 1 is the enemy's. */
-	private static final boolean[] countdownDone = new boolean[2];
+	/** Countdown plays once per match (Zac: back to back for both sides, and again after each recharge, was too much).
+	 *  Set when it starts, so a charge that stalls or a second superweapon never brings it back. */
+	private static boolean countdownUsed;
 	private static int pendingSide = -1;
 	private static int pendingSeconds;
 	private static int cdSide = -1;
@@ -125,7 +133,7 @@ public final class MusicDirector {
 		if (!soundtrackOn()) return;
 		opening = true;
 		if (Settings.stingers) {
-			stinger = play("stinger_start", 1f);
+			stinger = play(netherVersion("stinger_start"), 1f);
 			nextStartAt = tick + 160; // the first track fades in as the stinger rings out
 		} else {
 			nextStartAt = tick + 20;
@@ -142,7 +150,7 @@ public final class MusicDirector {
 		battle = null;
 		countdown = null;
 		if (soundtrackOn() && Settings.stingers) {
-			pendingStinger = won ? "stinger_victory" : "stinger_defeat";
+			pendingStinger = netherVersion(won ? "stinger_victory" : "stinger_defeat");
 			pendingStingerAt = tick + 20;
 			return true;
 		}
@@ -164,22 +172,41 @@ public final class MusicDirector {
 		cue = play("cue_" + name, 1f);
 	}
 
-	/** Nightfall, daybreak and the superweapon moments, read off the match view. */
+	/** The Nether's own version of a stinger (stinger_start_nether ...) when you play the Nether and the music download
+	 *  has it; otherwise the shared one, so an older download still works. */
+	private static String netherVersion(String name) {
+		if (ClientMatch.side != Side.NETHER) return name;
+		String n = name + "_nether";
+		return Minecraft.getInstance().getSoundManager().getSoundEvent(id(n)) != null ? n : name;
+	}
+
+	/** A cue, or its replacement when the download has it (the Wither's cues), falling back to the shared cue. */
+	private static String cueOr(String special, String shared) {
+		return Minecraft.getInstance().getSoundManager().getSoundEvent(id("cue_" + special)) != null ? special : shared;
+	}
+
+	/** Nightfall, daybreak, the superweapon moments and Rainstorms, read off the match view. */
 	private static void watchMoments(MatchView v) {
-		if (lastNight != null && v.night != lastNight) playCue(v.night ? "nightfall" : "daybreak");
+		boolean nether = ClientMatch.side == Side.NETHER;
+		// the Nether ignores day and night, so a Nether player gets no nightfall/daybreak cue
+		if (lastNight != null && v.night != lastNight && !nether) playCue(v.night ? "nightfall" : "daybreak");
 		lastNight = v.night;
-		// your superweapon became ready (the Countdown's own final hit covers the first time)
+		// a Rainstorm called on a Nether player (rain burns the Nether)
+		if (nether && lastRainstorms >= 0 && v.rainstorms > lastRainstorms) playCue(cueOr("rainstorm", "under_attack"));
+		lastRainstorms = v.rainstorms;
+		// your superweapon became ready (the Countdown's own final hit covers the first time); the Wither has its own cue
 		if (lastSuperCharge >= 0 && lastSuperCharge < 100 && v.superCharge >= 100 && tick - countdownEndedAt[0] > 200) {
-			playCue("superweapon_ready");
+			playCue(nether ? cueOr("wither_ready", "superweapon_ready") : "superweapon_ready");
 		}
 		lastSuperCharge = v.superCharge;
 		// the enemy's superweapon: when it's first known to be charging, and when it comes ready
 		int e = v.enemySuperTicksLeft;
+		String enemyCue = v.enemySide == Side.NETHER.ordinal() ? cueOr("enemy_wither", "enemy_superweapon") : "enemy_superweapon";
 		if (e >= 0 && !enemySeen) {
 			enemySeen = true;
-			playCue("enemy_superweapon");
+			playCue(enemyCue);
 		} else if (lastEnemyLeft >= 0 && lastEnemyLeft <= 60 && e < 0 && tick - countdownEndedAt[1] > 200) {
-			playCue("enemy_superweapon");
+			playCue(enemyCue);
 		}
 		lastEnemyLeft = e;
 	}
@@ -197,12 +224,12 @@ public final class MusicDirector {
 		pendingStinger = null;
 		pendingSide = -1;
 		cdSide = -1;
-		countdownDone[0] = false;
-		countdownDone[1] = false;
+		countdownUsed = false;
 		lastNight = null;
 		lastSuperCharge = -1;
 		lastEnemyLeft = -1;
 		enemySeen = false;
+		lastRainstorms = -1;
 		countdownEndedAt[0] = -100000;
 		countdownEndedAt[1] = -100000;
 	}
@@ -281,7 +308,13 @@ public final class MusicDirector {
 	}
 
 	private static void refill(Deque<Track> bag, List<Track> all) {
-		List<Track> l = new ArrayList<>(all);
+		// only tracks the installed music download has (an older download lacks the newer tracks)
+		SoundManager sm = Minecraft.getInstance().getSoundManager();
+		List<Track> l = new ArrayList<>();
+		for (Track t : all) {
+			if (sm.getSoundEvent(id(t.id())) != null) l.add(t);
+		}
+		if (l.isEmpty()) l.addAll(all);
 		Collections.shuffle(l, RANDOM);
 		if (l.size() > 1 && l.get(0).id().equals(lastId)) Collections.swap(l, 0, l.size() - 1);
 		bag.addAll(l);
@@ -310,10 +343,7 @@ public final class MusicDirector {
 				return false;
 			}
 			if (!alive(mc, countdown)) {
-				if (nearEnd) {
-					countdownDone[cdSide] = true;
-					countdownEndedAt[cdSide] = tick;
-				}
+				if (nearEnd) countdownEndedAt[cdSide] = tick;
 				countdown = null;
 				cdSide = -1;
 				nextStartAt = tick + 60;
@@ -321,10 +351,11 @@ public final class MusicDirector {
 			}
 			return true;
 		}
-		if (pendingSide >= 0 && (left[pendingSide] < 0 || countdownDone[pendingSide])) pendingSide = -1;
+		if (countdownUsed) return false;
+		if (pendingSide >= 0 && left[pendingSide] < 0) pendingSide = -1;
 		if (pendingSide < 0) {
-			for (int s = 0; s < 2 && pendingSide < 0; s++) {
-				if (countdownDone[s] || left[s] < 0) continue;
+			for (int s = 0; s < 2 && pendingSide < 0; s++) {   // your own superweapon first, when both charge
+				if (left[s] < 0) continue;
 				for (int secs : COUNTDOWN_SECONDS) {
 					if (secs * 20 <= left[s] + 10) {
 						pendingSide = s;
@@ -340,8 +371,8 @@ public final class MusicDirector {
 			track = null;
 			battle = null;
 			countdown = play("countdown_" + pendingSeconds, 1f);
+			countdownUsed = true;
 			if (countdown == null) {
-				countdownDone[pendingSide] = true;
 				pendingSide = -1;
 				return false;
 			}

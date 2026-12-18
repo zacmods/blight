@@ -118,15 +118,17 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 13 2026)
+## Start here (current state, Dec 18 2026)
 
-- **Version v0.18.** Latest passing run with Zac's jar: 49058012274 (all three pairings pass; scores Hearth/Blight
-  1.24, Blight/Nether 1.08, Hearth/Nether 1.23). Commits after it were docs only.
+- **Version v0.19** (the Nether's music: music download 1.2.0, faction stingers/cues, Countdown once per match).
+  Last gameplay-tested run: 49058012274 (v0.18; all three pairings pass; scores Hearth/Blight 1.24, Blight/Nether
+  1.08, Hearth/Nether 1.23). v0.19 changed only the music player and two MatchView fields; see the v0.19 CI run.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 84 after this handoff). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 87 after v0.19). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
-- **What Zac is doing:** play-testing v0.17/v0.18. His last hands-on (v0.17) gave the v0.18 medic/villager/spawning
+- **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
+  revisit "a few spots" before the music is final. Also play-testing v0.17/v0.18. His last hands-on (v0.17) gave the v0.18 medic/villager/spawning
   fixes. He hasn't yet confirmed: the medic changes in play, whether the held items are readable from the commander
   camera (never checked in screenshots), and the "Blight units spawning outside my base" explanation (turned villagers
   most likely; could also be an infected village or units leaving the fog).
@@ -244,6 +246,13 @@ units now leave after their checks: an idle test Siege Golem in the middle was k
 Run 49058012274: all pass; Hearth/Blight 1.24, Blight/Nether 1.08, Hearth/Nether 1.23.
 Flake seen once (seed 7): a test Lancer covered 13 of 108 blocks (`unstick=3`, route 1/15); not chased yet.
 
+v0.19 (music, Dec 2026): the Nether's soundtrack and music download 1.2.0 (see Music status below and
+tools/music/README.md for how it was found: four rounds with Zac). Code: `MusicDirector` gains `netherVersion()` (picks
+`stinger_*_nether` when `ClientMatch.side` is the Nether and the download has it), `cueOr()` (Wither cues, Rainstorm
+cue, falling back to the shared cues), no nightfall/daybreak cue for a Nether player, and `countdownUsed` (Countdown
+once per match: set when it starts; it used to be once per side and was never marked after a stall, so it chained).
+`MatchView` carries `enemySide` and `rainstorms` (`Match.rainstorms`). `refill` skips tracks the download lacks.
+
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
 2. (done, v0.15) Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
@@ -270,12 +279,22 @@ Zac's first hands-on (v0.11, ~10 min): sites liked. Reported: lag/freezes and fl
 his confirmation on his machine), units stuck on trees (Thinned forests + wide routes), cancel restarting the build
 bar (fixed), Normal first attack too early (now 5:00).
 
-Music status (Dec 2026): Zac has music download **1.1.0** (83 MB jar, not in git: rebuild with
-`tools/music/render_all.sh`): 21 day tracks (3 layered: Sculkwake, Kiln, Mycelium), 7 night, Countdown, 3 stingers,
-5 cues. Track ids in `package_pack.py` must match `MusicDirector`'s lists. CI has no sound device, so the music has
+Music status (Dec 18 2026): Zac has music download **1.2.0** (120 MB jar, not in git: rebuild with
+`tools/music/render_all.sh 1.2.0`, about an hour, or `package_pack.py 1.2.0` when `out/` is rendered): 32 day tracks
+(4 layered: Sculkwake, Kiln, Mycelium, Molten), 11 night, Countdown, 3 + 3 Nether stingers, 5 + 3 Nether cues.
+`tools/music/album.py` builds the whole score as a tagged MP3 album zip for listening. Zac's soundtrack sheet (Claude
+Sheet "Light vs Blight soundtrack", https://claude.ai/artifact/18PFToHQ6T6akKjXdCnWGU) lists every piece. Track ids in `package_pack.py` must match `MusicDirector`'s lists. CI has no sound device, so the music has
 never been heard in-game by Claude: Zac's ears are the test (cue loudness, duck depth, fades). The style brief and
 what Zac passed on are in `tools/music/README.md` (serious, minor-key, C&C sounds with a C418 feel; no chimes, nothing
-cheerful/bouncy/adventure-like). Possible next music work: custom sound effects (game sounds are still vanilla; the
+cheerful/bouncy/adventure-like). Batch 6 (`tracks6.py`, ten Nether tracks) was passed on; Zac liked the four direction sketches
+(`sketches_nether.py`), the doom one most. Batch 7 (`tracks7.py`, Dec 2026): five heavier Nether tracks (4 day, 1 night), all kept,
+wired into `package_pack.py`/`render_all.sh`/`MusicDirector`. Batch 8 (`tracks8.py`): batch 6
+re-scored; Brimstone and Bastion kept. Nether reference is C&C in general (balanced with the score's C418 /
+dark alien feel), heavier and more militant; not slow, not one treatment for all. The final Nether set (15 tracks from
+batches 7-10, Basalt undecided) is in music 1.2.0. Countdown now plays once per match.
+Nether stingers and Wither/Rainstorm cues (`tracks11.py`) are picked by faction in `MusicDirector` (MatchView now carries
+`enemySide` and `rainstorms`); see tools/music/README.md;
+`MusicDirector.refill` skips tracks the installed download lacks. Possible next music work: custom sound effects (game sounds are still vanilla; the
 airship's are vanilla sounds behind our own events), an own-faction-only music option, a smaller download (q3 Vorbis).
 
 Open / next candidates (ask Zac which he wants):

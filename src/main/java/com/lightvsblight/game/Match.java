@@ -2493,6 +2493,8 @@ public class Match {
 		v.superCharge = charge;
 		v.superTicksLeft = superTicksLeft(f);
 		v.enemySuperTicksLeft = superTicksLeft(f.enemy());
+		v.enemySide = f.enemy() == null ? -1 : f.enemy().side.ordinal();
+		v.rainstorms = rainstorms;
 		v.level = f.level;
 		v.levelProgress = f.levelling ? Math.min(1f, f.levelProgress / (Tech.seconds(f.side, f.level + 1) * 20f)) : -1f;
 		v.stormSeconds = f.side == Side.BLIGHT && f.level >= Tech.STORM_LEVEL ? Math.max(0, (f.stormReadyAt - tick + 19) / 20) : -1;

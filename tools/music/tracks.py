@@ -50,7 +50,11 @@ def finish(mx, name, procs, targets, tape_kw, fade=3.0, stems=None):
             for irk, wet in pr['rev']:
                 x = reverb(x, IR[irk], wet)
         buses[bus] = x
+        if bus != 'kick':          # the raw bus is done with (the kick stays: later buses sidechain off it)
+            mx.buses.pop(bus, None)
     parts = automix_parts(buses, targets)
+    buses.clear()          # free the raw buses before the stems (layered tracks ran out of memory); output is unchanged
+    mx.buses.clear()
     mix = sum(parts.values())
     mix = hp(mix, 28)
     mix = tape(mix, **tape_kw)

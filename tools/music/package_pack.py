@@ -28,16 +28,30 @@ TRACKS = {
     'watchfire': ('trk19', None), 'plowshare': ('trk20', None), 'gatehouse': ('trk21', None),
     'rot_engine': ('trk22', None), 'creeping': ('trk23', None), 'deep_dark': ('trk24', None), 'lamplight': ('trk25', None),
     'stinger_start': ('trkstart', None), 'stinger_victory': ('trkvic', None), 'stinger_defeat': ('trkdef', None),
+    'stinger_start_nether': ('trkstart_nether', None), 'stinger_victory_nether': ('trkvic_nether', None),
+    'stinger_defeat_nether': ('trkdef_nether', None),
     # batch 5
     'embers': ('trk26', None), 'hollow_moon': ('trk27', None), 'sentry': ('trk28', None), 'ashfall': ('trk29', None),
     'kiln': ('trk30_calm', 'trk30'), 'kiln_battle': ('trk30_battle', 'trk30'),
     'mycelium': ('trk31_calm', 'trk31'), 'mycelium_battle': ('trk31_battle', 'trk31'),
     'iron_rain': ('trk32', None), 'cold_front': ('trk33', None),
+    # batch 7: the Nether
+    'weight': ('trk44', None), 'pyre': ('trk45', None), 'signal': ('trk46', None), 'rite': ('trk47', None),
+    'low_fire': ('trk48', None),
+    # batch 8 keepers
+    'brimstone': ('trk49', None), 'bastion': ('trk57', None),
+    'molten': ('trk55_calm', 'trk55'), 'molten_battle': ('trk55_battle', 'trk55'),
+    # batch 9 keepers (night)
+    'soul_valley': ('trk60', None), 'wail': ('trk61', None), 'turning': ('trk65', None),
+    # batch 10 keepers
+    'tusk': ('trk67', None), 'lava_sea': ('trk68', None), 'warpath': ('trk69', None), 'banner': ('trk70', None),
 }
 # cues play on top of the (ducked) music, so they sit a little lower
 CUES = {'cue_nightfall': 'trkcue_nightfall', 'cue_daybreak': 'trkcue_daybreak',
         'cue_superweapon_ready': 'trkcue_superweapon_ready', 'cue_enemy_superweapon': 'trkcue_enemy_superweapon',
-        'cue_under_attack': 'trkcue_under_attack'}
+        'cue_under_attack': 'trkcue_under_attack',
+        'cue_wither_ready': 'trkcue_wither_ready', 'cue_enemy_wither': 'trkcue_enemy_wither',
+        'cue_rainstorm': 'trkcue_rainstorm'}
 CUE_LUFS = -18.0
 # Countdown: the full 4:00 plus tails that start 1, 2 and 3 minutes in (for a charge already under way)
 COUNTDOWN = {'countdown_240': 0, 'countdown_180': 60, 'countdown_120': 120, 'countdown_60': 180}

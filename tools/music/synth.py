@@ -715,3 +715,234 @@ def lead_gtr(m, dur, vel=0.6, p=0.15, slide=0.3):
     st = pan(y, p)
     st[:, 1] = np.roll(st[:, 1], 300)
     return st
+
+
+# ---------------------------------------------------------------- batch 6: the Nether palette
+# Fierce and hot, but the same kit underneath: these sit beside the felt piano, brass, choir and guitar.
+
+def _bend(x, semis, glide=0.07):
+    """Retune a mono sound so it starts `semis` below its pitch and slides up into it (a reed or string bend)."""
+    if not semis:
+        return x
+    t = np.arange(len(x)) / SR
+    ratio = 2 ** (-semis * np.exp(-t / glide) / 12)
+    pos = np.cumsum(ratio)
+    pos = pos[pos < len(x) - 1]
+    return np.interp(pos, np.arange(len(x)), x)
+
+
+def buzz_pluck(m, dur, vel=0.7, bright=0.6, buzz=0.5, p=0.0, bend=0.0):
+    """Nether string: a plucked string with a buzzing bridge (an oud/saz-like zing on the attack), with an
+    optional bend up into the note. Not a bell: the buzz is noise-like and dies in a fraction of a second."""
+    x = pluck(m, dur + 0.25, vel=1.0, bright=bright, damp=0.9975)[:, 0] * np.sqrt(2)
+    t = np.arange(len(x)) / SR
+    zing = hp(np.tanh(x * 7.0) - np.tanh(x * 1.2), 1300, 2)
+    x = x + buzz * zing * (0.35 + 0.65 * np.exp(-t / 0.35))
+    x = x + 0.35 * bp(x, 700, 1600)          # wooden body
+    x = lp(x, 6500, 2)
+    x = _bend(x, bend)
+    t = np.arange(len(x)) / SR
+    x = x * np.where(t > dur, np.exp(-(t - dur) / 0.06), 1)
+    return pan(x * vel / (np.abs(x).max() + 1e-9), p)
+
+
+def ney(m, dur, vel=0.5, p=0.1, slide=1.0, vib=0.006):
+    """Breathy reed/flute lead: a few soft harmonics, a lot of breath, slides up into the note, slow vibrato."""
+    t = t_axis(dur + 0.35)
+    f = mtof(m)
+    bend = 2 ** (-slide * np.exp(-t / 0.07) / 12)
+    v = 1 + vib * np.sin(2 * np.pi * 5.2 * t + 1.0) * np.clip((t - 0.2) / 0.35, 0, 1)
+    ph = 2 * np.pi * np.cumsum(f * bend * v) / SR
+    tone = np.sin(ph) + 0.28 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph) + 0.05 * np.sin(4 * ph)
+    n = rng.standard_normal(len(t))
+    breath = bp(n, f * 0.85, min(f * 2.6, 9000)) * 0.9 + bp(n, 1800, 6000) * 0.12
+    chiff = bp(n, 2000, 7000) * np.exp(-t / 0.03) * 0.5
+    env = adsr(len(t), 0.07, 0.2, 0.85, 0.22, dur)
+    x = (tone * 0.8 + breath * (0.5 + 0.3 * np.exp(-t / 0.15))) * env + chiff * np.minimum(1, t / 0.01)
+    return pan(lp(x, 5000) * vel * 0.6, p)
+
+
+def wail(m0, m1, dur, vol=0.3, vowel='oo', p=0.0, fall=2.5):
+    """Ghast-like cry, far away: one voice that rises from m0 to m1, wavers, and sags at the end."""
+    t = t_axis(dur + 0.6)
+    u = np.clip(t / dur, 0, 1)
+    rise = np.clip(t / (0.3 * dur), 0, 1)
+    rise = rise * rise * (3 - 2 * rise)
+    curve = m0 + (m1 - m0) * rise - fall * u ** 3
+    f = 440.0 * 2 ** ((curve - 69) / 12)
+    out = np.zeros((len(t), 2))
+    for c in range(2):
+        src = np.zeros_like(t)
+        for d in (0.993, 1.0, 1.008):
+            vib = 1 + 0.009 * np.sin(2 * np.pi * (5.6 + 0.4 * c) * t + rng.uniform(0, 6)) * np.clip(t / 0.5, 0, 1)
+            ph = 2 * np.pi * np.cumsum(f * d * vib) / SR
+            src += sum(np.sin(k * ph) / k for k in range(1, 20))
+        y = np.zeros_like(t)
+        for fc, a, bw in FORMANTS[vowel]:
+            y += a * bp(src, fc - bw, fc + bw)
+        out[:, c] = y
+    env = adsr(len(t), 0.35 * dur, 0.2, 0.85, 0.5, dur)
+    a = (p + 1) * np.pi / 4
+    out[:, 0] *= np.cos(a) * 1.41
+    out[:, 1] *= np.sin(a) * 1.41
+    return out * env[:, None] * vol * 1.5
+
+
+def magma(dur, vol=0.3, seed=61, bubbles=1.5):
+    """Nether texture: a deep rumble that heaves slowly, with thick lava bubbles popping now and then."""
+    r = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    bed = lp(r.standard_normal((n, 2)), 160, 2) * 1.6 + lp(r.standard_normal((n, 2)), 700, 2) * 0.08
+    heave = 0.55 + 0.45 * np.sin(2 * np.pi * 0.06 * t + 0.4) * np.sin(2 * np.pi * 0.017 * t + 1.1)
+    out = bed * heave[:, None]
+    for at in r.uniform(0, max(dur - 0.3, 0.1), int(dur * bubbles)):
+        ln = int(r.uniform(0.05, 0.12) * SR)
+        tt = np.arange(ln) / SR
+        f = r.uniform(70, 140) * (1 + 2.2 * tt / tt[-1])
+        b = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / tt[-1]) ** 2 * r.uniform(0.2, 0.7)
+        i = int(at * SR)
+        out[i:i + ln] += pan(b, r.uniform(-0.6, 0.6))[:len(out[i:i + ln])]
+    env = np.minimum(1, t / 3) * np.minimum(1, (t[-1] - t) / 3)
+    return out * env[:, None] * vol
+
+
+def frame_drum(vel=0.8, p=0.0, m=note('A1'), decay=0.45, slap=0.3):
+    """Deep frame drum / war drum: a big loose skin with a pitch drop and a hand slap. Hotter than the taiko boom."""
+    t = t_axis(decay * 3.5)
+    f0 = mtof(m)
+    f = f0 * (1 + 0.5 * np.exp(-t / 0.03))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) * np.exp(-t / decay) + 0.35 * np.sin(2.3 * ph) * np.exp(-t / (decay * 0.3))
+    x += bp(rng.standard_normal(len(t)), 500, 3000) * np.exp(-t / 0.012) * slap
+    return pan(np.tanh(x * 1.3) * vel * 0.8, p)
+
+
+def clack(vel=0.5, p=0.0):
+    """Basalt percussion: a dry knock of stone on stone. Short on purpose, so it never rings like a bell."""
+    t = t_axis(0.12)
+    r1 = rng.uniform(820, 980)
+    x = (np.sin(2 * np.pi * r1 * t) * np.exp(-t / 0.012) + 0.6 * np.sin(2 * np.pi * r1 * 1.83 * t) * np.exp(-t / 0.007))
+    x += bp(rng.standard_normal(len(t)), 900, 6000) * np.exp(-t / 0.005) * 0.9
+    return pan(x * vel * 0.6, p)
+
+
+def portal(dur, vol=0.3, m=note('D2'), seed=71):
+    """Nether portal: a low two-voice hum that throbs, under a whoosh that swells and folds back (a slow flanger)."""
+    r = np.random.default_rng(seed)
+    t = t_axis(dur)
+    f = mtof(m)
+    hum = np.zeros((len(t), 2))
+    for c, d in enumerate((0.994, 1.006)):
+        hum[:, c] = saw(f * d, t, 20, phase=r.uniform(0, 6)) + 0.5 * saw(f * 1.5 * d, t, 12)
+    hum = lp(hum, 380) * (0.75 + 0.25 * np.sin(2 * np.pi * 3.1 * t))[:, None]
+    n = r.standard_normal((len(t), 2))
+    out = np.zeros_like(n)
+    seg = int(0.04 * SR)
+    for i in range(0, len(t), seg):
+        c = 350 * (3000 / 350) ** (np.sin(np.pi * i / len(t)) ** 2)
+        out[i:i + seg] = bp(n[i:i + seg], c * 0.75, c * 1.3)
+    dly = (0.0025 + 0.002 * np.sin(2 * np.pi * 0.35 * t)) * SR
+    idx = np.clip(np.arange(len(t)) - dly, 0, len(t) - 1)
+    for c in range(2):
+        out[:, c] = out[:, c] + 0.8 * np.interp(idx, np.arange(len(t)), out[:, c])
+    env = np.sin(np.pi * t / dur) ** 2
+    return (hum * 0.6 + out * 0.5) * env[:, None] * vol
+
+
+# ---------------------------------------------------------------- batch 7: heavier Nether (from the sketches)
+
+def acid(m, dur, vel=0.8, peak=3500, base=280, decay=0.12, res=6.0, drive=2.5, p=0.0):
+    """Acid bass: a saw through a resonant low-pass whose cutoff snaps open and falls on every note."""
+    t = t_axis(dur + 0.03)
+    x = saw(mtof(m), t, 50)
+    cut = base + peak * np.exp(-t / decay)
+    y = np.zeros_like(x)
+    zi = np.zeros(2)
+    blk = 64
+    for i in range(0, len(x), blk):
+        w0 = 2 * np.pi * min(cut[i], 16000) / SR
+        al = np.sin(w0) / (2 * res)
+        cw = np.cos(w0)
+        b = np.array([(1 - cw) / 2, 1 - cw, (1 - cw) / 2])
+        a = np.array([1 + al, -2 * cw, 1 - al])
+        y[i:i + blk], zi = signal.lfilter(b / a[0], a / a[0], x[i:i + blk], zi=zi)
+    env = adsr(len(t), 0.003, 0.05, 0.8, 0.02, dur)
+    return pan(np.tanh(y * drive) * env * vel * 0.5, p)
+
+
+def strings(ms, dur, vel=0.5, spic=False, p=0.0, bright=2600):
+    """String section from detuned saws: spiccato (short, bitten) or sustained (slow swell)."""
+    t = t_axis(dur + (0.15 if spic else 0.8))
+    out = np.zeros((len(t), 2))
+    r = np.random.default_rng(int(sum(ms) * 7 + dur * 100))
+    for m in ms:
+        f = mtof(m)
+        for k, d in enumerate((-0.011, -0.004, 0.0, 0.005, 0.012)):
+            vib = 1 + 0.003 * np.sin(2 * np.pi * r.uniform(4.5, 5.8) * t + r.uniform(0, 6))
+            ph = 2 * np.pi * np.cumsum(f * (1 + d) * vib) / SR
+            nh = int(min(40, 12000 / f))
+            v = sum(np.sin(h * ph + r.uniform(0, 6)) / h for h in range(1, nh + 1))
+            out += pan(v, -0.7 + 0.35 * k)
+    out = lp(out, bright if not spic else bright * 1.3)
+    out += lp(hp(r.standard_normal((len(t), 2)), 2500), 7000) * (0.06 if spic else 0.03) * len(ms)
+    if spic:
+        env = np.exp(-t / 0.09) * np.minimum(1, t / 0.004)
+    else:
+        env = adsr(len(t), 0.35, 0.3, 0.9, 0.7, dur)
+    return out * env[:, None] * vel * 0.12 / max(1, len(ms)) ** 0.5
+
+
+def dkick(vel=1.0):
+    """Distorted techno kick."""
+    k = kick(vel, punch=1.0)
+    return np.tanh(k * 3.0) * 0.7
+
+
+# ---------------------------------------------------------------- batch 9: the Nether at pace (Klepacki-style)
+# "A rock tune to marching boots": a squad of boots, a dry industrial metal hit, a wordless group shout.
+
+def boots(vel=0.8, n=10, p=0.0, seed=None):
+    """A squad of marching boots landing together: each a low thud plus a gravel crunch, a few ms apart."""
+    r = np.random.default_rng(seed) if seed is not None else rng
+    t = t_axis(0.3)
+    out = np.zeros((len(t) + int(0.03 * SR), 2))
+    for _ in range(n):
+        f = r.uniform(55, 85)
+        thud = np.sin(2 * np.pi * f * t * (1 + 0.6 * np.exp(-t / 0.015))) * np.exp(-t / 0.05)
+        crunch = bp(r.standard_normal(len(t)), r.uniform(250, 500), r.uniform(1800, 3200)) * np.exp(-t / r.uniform(0.02, 0.04))
+        x = thud * 0.8 + crunch * 0.9
+        o = int(abs(r.normal(0, 0.007)) * SR)
+        out[o:o + len(t)] += pan(x, np.clip(p + r.uniform(-0.6, 0.6), -1, 1))
+    return np.tanh(out / np.sqrt(n) * 1.5) * vel * 0.7
+
+
+def metal(vel=0.7, p=0.0, size=1.0):
+    """Industrial metal hit: a struck sheet or pipe, crushed. Inharmonic but very short, so it never rings."""
+    t = t_axis(0.25)
+    x = np.zeros_like(t)
+    for fr, d in ((420, 0.06), (1130, 0.045), (1870, 0.035), (2950, 0.025), (4410, 0.018)):
+        fr = fr / size * rng.uniform(0.97, 1.03)
+        x += np.sin(2 * np.pi * fr * t + rng.uniform(0, 6)) * np.exp(-t / (d * size))
+    x += hp(rng.standard_normal(len(t)), 800) * np.exp(-t / 0.012) * 1.2
+    x = crush(np.tanh(x * 1.6), 2, 9)
+    return pan(x * vel * 0.45, p)
+
+
+def shout(ms, vel=0.6, dur=0.22, vowel='ah'):
+    """Wordless group shout ("hah!"): a few voices with a hard attack and a pitch drop, plus breath."""
+    t = t_axis(dur + 0.1)
+    drop = 2 ** (-(2.0 * np.clip(t / dur, 0, 1) ** 2) / 12)
+    out = np.zeros((len(t), 2))
+    for i, m in enumerate(ms):
+        for c in range(2):
+            f = mtof(m) * rng.uniform(0.992, 1.008)
+            ph = 2 * np.pi * np.cumsum(f * drop) / SR
+            src = sum(np.sin(k * ph) / k for k in range(1, 24))
+            src = np.tanh(src * 1.5) + rng.standard_normal(len(t)) * 0.35
+            y = np.zeros_like(t)
+            for fc, a, bw in FORMANTS[vowel]:
+                y += a * bp(src, fc - bw, fc + bw)
+            out[:, c] += y * (0.8 if (i + c) % 2 else 0.6)
+    env = np.minimum(1, t / 0.008) * np.exp(-np.maximum(0, t - dur * 0.5) / (dur * 0.35))
+    return out * env[:, None] * vel * 0.9 / max(1, len(ms)) ** 0.5

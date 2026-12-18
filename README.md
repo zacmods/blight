@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.18)
+# Light vs. Blight (v0.19)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
@@ -231,11 +231,13 @@ the main mod. The mod works fine without it.
 
 In the commander view press **O** (or click the ⚙) to choose what plays during a match:
 
-- **Light vs. Blight soundtrack** (default, needs the music download): tracks shuffle with no repeats; night has its
-  own pool; some tracks bring in a battle layer when fighting breaks out near your units; each side's first
-  superweapon charge gets a 4-minute countdown that ends when it's ready; short cues (the music dips under them)
-  mark the start and the end, nightfall and daybreak, a superweapon coming ready, the enemy's superweapon, and your
-  base coming under attack.
+- **Light vs. Blight soundtrack** (default, needs the music download, 1.2.0 for the Nether's music): tracks shuffle
+  with no repeats; night has its own pool; some tracks bring in a battle layer when fighting breaks out near your
+  units; the first superweapon charge of the match (yours, or else the enemy's) gets a 4-minute countdown that ends
+  when it's ready; short cues (the music dips under them) mark the start and the end, nightfall and daybreak, a
+  superweapon coming ready, the enemy's superweapon, and your base coming under attack. Playing the Nether you get its
+  own start, victory and defeat stingers, Wither cues, and a warning when a Rainstorm is called on you; and no
+  nightfall or daybreak cue, since the Nether ignores the time of day.
 - **Minecraft's music**: whatever Minecraft would normally play.
 - **No music.**
 
@@ -261,6 +263,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.19**: the Nether's music (music download 1.2.0): 15 Nether tracks (11 day, one of them layered, and 4 night) shuffle with the rest of the score; the Nether gets its own start, victory and defeat stingers, Wither cues (your Wither ready, the enemy's Wither) and a Rainstorm warning, and no nightfall or daybreak cue. The superweapon countdown plays once per match instead of for each side and again after a stalled charge (it could run back to back). An older music download still works: tracks it lacks are skipped and the shared cues stand in.
 - **v0.18**: Clerics and Engineers mend for real (every second, more reach; Engineers repair golems on any order; medics tend the wounded on attack-moves; right-click your own unit to have them stay with it); villagers hold their trade so the roles can be told apart; hovering over a unit shows its name and health; villagers turned into zombies, and zombies rising at an infected village, are announced and shown. Magma cubes (fighters and Ember Gluttons) hop forward along their path instead of stalling in the air, so Gluttons deliver about twice as often; the Nether AI calls piglins and hoglins home before they turn zombified; every AI defends its harvesters near home. The Blight AI builds its army sooner: it keeps training while saving for Caves when outnumbered, grows creep at home when a Graveyard has no room, and takes enemy-held villages at night in strength instead of feeding small squads in by day.
 - **v0.17**: the Ember Glutton is the Nether's harvester and the Strider its transport; portals leave frames that can be relit, and Nether buildings hold their own netherrack, so losing portals no longer starves the base; research is back (26 upgrades across the three sides, Cleric Holy Water among them); Nether units hit harder ("fierce").
 
