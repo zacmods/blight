@@ -88,7 +88,7 @@ def main():
         'schemaVersion': 1, 'id': 'lightvsblight_music', 'version': VERSION, 'name': 'Light vs. Blight Music',
         'description': 'The soundtrack for Light vs. Blight. Optional: the mod works without it; pick the music in the '
                        'commander view\'s options (O).',
-        'authors': ['zacsup'], 'license': 'All-Rights-Reserved', 'environment': 'client',
+        'authors': ['ZacMods'], 'license': 'All-Rights-Reserved', 'environment': 'client',
         'depends': {'lightvsblight': '*'},
     }
     with open(f'{stage}/fabric.mod.json', 'w') as f:
