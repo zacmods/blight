@@ -74,6 +74,7 @@ public final class Duels {
 		for (UnitType t : UnitType.values()) {
 			if (t.side != s || !t.trainable() || t.cost <= 0) continue;
 			if (t.damage <= 0 && t.role != UnitType.Role.SAPPER) continue;
+			if (t.role == UnitType.Role.HEALER) continue; // medics are judged in the mixed armies, not alone
 			if (t.role == UnitType.Role.HARVESTER || t.role == UnitType.Role.TRANSPORT || t.role == UnitType.Role.DEPLOYER) continue;
 			out.add(t);
 		}

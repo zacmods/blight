@@ -1290,9 +1290,14 @@ public class Match {
 	 * (piglins there stop turning). Then it closes, leaving no frame. The enemy can smash it before that.
 	 */
 	public String portalBreach(Faction f, Vec3 at) {
+		return portalBreach(f, at, false);
+	}
+
+	/** As above; the AI (which ignores the fog everywhere) may aim where it can't see. */
+	public String portalBreach(Faction f, Vec3 at, boolean ignoreFog) {
 		if (f.side != Side.NETHER || f.level < Tech.BREACH_LEVEL) return "Portal Breach needs the Fortress level";
 		if (tick < f.breachReadyAt) return "Portal Breach is gathering: " + (f.breachReadyAt - tick) / 20 + " s";
-		if (settings.fog() && !vision.canSee(f.side, at.x, at.z)) return "You can only tear a portal open where you can see";
+		if (!ignoreFog && settings.fog() && !vision.canSee(f.side, at.x, at.z)) return "You can only tear a portal open where you can see";
 		int[] spot = breachSpot((int) Math.floor(at.x), (int) Math.floor(at.z));
 		if (spot == null) return "No room for a portal there";
 		breaches.add(new Breach(f, spot[0], spot[1], tick + Tech.BREACH_OPEN_TICKS));

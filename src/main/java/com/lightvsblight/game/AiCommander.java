@@ -869,11 +869,13 @@ public class AiCommander {
 			// tear a portal open short of the target: the wave steps through it and fights on netherrack
 			Vec3 back = f.basePos.subtract(target);
 			Vec3 at = target.add(new Vec3(back.x, 0, back.z).normalize().scale(22));
-			if (match.portalBreach(f, at) == null) {
+			String err = match.portalBreach(f, at, true);
+			if (err == null) {
 				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: NETHER Portal Breach {} blocks from the target, {} from home", 22, Math.round(at.distanceTo(f.basePos)));
 				nextWaveCheck = match.playTicks + 20 * 6;
 				return;
 			}
+			com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: NETHER Portal Breach failed: {}", err);
 		}
 		if (f.side == Side.NETHER && !portalNear(target, 70)) {
 			// piglins would turn zombified on a long march: they ride Striders (3 each), or stay home until a portal reaches out
