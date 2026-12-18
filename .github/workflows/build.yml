@@ -72,6 +72,8 @@ jobs:
       fail-fast: false
       matrix:
         seed: [42, 7, 1234]
+        # each run is a fresh random world: two per pairing halves the noise in the AI-vs-AI score
+        rep: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -92,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: selftest-log-${{ matrix.seed }}
+          name: selftest-log-${{ matrix.seed }}-${{ matrix.rep }}
           path: selftest.log
 
   duels:

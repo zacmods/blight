@@ -41,6 +41,17 @@ Workflow `.github/workflows/build.yml`:
   units trained, where units died, what killed them, zombified/recalled) and the `LVB AI: X wave N` lines. The verdict
   is the workflow's `grep -E ... | tail -150` over selftest.log: add new verdict line patterns to that grep. Each
   run is one random world per pairing, so judge balance over several runs, not one.
+- **duels** (v0.20, matrix pair hearth:blight, hearth:nether, nether:blight, ~35 min each): `./gradlew runDuel
+  -Plvb.duel=a:b` starts a match in `Match.duelMode` (no setup, AI or victory check; a smooth-stone platform at
+  `Match.DUEL_Y` 250 over the arena) and `Duels` runs every fighter vs every enemy fighter at `BUDGET` 1200 Starshard a
+  side (groups of `round(1200/cost)`), 16 at a time in cells 64 blocks apart, plus early/mid/late mixed armies
+  (`Duels.armies`, 2400 a side). Conditions: night on stone, plus day (Blight pairings), sculk (Blight home), netherrack
+  (Nether home), `light` (Hearth home: a `Territory.testLights` circle). Score = health-weighted Starshard still standing
+  per side, first minus second (-1..+1); lines `LVB DUEL <cond> A vs B | ... | score`, then `LVB DUEL ROW/COL` averages
+  and `LVB DUEL ARMY`. Healers are left out of the unit matrix (armies only). `/home/claude/tools/duels.py`-style
+  parsing: regex the score lines and average per unit and per condition. Judge units by their average against the
+  other roster AND the same-tier army results: melee can't hit flyers, so a flyer's unit average runs high.
+- **selftest** runs each seed twice (matrix `rep: [1, 2]`), so a push gives two AI matches per pairing.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
   steers the camera through ~20 scenes and saves PNGs via `Screenshot.grab(Minecraft, boolean)`. Results are
@@ -120,9 +131,12 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 18 2026)
 
-- **Version v0.19** (the Nether's music: music download 1.2.0, faction stingers/cues, Countdown once per match).
-  Latest passing run with Zac's jar: 50382653081 (v0.19; all three pairings pass; scores Hearth/Blight 2.24,
-  Blight/Nether 0.85, Hearth/Nether 1.15; single runs swing, v0.18's run gave 1.24 / 1.08 / 1.23 with the same AI).
+- **Version v0.20** (balance, measured: duel test, fixed kits, Portal Breach, rain vs the Blight, fight rules, stat
+  passes). Built and tested in run RUN_ID_V020 (see "History by version" for the numbers). Zac asked for this
+  ("take your time... develop out the gameplay mechanics"); he's still choosing names and hasn't played v0.20.
+- **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
+  and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
+  0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
   `e4e5b3bd-668a` (rev 87 after v0.19). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
@@ -136,14 +150,20 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   the Nether, and water isn't needed to win) and wants to dig into units/weapons/abilities before balancing. He no
   longer likes "Light vs Blight" as the game name; the Nether faction needs a name; Hearth/Blight may change too.
   Renaming the display name is cheap; changing the mod id `lightvsblight` would also rename the music jar's events.
+- **Decided with Zac (Dec 18):** kits stay fixed whoever you fight (only three sets to learn); each faction needs its
+  own strengths and weaknesses, all in balance. Built as: home ground + one power + one superweapon each.
 - **Decided with Zac:** three factions (Hearth = GDI/strong, Blight = Nod/many, Nether = Scrin/fierce), 1v1 in any
   pairing, no doctrines ever, Hero mode out, research on, Ember Glutton + Strider, portal frames relight, outposts
   talk/hire/loot/consume (v0.15 rework). Balance is his call after he plays; AI fixes (mistakes, not numbers) are fine.
-- **Open with Zac:** faction name for the Nether and the game's name; whether the Eclipse should drain Nether units;
+- **Open with Zac:** faction name for the Nether and the game's name (ideas given Dec 18: the Gilded, the Cinder, the
+  Maw, the Brand; Hearth/Hush/Gilded; game: Shardfall, Realmbreak, Embers & Echoes); whether the Eclipse should drain
+  Nether units (it does, kept for symmetry); whether the Rainstorm should come earlier (Redstone, the top level, while
+  Storm Call and Portal Breach come at the first upgrade);
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
+- **Known flakes:** a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+  runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
 ## History by version (oldest first)
@@ -256,6 +276,28 @@ tools/music/README.md for how it was found: four rounds with Zac). Code: `MusicD
 cue, falling back to the shared cues), no nightfall/daybreak cue for a Nether player, and `countdownUsed` (Countdown
 once per match: set when it starts; it used to be once per side and was never marked after a stall, so it chained).
 `MatchView` carries `enemySide` and `rainstorms` (`Match.rainstorms`). `refill` skips tracks the download lacks.
+
+v0.20 (balance, Dec 18 2026; Zac: keep kits fixed, three sets to learn, strengths and weaknesses in balance): a duel
+test (`Duels`, see the CI section) found the Nether winning almost every equal-cost fight (+0.4 vs both), Ghasts out
+of every archer's reach (13 up vs range 12: 3D distance), Witch packs healing each other forever, home ground worth
+~0.07, ranged infantry weak on every side, and the Siege Golem beating nearly everything. Rules added:
+`Unit.canHit/shootsUp/engageDistance` (melee can't hit a flyer more than 3 blocks up; ranged units, splash and flyers
+measure along the ground to a flyer; `Match.nearestEnemyUnit` and the ally/raider helpers skip what the unit can't
+hit), medics skip medics and `Unit.lastTreatedTick` (one treatment a second; the splash heal skips medics too),
+`Match.onHomeGround` + `HOME_DAMAGE` 1.2 (Hearth: `Territory.isHearthLit` = its own lights, held villages, rain; Blight:
+sculk out of light; Nether: netherrack out of water) and `Unit.HOME_HEAL` 2/s, Militia `SPEAR_BONUS` 1.5 vs
+`UnitType.isCavalry()`, Siege Golem `SIEGE_MIN_RANGE` 5 (kicks for 30% inside it). Kits: **Portal Breach** (Nether,
+`Tech.BREACH_*`, Fortress, `Match.portalBreach/tickBreaches/closeBreach`, `Building.breachUntil`; a PORTAL placed whole
+after a 4 s warning, always an active source in `Territory`, joins the network, closes after 45 s with no frame; the AI
+opens one 22 blocks short of its wave target when no portal is within 70; action `breach`, `MatchView.breachSeconds`,
+`CommanderScreen` Mode.BREACH) and the **Rainstorm vs the Blight** (`Territory.isLit` includes rain; the AI calls it on
+either enemy). Three stat rounds (README v0.20 line has the final numbers). Round-3 duel averages, first side
+(units / same-tier armies): Hearth-Blight night +0.02/+0.05, day +0.20/+0.34, creep -0.29/-0.74, Hearth light
++0.37/+0.49; Hearth-Nether night -0.14/+0.13, netherrack -0.46/-0.27, light -0.03/+0.39; Nether-Blight night
++0.21/-0.35, day +0.42/+0.19, creep -0.08/-0.65, netherrack +0.51/+0.39. AI matches over the rounds swung 0.5-1.7.
+Per-unit outliers left on purpose: Creeper ~-0.67 (a sapper, judged on buildings), Snow Golem +0.3 vs the Nether and
+-0.3 vs the Blight (the Hearth's anti-fire unit), Ghast and Blaze high unit averages (melee can't hit them).
+Not built: a buildings/towers duel (sappers, artillery vs walls), counter-aware AI production.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

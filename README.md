@@ -1,4 +1,4 @@
-# Light vs. Blight (v0.19)
+# Light vs. Blight (v0.20)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
@@ -155,6 +155,10 @@ and every Nether building must stand on netherrack. Nether units heal and speed 
   losing a portal shrinks the Nether's ground without starving the base, and a fallen portal leaves its obsidian frame:
   select it and **Relight** it (125 Starshard, 15 seconds). The enemy can smash the frame too.
 - **Water burns it:** water, Hearth Wells and the Rainstorm hurt Nether units every second. Day and night don't matter.
+- **Portal Breach** (v0.20, at the Great Portal, Fortress level): tear a portal open anywhere you can see. After a
+  4-second warning (the enemy hears it too) it stands for 45 seconds: it joins the portal network, so your army steps
+  straight through, and it spreads netherrack around itself, so piglins there stop turning. Then it closes and leaves
+  no frame. The enemy can smash it first. Every 4 minutes.
 - **Levels** at the Great Portal: Wastes, Fortress (800, needs a Bastion: Blazes, Wither Skeletons, Brutes), Soul Valley
   (1800, needs a Nether Fortress: Ghasts, the Wither Altar).
 - **Superweapon:** the Wither Altar calls the Wither down on a target: 20 seconds of withering skulls over a wide circle.
@@ -172,6 +176,9 @@ the **Well** (Stone level) holds back netherrack and puts out burning within 12 
 level, at the Town Hall) rains on a circle for 30 seconds every 4 minutes. A wooden (Wood level) Hearth base takes 50%
 more damage from Nether attacks: fire takes hold.
 
+**The Rainstorm against the Blight** (v0.20): rain counts as light for the Blight. It washes the creep back, the
+Blight fights at 70% strength under it, and its units get no creep healing there.
+
 **The Blight against the Nether:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
 Eclipse snuffs braziers and drains Nether units too.
 
@@ -182,6 +189,34 @@ Eclipse snuffs braziers and drains Nether units too.
 | In a word | Strong | Many | Fierce |
 | Wins by | Durability: walls, armour, daylight | Numbers: cheap swarms, night, healing on creep | Reach and burst: portals put it anywhere, fire and Ghasts hit hardest |
 | Loses by | Being slow and expensive | Daylight and light | Not lasting away from home: zombifying, water, needing its portals |
+
+### How fights work (v0.20)
+
+Each side keeps the same kit whoever it fights: a home ground, one power and one superweapon, all working on
+either enemy.
+
+| | Hearth | Blight | Nether |
+| --- | --- | --- | --- |
+| Home ground: +20% damage | Its own light (Town Hall, Lantern Towers, villages it holds) and its rain | Creep out of the light; units heal 2 a second there | Netherrack out of the water; units heal 2 a second there |
+| Power | Rainstorm (Redstone) | Storm Call (Caves) | Portal Breach (Fortress) |
+| Superweapon | Beacon Lance | Eclipse | Wither |
+
+- **Flyers:** melee units can't hit a flyer up in the air; a Phantom diving low is fair game. Bows, crossbows,
+  snowballs, potions, cannons and other flyers can. Every side has archers, so every side has anti-air.
+- **Medics** (Clerics, Witches) don't heal other medics, and a unit gets at most one treatment a second.
+- **Spears:** Militia do 50% more damage to cavalry and big beasts (Lancers, Camel Riders, Skeleton Horsemen,
+  Hoglins, Zoglins, Ravagers).
+- **Siege Golems** can't fire their cannon at anything within 5 blocks; up close they only kick.
+
+| Role | Hearth | Blight | Nether |
+| --- | --- | --- | --- |
+| Line infantry | Militia | Zombie | Piglin |
+| Ranged and anti-air | Crossbowman | Skeleton | Piglin Crossbow |
+| Cavalry | Lancer | Skeleton Horseman | Hoglin |
+| Heavies | Iron Golem, Camel Rider | Warden | Piglin Brute, Wither Skeleton |
+| Artillery and siege | Siege Golem | Creeper | Ghast |
+| Flyers | Ghast Airship (transport) | Phantom | Blaze, Ghast |
+| Support | Cleric, Engineer | Witch | none: heals on netherrack |
 
 ### Research (v0.17)
 
@@ -263,6 +298,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.20**: balance, measured. A new duel test in CI pits every fighter against every enemy fighter, and mixed armies against each other, at equal Starshard, by day and night, on neutral and home ground. Each side keeps one kit whoever it fights: the Nether gets a power, **Portal Breach** (a 45-second portal anywhere it can see), and the **Rainstorm** now works on the Blight too (rain counts as light). New fight rules: melee can't hit flyers but archers can, medics don't heal medics (a Witch pack healed itself forever), +20% damage on your own ground (creep, netherrack, the Hearth's light), Militia spears against cavalry, and the Siege Golem can't fire point-blank. Numbers: the Nether won almost every equal fight, so its units have less health (Piglin 28, Brute 80, Hoglin 58, Magma Cube 38, Wither Skeleton 75, Blaze 36, Ghast 100 with 20 damage) and its Piglins hit 5.5; ranged infantry hits harder and costs less (Crossbowman 110 with 35 health and 5 damage, Skeleton 80 with 5.5, Piglin Crossbow 90 with 6); Snow Golem 90 with 32 health and 2.5 damage, Siege Golem 27 damage, Lancer 275 with 80 health, Wolf 30 health, Skeleton Horseman 220 with 60 health and 5 damage, Spider 30, Enderman 60.
 - **v0.19**: the Nether's music (music download 1.2.0): 15 Nether tracks (11 day, one of them layered, and 4 night) shuffle with the rest of the score; the Nether gets its own start, victory and defeat stingers, Wither cues (your Wither ready, the enemy's Wither) and a Rainstorm warning, and no nightfall or daybreak cue. The superweapon countdown plays once per match instead of for each side and again after a stalled charge (it could run back to back). An older music download still works: tracks it lacks are skipped and the shared cues stand in.
 - **v0.18**: Clerics and Engineers mend for real (every second, more reach; Engineers repair golems on any order; medics tend the wounded on attack-moves; right-click your own unit to have them stay with it); villagers hold their trade so the roles can be told apart; hovering over a unit shows its name and health; villagers turned into zombies, and zombies rising at an infected village, are announced and shown. Magma cubes (fighters and Ember Gluttons) hop forward along their path instead of stalling in the air, so Gluttons deliver about twice as often; the Nether AI calls piglins and hoglins home before they turn zombified; every AI defends its harvesters near home. The Blight AI builds its army sooner: it keeps training while saving for Caves when outnumbered, grows creep at home when a Graveyard has no room, and takes enemy-held villages at night in strength instead of feeding small squads in by day.
 - **v0.17**: the Ember Glutton is the Nether's harvester and the Strider its transport; portals leave frames that can be relit, and Nether buildings hold their own netherrack, so losing portals no longer starves the base; research is back (26 upgrades across the three sides, Cleric Holy Water among them); Nether units hit harder ("fierce").
@@ -290,6 +326,8 @@ changes the music.
 
 Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
+Another job, **duels** (one per pairing, about 35 minutes), runs a headless server with `./gradlew runDuel -Plvb.duel=hearth:blight` (see `Duels.java`). Every fighter of one side meets every fighter of the other, each group bought with the same Starshard, sixteen fights at a time on a flat platform above the arena, plus early, mid and late mixed armies. Each pairing is fought at night and on each side's home ground (creep, netherrack, the Hearth's light), and by day when the Blight plays. Each fight scores from -1 (the second side won untouched) to +1 (the first side did); the log ends with a matrix and each unit's average.
+
 A third job, **screenshots**, starts a dedicated server and a real game client on a virtual display (software Vulkan), plays a skirmish with the AI on both sides, and has the client point the commander camera at a series of scenes (base, fields, forest canopy, night, battle, selections) and save a screenshot of each. The pictures and logs are pushed to the `screens` branch. It takes about 13 minutes, so it only runs when a commit message contains `[shots]` or when the workflow is started by hand with **screenshots** ticked.
 
 ## Known gaps
@@ -297,4 +335,4 @@ A third job, **screenshots**, starts a dedicated server and a real game client o
 - The screenshot run checks how things look but doesn't click. In its screenshots the selection brackets line up with the mobs, so clicks should land; if they don't on your setup, `[` and `]` in the commander view correct the FOV.
 - The fog's darkening is worked out on a flat plane at the ground height under the camera, so on steep hills its edge can sit a few blocks off.
 - Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
-- Balance is still a first pass; AI-vs-AI scores swing with the map.
+- Balance is measured by the duel test now, but only in fights; AI-vs-AI scores still swing with the map (two runs per pairing on every push).
