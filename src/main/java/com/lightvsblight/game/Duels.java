@@ -1,5 +1,7 @@
 package com.lightvsblight.game;
 
+import com.lightvsblight.LightVsBlight;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
