@@ -497,7 +497,9 @@ public final class MatchManager {
 			medicTeam.clear();
 			Vec3 at = hearth.basePos.add(-10, 0, 10);
 			UnitType[] kinds = {UnitType.IRON_GOLEM, UnitType.MILITIA, UnitType.ENGINEER, UnitType.CLERIC};
-			Vec3[] spots = {at, at.add(2, 0, 0), at.add(-5, 0, 5), at.add(7, 0, 5)};
+			// the Engineer starts within its repair reach of the golem (6 blocks): this checks the repair, not a walk
+			// that the AI's walls or buildings can block on some maps
+			Vec3[] spots = {at, at.add(2, 0, 0), at.add(-3, 0, 3), at.add(7, 0, 5)};
 			for (int i = 0; i < kinds.length; i++) {
 				Unit u = m.spawnUnit(hearth, kinds[i], spots[i]);
 				if (u == null) continue;

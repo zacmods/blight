@@ -162,7 +162,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+- **Known flakes:** a test Cave Spider once caught in spruce leaves (seed 1234, natural forests, v0.20); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
