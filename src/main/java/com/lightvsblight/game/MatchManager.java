@@ -856,7 +856,13 @@ public final class MatchManager {
 			if (hearth != null)
 			for (int i = 0; i < 2; i++) {
 				Unit p = m.spawnUnit(hearth, UnitType.MILITIA, testShip != null ? testShip.pos().add(i * 2 - 1, 0, 2) : hb.add(-6 + i * 2, 0, -3));
-				if (p != null) testPassengers.add(p);
+				if (p == null) continue;
+				if (testShip != null) {
+					// spawning on rough ground can move them to open ground further than the airship loads from (10 blocks)
+					double px = testShip.pos().x + i * 2 - 1, pz = testShip.pos().z + 2;
+					p.mob.teleportTo(px, m.surfaceY((int) Math.floor(px), (int) Math.floor(pz)), pz);
+				}
+				testPassengers.add(p);
 			}
 			if (testShip != null) {
 				int n = testShip.loadNearby(testPassengers);
