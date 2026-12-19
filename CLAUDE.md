@@ -132,13 +132,14 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 ## Start here (current state, Dec 18 2026)
 
 - **Version v0.20** (balance, measured: duel test, fixed kits, Portal Breach, rain vs the Blight, fight rules, stat
-  passes). Built and tested in run RUN_ID_V020 (see "History by version" for the numbers). Zac asked for this
+  passes). Zac's jar: run 50414213554 (all six AI matches pass; AI-vs-AI medians over the 7-8
+  matches on the final numbers: Hearth/Blight 0.96, Hearth/Nether 1.24, Blight/Nether 0.82, single matches 0.44-2.43). Zac asked for this
   ("take your time... develop out the gameplay mechanics"); he's still choosing names and hasn't played v0.20.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 87 after v0.19). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 94 after v0.20; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -295,7 +296,11 @@ either enemy). Three stat rounds (README v0.20 line has the final numbers). Roun
 (units / same-tier armies): Hearth-Blight night +0.02/+0.05, day +0.20/+0.34, creep -0.29/-0.74, Hearth light
 +0.37/+0.49; Hearth-Nether night -0.14/+0.13, netherrack -0.46/-0.27, light -0.03/+0.39; Nether-Blight night
 +0.21/-0.35, day +0.42/+0.19, creep -0.08/-0.65, netherrack +0.51/+0.39. AI matches over the rounds swung 0.5-1.7.
-Per-unit outliers left on purpose: Creeper ~-0.67 (a sapper, judged on buildings), Snow Golem +0.3 vs the Nether and
+Late fixes: idle Engineers mend a hurt golem before a damaged building; the medic check starts the Engineer inside its
+reach and the airship check sets its passengers beside the ship (both failed on some maps). A second duel run on the
+same numbers matched round 3 within about 0.1. AI matches show a loop (Hearth beats Nether, Nether beats Blight, Blight
+beats Hearth) with medians inside 0.67-1.5; the Hearth AI's first wave is padded by den wolves and village volunteers
+(only the Hearth tames dens: an open question for Zac). Per-unit outliers left on purpose: Creeper ~-0.67 (a sapper, judged on buildings), Snow Golem +0.3 vs the Nether and
 -0.3 vs the Blight (the Hearth's anti-fire unit), Ghast and Blaze high unit averages (melee can't hit them).
 Not built: a buildings/towers duel (sappers, artillery vs walls), counter-aware AI production.
 
