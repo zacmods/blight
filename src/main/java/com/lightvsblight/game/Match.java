@@ -2149,15 +2149,15 @@ public class Match {
 			if (!u.alive()) continue;
 			units.merge(u.type, 1, Integer::sum);
 			if (u.type.role == UnitType.Role.HARVESTER) {
-				harvesters.append(String.format(" [%s carry=%d field=%s crystal=%d at %d,%d,%d]", u.order, u.carry,
+				harvesters.append(String.format(" [%s carry=%d field=%s crystal=%d at %d,%d,%d %s]", u.order, u.carry,
 						u.harvestTarget == null ? "-" : String.valueOf(u.harvestTarget.index), u.harvestIndex,
-						(int) u.pos().x, (int) u.pos().y, (int) u.pos().z));
+						(int) u.pos().x - x0, (int) u.pos().y, (int) u.pos().z - z0, u.pathDiag()));
 			}
 		}
 		java.util.Map<BuildingType, Integer> blds = new java.util.EnumMap<>(BuildingType.class);
 		for (Building b : f.buildings) if (!b.destroyed) blds.merge(b.type, 1, Integer::sum);
 		LightVsBlight.LOGGER.info("LVB STATUS t={}s {} shards={} units={} buildings={}{}", playTicks / 20, f.side, f.shards, units, blds,
-				harvesters.length() > 0 ? "\n  harvesters:" + harvesters : "");
+				harvesters.length() > 0 ? " | harvesters:" + harvesters : "");
 	}
 
 	private void onBuildingComplete(Building b) {

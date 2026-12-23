@@ -45,6 +45,21 @@ public final class FullGame {
 			server.tickRateManager().setTickRate(RATE);
 			wallStart = System.nanoTime();
 			LightVsBlight.LOGGER.info("LVB FULL: {} started, up to {} minutes of game time at up to {} ticks a second", m.settings.summary(), MAX_MINUTES, RATE);
+			// the map: where the bases and fields are (arena coordinates), and how far each field is from each base
+			for (Side side : m.settings.sides()) {
+				Faction f = m.faction(side);
+				if (f != null && f.basePos != null) LightVsBlight.LOGGER.info("LVB FULL MAP {} base at {},{}", side, (int) f.basePos.x - m.x0, (int) f.basePos.z - m.z0);
+			}
+			for (StarshardField field : m.fields) {
+				StringBuilder d = new StringBuilder();
+				for (Side side : m.settings.sides()) {
+					Faction f = m.faction(side);
+					if (f == null || f.basePos == null) continue;
+					d.append(' ').append(side).append(' ').append(Math.round(Math.hypot(field.core.getX() - f.basePos.x, field.core.getZ() - f.basePos.z)));
+				}
+				LightVsBlight.LOGGER.info("LVB FULL MAP field {} at {},{} ({} crystals), blocks from base:{}", field.index, field.core.getX() - m.x0,
+						field.core.getZ() - m.z0, field.crystals.size(), d);
+			}
 		}
 		if (m.phase == Match.Phase.PLAYING && m.playTicks > 0 && m.playTicks % 1200 == 0) minute(m);
 		boolean over = m.phase == Match.Phase.ENDING || m.phase == Match.Phase.DONE;
