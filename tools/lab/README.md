@@ -1,0 +1,40 @@
+# Balance lab
+
+Plays many whole AI-vs-AI games with one rule or number changed, so a change can be judged on win rates.
+
+## Run a batch
+
+    gh workflow run lab.yml -R zacmods/blight --ref main -f seeds='[1,2,3]' -f games=8 \
+      -f variants='[{"name":"base","tune":""},{"name":"nether115","tune":"NETHER.in=1.15"}]'
+
+One job per variant and seed. Each job plays all three pairings side by side, `games` games each. A seed gives the same
+maps to every variant. Games run at 10-20 times real time; 12-15 jobs take about 40-60 minutes. Always include a
+control on the same build.
+
+    python3 tools/lab/lab.py fetch RUN_ID DIR
+    python3 tools/lab/lab.py table DIR [DIR ...]
+    python3 tools/lab/lab.py trades DIR [VARIANT]
+
+`table`: win rates per pairing, length, comebacks (the winner's score was once under 75% of the enemy's after minute 5),
+peak army, and tilt (average distance of the three win rates from 50%). `trades`: Starshard killed per Starshard lost,
+by unit. Games under 4 minutes are left out as bad maps (this also hides real rushes: check the count).
+
+## How far to trust a number
+
+24 games a pairing (3 seeds x 8) has a standard error of about 10 points, so 50% and 65% can't be told apart. Use it to
+throw ideas out. If you try many variants, the best one is partly lucky: confirm it on **new seeds** with its own
+control before shipping (48+ games a pairing, about 7 points). The AI plays both sides, so this measures the AI's use
+of a kit, not a person's.
+
+## Knobs (`-Dlvb.tune=key=value,...`; empty means the shipped game)
+
+| Key | Meaning |
+| --- | --- |
+| `UNIT.cost/hp/dmg/time`, `SIDE.cost/...`, `units.cost/...` | multipliers for one unit, one side, everyone |
+| `NAME.cost/hp/dmg`, `SIDE.bld.*`, `bld.cost/hp`, `tower.dmg` | the same for buildings |
+| `tower.level` | tower damage growth per tech level (0.25 = +25% a level) |
+| `taps.in`, `harvest.in`, `creep.in`, `village.in`, `SIDE.in`, ... | income multipliers by source or side |
+| `bounty.all`, `salvage`, `siege`, `home.dmg`, `creep.cap` | fight and economy rules |
+| `zombify.extra`, `zombify.rage` | extra seconds before turning; 1 = the clock stops while they fight (tried, no effect) |
+| `glutton.carry` | crystals a trip (8) |
+| `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |

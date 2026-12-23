@@ -909,8 +909,8 @@ public class Unit {
 
 	// ------------------------------------------------------------ movement
 
-	/** Battle rage: a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
-	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 1f) > 0;
+	/** Lab option, off (no measurable effect over 288 games): a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
+	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;
 	private int lastStrikeTick = -1000;
 
 	/** Hit something, or was hit, in the last 5 seconds. */
