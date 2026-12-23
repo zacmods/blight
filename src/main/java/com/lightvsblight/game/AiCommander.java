@@ -29,8 +29,8 @@ public class AiCommander {
 
 	private static final BuildingType[] HEARTH_ORDER = {
 			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR,
-			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.GENERATOR, BuildingType.STABLES,
-			BuildingType.LANTERN_TOWER, BuildingType.GHAST_DOCK, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
+			BuildingType.LANTERN_TOWER, BuildingType.PYLON, BuildingType.GOLEM_FORGE, BuildingType.DEPOT, BuildingType.GENERATOR, BuildingType.STABLES,
+			BuildingType.LANTERN_TOWER, BuildingType.GHAST_DOCK, BuildingType.GENERATOR, BuildingType.BEACON_LANCE,
 			BuildingType.LANTERN_TOWER, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.LANTERN_TOWER};
 
 	private static final BuildingType[] BLIGHT_ORDER = {
@@ -462,6 +462,14 @@ public class AiCommander {
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
 		if (homeNode && f.side == Side.BLIGHT && f.count(BuildingType.HEART_NODE) < 18 && !match.territory.stillSpreading(f)) return BuildingType.HEART_NODE;
 		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : f.side == Side.NETHER ? NETHER_ORDER : BLIGHT_ORDER;
+		// the superweapon comes as soon as the top level allows it (full games: it used to wait behind a dozen
+		// towers and generators and arrived at 30-45 minutes, or never)
+		if (difficulty.superweapon) {
+			for (BuildingType t : order) {
+				if (t.isSuperweapon() && f.count(t) == 0 && f.level >= Tech.level(t) && f.canBuild(t)
+						&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) return t;
+			}
+		}
 		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
 			// against fire: every other Lantern Tower becomes a Well
 			order = order.clone();
@@ -683,7 +691,7 @@ public class AiCommander {
 		for (Building b : f.buildings) {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
 			for (Research r : Research.at(b.type)) {
-				if (f.research.contains(r) || f.level < r.level || f.shards <= r.cost + 600) continue;
+				if (f.research.contains(r) || f.level < r.level || f.shards < r.cost + 50) continue;
 				if (levelDue() && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
@@ -697,12 +705,28 @@ public class AiCommander {
 		}
 	}
 
+	/** The cheapest research one of our idle buildings could start now, or null. */
+	private Research nextResearch() {
+		Research best = null;
+		for (Building b : f.buildings) {
+			if (!b.complete || b.destroyed || b.researching != null) continue;
+			for (Research r : Research.at(b.type)) {
+				if (f.research.contains(r) || f.level < r.level) continue;
+				boolean busy = false;
+				for (Building o : f.buildings) busy |= o.researching == r;
+				if (!busy && (best == null || r.cost < best.cost)) best = r;
+			}
+		}
+		return best;
+	}
+
 	private void manageProduction() {
 		// harvesters first
 		if (f.side == Side.HEARTH) {
 			int depots = f.count(BuildingType.DEPOT);
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
-			if (depots > 0 && golems < Math.min(6, depots * 2 + 1)) queue(UnitType.COPPER_GOLEM);
+			// three golems a depot (up to 8): with two a depot the Hearth ran its whole game on 3-4 and earned least
+			if (depots > 0 && golems < Math.min(8, depots * 3 + 1)) queue(UnitType.COPPER_GOLEM);
 			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		if (f.side == Side.NETHER) {
@@ -722,7 +746,13 @@ public class AiCommander {
 			if (next != null) reserve = next.cost;
 		}
 		// save for the level only while the army can hold: an army much smaller than the enemy's keeps training
-		if (levelDue() && army >= Math.max(6, enemyArmy() * 0.6)) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
+		boolean holding = army >= Math.max(6, enemyArmy() * 0.6);
+		if (levelDue() && holding) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
+		// and likewise for the next research (full games: needing 600 spare, the Hearth AI researched nothing in most games)
+		else if (holding) {
+			Research r = nextResearch();
+			if (r != null) reserve = Math.max(reserve, r.cost);
+		}
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
@@ -743,7 +773,11 @@ public class AiCommander {
 				case WARDEN -> 2;
 				default -> 1;
 			};
-			if (t == UnitType.SNOW_GOLEM && f.enemy() != null && f.enemy().side == Side.NETHER) weight += 3; // snowballs against fire
+			if (t == UnitType.SNOW_GOLEM) {
+				// snowballs are for fire: against the others they lose almost every fight (duels), so only a few
+				if (f.enemy() != null && f.enemy().side == Side.NETHER) weight += 3;
+				else if (f.countUnits(UnitType.SNOW_GOLEM) >= 2) continue;
+			}
 			if (t == UnitType.CLERIC && f.countUnits(UnitType.CLERIC) >= 3) continue;
 			if (t == UnitType.ENGINEER && f.countUnits(UnitType.ENGINEER) >= 2) continue;
 			if (t == UnitType.WITCH && f.countUnits(UnitType.WITCH) >= 3) continue;
