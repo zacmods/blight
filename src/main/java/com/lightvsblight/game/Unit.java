@@ -1057,6 +1057,47 @@ public class Unit {
 		return Math.hypot(c[0] + 0.5 - p.x, c[1] + 0.5 - p.z);
 	}
 
+	/**
+	 * Harvest stalls (full games): what stands around a harvester that can't get anywhere. Its feet, the block below
+	 * and above, the walk survey against the real ground in the 5x5 around it, and the survey along the line to its
+	 * next route waypoint (s = survey height, g = real ground, r = reachable in the survey).
+	 */
+	public String stallDiag() {
+		BlockPos p = mob.blockPosition();
+		StringBuilder sb = new StringBuilder();
+		sb.append(type).append(" at ").append(p.getX() - match.x0).append(',').append(p.getY()).append(',').append(p.getZ() - match.z0)
+				.append(" feet=").append(level().getBlockState(p).getBlock().getDescriptionId().replace("block.minecraft.", ""))
+				.append(" below=").append(level().getBlockState(p.below()).getBlock().getDescriptionId().replace("block.minecraft.", ""))
+				.append(" head=").append(level().getBlockState(p.above()).getBlock().getDescriptionId().replace("block.minecraft.", ""))
+				.append(" water=").append(mob.isInWater()).append(' ').append(pathDiag());
+		WalkMap w = match.walk;
+		if (w == null) return sb.toString();
+		sb.append(" | around (survey/ground):");
+		for (int dz = -2; dz <= 2; dz++) {
+			sb.append(' ');
+			for (int dx = -2; dx <= 2; dx++) {
+				int x = p.getX() + dx, z = p.getZ() + dz;
+				sb.append(w.reachable(x, z) ? "" : "!").append(w.height(x, z)).append('/').append(match.groundBlockY(x, z)).append(dx < 2 ? "," : "");
+			}
+			sb.append(';');
+		}
+		Vec3 next = route != null && routeIdx < route.size() ? new Vec3(route.get(routeIdx)[0] + 0.5, 0, route.get(routeIdx)[1] + 0.5) : pathGoal;
+		if (next != null) {
+			sb.append(" | to ").append((int) next.x - match.x0).append(',').append((int) next.z - match.z0).append(":");
+			double dx = next.x - pos().x, dz = next.z - pos().z, len = Math.hypot(dx, dz);
+			int steps = (int) Math.min(12, Math.max(1, len / 2));
+			for (int i = 1; i <= steps; i++) {
+				int x = (int) Math.floor(pos().x + dx * i / steps), z = (int) Math.floor(pos().z + dz * i / steps);
+				sb.append(" s").append(w.height(x, z)).append("g").append(match.groundBlockY(x, z)).append(w.reachable(x, z) ? "" : "!");
+			}
+		}
+		if (route != null) {
+			sb.append(" | route");
+			for (int[] r : route) sb.append(' ').append(r[0] - match.x0).append(',').append(r[1] - match.z0);
+		}
+		return sb.toString();
+	}
+
 	/** Test runs: where this unit is trying to walk and how that's going. */
 	public String pathDiag() {
 		Vec3 g = pathGoal;

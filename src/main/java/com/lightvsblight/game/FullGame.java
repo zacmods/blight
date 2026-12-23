@@ -62,12 +62,33 @@ public final class FullGame {
 			}
 		}
 		if (m.phase == Match.Phase.PLAYING && m.playTicks > 0 && m.playTicks % 1200 == 0) minute(m);
+		if (m.phase == Match.Phase.PLAYING && (m.playTicks == 20 * 180 || m.playTicks == 20 * 360)) stalls(m);
 		boolean over = m.phase == Match.Phase.ENDING || m.phase == Match.Phase.DONE;
 		if (over || m.playTicks >= MAX_MINUTES * 1200) {
 			done = true;
 			report(m, over);
 			LightVsBlight.LOGGER.info("LVB FULL DONE");
 			server.halt(false);
+		}
+	}
+
+	/** A side whose harvesters haven't delivered anything after 3 (or 6) minutes: dump where each one is stuck. */
+	private static void stalls(Match m) {
+		for (Side side : m.settings.sides()) {
+			Faction f = m.faction(side);
+			if (f == null || f.deliveries > 0) continue;
+			int n = 0;
+			for (Unit u : f.units) {
+				if (!u.alive() || u.type.role != UnitType.Role.HARVESTER) continue;
+				n++;
+				LightVsBlight.LOGGER.info("LVB FULL STALL t={}s {} no deliveries yet: {}", m.playTicks / 20, side, u.stallDiag());
+			}
+			if (n > 0) {
+				Building depot = null;
+				for (Building b : f.buildings) if (!b.destroyed && b.type.isDepot()) depot = b;
+				LightVsBlight.LOGGER.info("LVB FULL STALL {} depot {}", side,
+						depot == null ? "none" : depot.type + " at " + ((int) depot.center().x - m.x0) + "," + ((int) depot.center().z - m.z0));
+			}
 		}
 	}
 
