@@ -524,6 +524,7 @@ public class Unit {
 	}
 
 	private void strike(Vec3 aim) {
+		lastStrikeTick = match.tick;
 		ServerLevel level = level();
 		float dmg = type.damage * match.damageMultiplier(this);
 		Vec3 eye = match.shotOrigin(mob);
@@ -907,6 +908,15 @@ public class Unit {
 	}
 
 	// ------------------------------------------------------------ movement
+
+	/** Battle rage: a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
+	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;
+	private int lastStrikeTick = -1000;
+
+	/** Hit something, or was hit, in the last 5 seconds. */
+	public boolean inBattle() {
+		return match.tick - lastStrikeTick < 100 || match.tick - lastHurtTick < 100;
+	}
 
 	/** Ticks this piglin or hoglin has spent off netherrack (it turns zombified at Tech.ZOMBIFY_SECONDS). */
 	public int offRackTicks;
@@ -1504,7 +1514,7 @@ public class Unit {
 			if (type.zombifies() && faction.constructionYard() != null) {
 				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
 				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
-				else offRackTicks += 20;
+				else if (!(BATTLE_RAGE && inBattle())) offRackTicks += 20;
 				int limit = zombifyLimit();
 				if (offRackTicks >= limit) {
 					match.zombify(this);
