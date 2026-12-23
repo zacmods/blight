@@ -876,6 +876,7 @@ public class Match {
 		if (type.scale() != 1.0) setAttr(mob, Attributes.SCALE, type.scale());
 		mob.setHealth(type.maxHp);
 		stripAi(mob);
+		mob.getNavigation().setCanFloat(true); // plan walks over water, not along the bottom (Unit.tick swims)
 		level.addFreshEntity(mob);
 		Unit u = new Unit(mob, type, f, this);
 		f.units.add(u);

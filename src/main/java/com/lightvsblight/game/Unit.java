@@ -222,6 +222,8 @@ public class Unit {
 		if (supportCooldown > 0) supportCooldown--;
 		if (repathTimer > 0) repathTimer--;
 		if ((match.tick + mob.getId()) % 20 == 0 && climbOut()) return;
+		// swim: with the vanilla goals stripped these mobs sank, walked the lake bed or drowned
+		if (mob.isInWater() && !type.isFlyer() && mob.getFluidHeight(net.minecraft.tags.FluidTags.WATER) > mob.getFluidJumpThreshold()) mob.getJumpControl().jump();
 		if (scanTimer > 0) scanTimer--;
 
 		if (fuse >= 0) {
@@ -696,7 +698,7 @@ public class Unit {
 
 	/** Crystals a harvester takes home in one trip: a Glutton swallows more than a golem carries. */
 	public int carryMax() {
-		if (type == UnitType.EMBER_GLUTTON) return 8;
+		if (type == UnitType.EMBER_GLUTTON) return (int) Tune.f("glutton.carry", 8f);
 		return faction.research.contains(Research.COPPER_CARTS) ? CARRY_MAX + 1 : CARRY_MAX;
 	}
 

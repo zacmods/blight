@@ -124,7 +124,7 @@ def trades(dirs, variant=None):
         for foe in ("HEARTH", "BLIGHT", "NETHER"):
             if foe == s: continue
             k, l = kv[(s, u, foe)], lost[(s, u, foe)] * c
-            row.append(f"vs {foe[0]} {k / l if l else 0:5.2f} (trained {trained[(s, u, foe)] / max(1, n / 3):4.1f}/game)")
+            row.append(f"vs {foe[0]} {f'{k / l:5.2f}' if l else ('  inf' if k else '    -')} (trained {trained[(s, u, foe)] / max(1, n / 3):4.1f}/game)")
         L = sum(lost[(s, u, f)] for f in ("HEARTH", "BLIGHT", "NETHER")) * c
         R = sum(razed[(s, u, f)] for f in ("HEARTH", "BLIGHT", "NETHER"))
         print(f"{s:7}{u:18} {c:5} | " + " | ".join(row) + f" | razed {R / L if L else 0:5.1f}" + (f" | tower kills {sum(kv[(s, u, f)] for f in ('HEARTH', 'BLIGHT', 'NETHER')) / max(1, n):.0f}/game" if u == "TOWER" else ""))
