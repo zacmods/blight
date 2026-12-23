@@ -52,6 +52,16 @@ Workflow `.github/workflows/build.yml`:
   parsing: regex the score lines and average per unit and per condition. Judge units by their average against the
   other roster AND the same-tier army results: melee can't hit flyers, so a flyer's unit average runs high.
 - **selftest** runs each seed twice (matrix `rep: [1, 2]`), so a push gives two AI matches per pairing.
+- **Full games** (v0.21, separate workflow `fullgame.yml`, own concurrency group so pushes don't cancel it): start with
+  `gh workflow run fullgame.yml -R zacmods/blight --ref main -f reps='[1, 2, 3]'` (inputs pairs, reps, minutes,
+  difficulty). `./gradlew runFullgame -Plvb.full=a:b` plays a whole AI-vs-AI match on the default settings (`FullGame`;
+  `MatchManager.DIAG` is on) at up to 100 ticks/s (~5x real time on CI, a 40-minute game takes ~8 min) until a base falls
+  or 150 game minutes. A batch of 9 takes ~12-15 min. Logs: `LVB FULL MAP` (bases, fields, distances), `LVB FULL t=Nm`
+  per side per minute (level, shards, earned, army and mix, harvesters, buildings, walls, research, super charge, pop,
+  losses, score), `LVB EVENT` (`Match.event`: levels, research, superweapons and their target, powers, buildings lost),
+  `LVB STATUS` (with each harvester's `pathDiag`), AI waves, then `LVB FULL RESULT` / `LVB FULL END` (levels, research,
+  income by source, spending, trained, losses). Parse with a script like /home/claude/tools/full.py (regex the FULL lines).
+  Judge over many games: one game is one random map, and maps matter (lakes and rough ground slow the Nether's Gluttons).
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
   steers the camera through ~20 scenes and saves PNGs via `Screenshot.grab(Minecraft, boolean)`. Results are
@@ -131,10 +141,10 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 18 2026)
 
-- **Version v0.20** (balance, measured: duel test, fixed kits, Portal Breach, rain vs the Blight, fight rules, stat
-  passes). Zac's jar: run 50414213554 (all six AI matches pass; AI-vs-AI medians over the 7-8
-  matches on the final numbers: Hearth/Blight 0.96, Hearth/Nether 1.24, Blight/Nether 0.82, single matches 0.44-2.43). Zac asked for this
-  ("take your time... develop out the gameplay mechanics"); he's still choosing names and hasn't played v0.20.
+- **Version v0.21** (Dec 23 2026; Zac: "you should play a whole game. Multiple of them"): full-game CI workflow and the
+  AI fixes it showed (see History). Zac's jar: run 51260504273 (all six self-tests pass). Full games on that code: see
+  History v0.21 for the tallies. He hasn't played v0.20 or v0.21 yet; v0.20 was the balance pass (duel test, fixed
+  kits, Portal Breach, rain vs the Blight, fight rules).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
@@ -303,6 +313,24 @@ beats Hearth) with medians inside 0.67-1.5; the Hearth AI's first wave is padded
 (only the Hearth tames dens: an open question for Zac). Per-unit outliers left on purpose: Creeper ~-0.67 (a sapper, judged on buildings), Snow Golem +0.3 vs the Nether and
 -0.3 vs the Blight (the Hearth's anti-fire unit), Ghast and Blaze high unit averages (melee can't hit them).
 Not built: a buildings/towers duel (sappers, artillery vs walls), counter-aware AI production.
+
+v0.21 (full games, Dec 23 2026): `FullGame` + `fullgame.yml` (see the CI section), `Match.event` timeline, map and
+harvester walk state in the logs (`logStatus` keeps harvesters on the status line, with `pathDiag`). First 6 games
+(v0.20 AI): every game a rout at 20-52 minutes, decided by the AI's economy: the Hearth AI earned half (3-4 harvesters
+all game: two a depot, its second depot 12th in the order), researched nothing in 3 of 4 games (research needed 600
+spare), superweapons came at 30-45 minutes or never (14th in the build orders), the Hearth trained 10-25 Snow Golems
+against the Blight, the Blight's Taps snowballed from ~12 minutes. AI fixes (all in `AiCommander`): research reserve
+like the level reserve (`nextResearch`, only while the army holds; starts with 50 spare), Hearth golems
+`min(8, depots*3+1)` and the second Depot 8th, the superweapon first in `nextBuilding` once its level allows, Snow Golems
+capped at 2 unless the enemy is the Nether, every depot after the first by the nearest field (`findSpot`: DEPOT and
+BASTION_VAULT with count >= 1; the old check started at the third), the Nether's second Bastion Vault 7th, the
+Blight's Eclipse cast over its own wave (`waveFront`, held until a wave is within 60 of an enemy building; it had hit
+the same Golem Forge four times). Tallies (wins): batches 2-4 (27 games, AI improving between them): Blight 11, Hearth
+10, Nether 6, average 33 min; batch 4 alone (final code): Nether 4, Blight 3, Hearth 2. In between, the Nether fell to
+2 wins in 12 because its Gluttons stripped the 14-crystal home field and hauled from the central Motherlode 90-110
+blocks over rough ground (stuck counts in the hundreds); the field-side vault fixed most of it. Seen, not changed:
+armies stay small (peak 47-85 units for both sides; pop cap 100 each is never near), units die as fast as income
+replaces them; Nether units zombify a lot (20-80 a game); server ticks average <0.3 ms with spikes of 30-60 ms.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
