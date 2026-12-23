@@ -142,7 +142,8 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 ## Start here (current state, Dec 18 2026)
 
 - **Version v0.21** (Dec 23 2026; Zac: "you should play a whole game. Multiple of them"): full-game CI workflow and the
-  AI fixes it showed (see History). Zac's jar: run 51260504273 (all six self-tests pass). Full games on that code: see
+  AI fixes it showed (see History). Zac's jar: run 51265476366 (build passed; same AI as 51260504273, whose six
+  self-tests passed, plus the stall dump). Full games on that code: see
   History v0.21 for the tallies. He hasn't played v0.20 or v0.21 yet; v0.20 was the balance pass (duel test, fixed
   kits, Portal Breach, rain vs the Blight, fight rules).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
@@ -173,7 +174,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** a test Cave Spider once caught in spruce leaves (seed 1234, natural forests, v0.20); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7); a test Cave Spider once caught in spruce leaves (seed 1234, natural forests, v0.20); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
@@ -326,7 +327,13 @@ capped at 2 unless the enemy is the Nether, every depot after the first by the n
 BASTION_VAULT with count >= 1; the old check started at the third), the Nether's second Bastion Vault 7th, the
 Blight's Eclipse cast over its own wave (`waveFront`, held until a wave is within 60 of an enemy building; it had hit
 the same Golem Forge four times). Tallies (wins): batches 2-4 (27 games, AI improving between them): Blight 11, Hearth
-10, Nether 6, average 33 min; batch 4 alone (final code): Nether 4, Blight 3, Hearth 2. In between, the Nether fell to
+10, Nether 6, average 33 min. On the final v0.21 AI (batches 4-6, 30 games): Blight-Nether 6-4 (avg 39 min, 25-55),
+Blight-Hearth 7-3 (avg 22 min, 11-33), Hearth-Nether 7-3 (avg 37 min, 23-49). Hearth-Blight is a race: if the Hearth's
+first daytime wave (~5 min, 16-18 units) breaks the Blight's first Taps and nodes, the Blight never earns (Hearth wins
+at 12-15 min); if not, the Taps out-earn the Hearth's harvest by 20-40% from ~10 minutes and the Blight wins. One
+game ended at 11 min because the Hearth's 4 golems never delivered (stuck at the first waypoint of a route to the
+only near field; one fell to y=36): `LVB FULL STALL` now dumps such stalls at 3 and 6 minutes; none seen in 12 more
+games. 54 full games played in all. In between, the Nether fell to
 2 wins in 12 because its Gluttons stripped the 14-crystal home field and hauled from the central Motherlode 90-110
 blocks over rough ground (stuck counts in the hundreds); the field-side vault fixed most of it. Seen, not changed:
 armies stay small (peak 47-85 units for both sides; pop cap 100 each is never near), units die as fast as income
