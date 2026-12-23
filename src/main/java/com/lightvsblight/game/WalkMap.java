@@ -15,6 +15,8 @@ public class WalkMap {
 	private final int size;
 	private final int[] height;
 	private final int[] comp;
+	/** Water two blocks deep or more: these mobs don't swim, they sink, so planned walks go around it when they can. */
+	private final boolean[] deep;
 	/** Dry ground (no water on top). */
 	private final boolean[] dry;
 	private int mainComp = -1;
@@ -30,6 +32,7 @@ public class WalkMap {
 		this.height = new int[size * size];
 		this.comp = new int[size * size];
 		this.dry = new boolean[size * size];
+		this.deep = new boolean[size * size];
 		this.built = new byte[size * size];
 		this.nearBuilt = new byte[size * size];
 	}
@@ -59,6 +62,7 @@ public class WalkMap {
 				height[x * size + z] = lava ? Integer.MIN_VALUE / 2 + x * 7 + z * 13 : y;
 				dry[x * size + z] = !lava && match.level.getFluidState(new BlockPos(wx, y, wz)).isEmpty()
 						&& match.level.getFluidState(new BlockPos(wx, y + 1, wz)).isEmpty();
+				deep[x * size + z] = !match.level.getFluidState(new BlockPos(wx, y, wz)).isEmpty() && !match.level.getFluidState(new BlockPos(wx, y - 1, wz)).isEmpty();
 			}
 		}
 		java.util.Arrays.fill(comp, -1);
@@ -235,7 +239,7 @@ public class WalkMap {
 			double t = i / (double) steps;
 			int x = (int) Math.floor(ax + (bx - ax) * t), z = (int) Math.floor(az + (bz - az) * t);
 			if (x == lastX && z == lastZ) continue;
-			if (!free(x, z) || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
+			if (!free(x, z) || deep[idx(x, z)] || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
 			if (wide && i > 2 && i < steps - 2 && (!open[idx(x, z)] || nearBuilt[idx(x, z)] > 0)) return false;
 			lastX = x;
 			lastZ = z;
@@ -278,13 +282,14 @@ public class WalkMap {
 	 * side, except within 4 blocks of the start and the goal. Falls back to an ordinary route if no wide one exists.
 	 */
 	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing, boolean wide) {
-		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide, true);
-		if (r == null && wide) r = search(ax, az, bx, bz, spacing, false, true);
+		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide, true, true);
+		if (r == null && wide) r = search(ax, az, bx, bz, spacing, false, true, true);
+		if (r == null) r = search(ax, az, bx, bz, spacing, false, true, false); // only a way through water
 		// walled in: head for the goal anyway; whoever gets stopped by a wall attacks it (Unit.fight)
-		return r == null ? search(ax, az, bx, bz, spacing, false, false) : r;
+		return r == null ? search(ax, az, bx, bz, spacing, false, false, false) : r;
 	}
 
-	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings) {
+	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings, boolean aroundWater) {
 		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
 		if (start < 0 || goal < 0) return null;
 		int n = size * size;
@@ -308,6 +313,7 @@ public class WalkMap {
 				int nb = nx * size + nz;
 				if (routeSeen[nb] == stamp || comp[nb] != mainComp || Math.abs(height[nb] - height[c]) > 1) continue;
 				if (aroundBuildings && built[nb] > 0) continue;
+				if (aroundWater && deep[nb] && !deep[start]) continue;
 				if (wide && (!open[nb] || nearBuilt[nb] > 0) && Math.abs(nx - start / size) + Math.abs(nz - start % size) > 4
 						&& Math.abs(nx - goal / size) + Math.abs(nz - goal % size) > 4) continue;
 				routeSeen[nb] = stamp;

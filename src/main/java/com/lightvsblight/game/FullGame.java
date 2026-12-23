@@ -243,7 +243,7 @@ public final class FullGame {
 			LightVsBlight.LOGGER.info("LVB FULL END {} lost {} units ({} harvesters, {} zombified) and {} walls; killed by {}; died {}", f.side, f.unitsLost,
 					f.harvestersLost, f.zombified, f.wallsLost, f.lostTo, f.diedWhere);
 		}
-		LightVsBlight.LOGGER.info("LVB FULL END sites changed hands {} times, mercenary bands hired {}, storm calls {}, rainstorms {}, breaches {}, units back up from caves {}",
-				m.sites.captures, m.sites.hires, m.stormCalls, m.rainstorms, m.breachesOpened, m.climbedOut);
+		LightVsBlight.LOGGER.info("LVB FULL END sites changed hands {} times, mercenary bands hired {}, storm calls {}, rainstorms {}, breaches {}, units back up from caves {}, from water {}",
+				m.sites.captures, m.sites.hires, m.stormCalls, m.rainstorms, m.breachesOpened, m.climbedOut, m.fishedOut);
 	}
 }

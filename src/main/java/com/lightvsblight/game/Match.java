@@ -1797,7 +1797,7 @@ public class Match {
 	}
 
 	/** Units brought back up from caves and lake beds (Unit.climbOut). */
-	public int climbedOut;
+	public int climbedOut, fishedOut;
 	/** Stuck episodes per unit type (each time a unit had to sidestep or hop free). */
 	public final java.util.EnumMap<UnitType, Integer> stuckCounts = new java.util.EnumMap<>(UnitType.class);
 	private final java.util.EnumMap<UnitType, Integer> stuckSamples = new java.util.EnumMap<>(UnitType.class);

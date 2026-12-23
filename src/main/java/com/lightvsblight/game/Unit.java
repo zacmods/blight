@@ -1274,12 +1274,14 @@ public class Unit {
 			for (int a = 0; a < (r == 0 ? 1 : 16); a++) {
 				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 8) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 8) * r);
 				if (!match.walk.dryReachable(x, z) || !match.walk.free(x, z) || !match.headroom(x, z, need)) continue;
+				boolean wet = mob.isInWater();
 				mob.teleportTo(x + 0.5, match.surfaceY(x, z), z + 0.5);
 				underground = 0;
 				noPathStreak = 0;
 				route = null;
 				pathGoal = null;
-				match.climbedOut++;
+				if (!wet) match.climbedOut++;
+				else match.fishedOut++;
 				return true;
 			}
 		}
