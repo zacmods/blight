@@ -788,9 +788,48 @@ public class AiCommander {
 			for (int i = 0; i < weight; i++) options.add(t);
 		}
 		if (options.isEmpty()) return;
+		if (Tune.f(f.side.name() + ".ai.save", Tune.f("ai.save", 0f)) > 0) {
+			trainWanted(options, reserve, army);
+			return;
+		}
 		for (int tries = 0; tries < 2; tries++) {
 			queue(options.get(random.nextInt(options.size())));
 		}
+	}
+
+	/** The unit the AI has picked and is saving for, and when it gives up on it. */
+	private UnitType wanted;
+	private int wantedUntil;
+
+	/**
+	 * Picks a unit and saves until it can pay for it. (Picking one and dropping it when it was too dear meant cheap
+	 * infantry always ate the money: in whole games no AI ever raised a Warden or a Ghast.) With a small army or the
+	 * enemy at the door it takes whatever it can afford now.
+	 */
+	private void trainWanted(List<UnitType> options, int reserve, int army) {
+		boolean hurry = army < 8 || army < enemyArmy() * 0.5 || (f.basePos != null && enemyUnitsNear(f.basePos, 40) >= 4);
+		for (int tries = 0; tries < 3; tries++) {
+			if (wanted == null || !options.contains(wanted) || match.playTicks > wantedUntil) {
+				wanted = options.get(random.nextInt(options.size()));
+				wantedUntil = match.playTicks + 20 * 60;
+			}
+			if (f.shards < wanted.cost + reserve + 50) {
+				if (!hurry) return; // keep saving
+				List<UnitType> cheap = new ArrayList<>(options);
+				cheap.removeIf(t -> t.cost > f.shards);
+				if (cheap.isEmpty()) return;
+				queue(cheap.get(random.nextInt(cheap.size())));
+				return;
+			}
+			queue(wanted);
+			wanted = null;
+		}
+	}
+
+	private int enemyUnitsNear(Vec3 p, double r) {
+		int n = 0;
+		for (Unit e : f.enemy().units) if (e.alive() && e.type.damage > 0 && e.pos().distanceTo(p) <= r) n++;
+		return n;
 	}
 
 	private void queue(UnitType t) {
