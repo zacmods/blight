@@ -142,16 +142,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 18 2026)
+## Start here (current state, Dec 23 2026)
 
-- **Version v0.22** (Dec 24 2026; Zac: "play more games... come up with the best balancing options in the meantime"):
+- **Version v0.22** (Dec 23 2026; Zac: "play more games... come up with the best balancing options in the meantime"):
   ~2,800 lab games, movement/map/AI fixes, NO stat changes (see History v0.22 for the numbers and the options put to him).
-  Jar: see the last green `build` run on main. He hasn't played v0.20-v0.22 yet.
+  Jar: run 51448501515. He hasn't played v0.20-v0.22 yet.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 96 after v0.21; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 102 after v0.22; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -175,7 +175,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
@@ -340,7 +340,7 @@ blocks over rough ground (stuck counts in the hundreds); the field-side vault fi
 armies stay small (peak 47-85 units for both sides; pop cap 100 each is never near), units die as fast as income
 replaces them; Nether units zombify a lot (20-80 a game); server ticks average <0.3 ms with spikes of 30-60 ms.
 
-v0.22 (balance lab, Dec 23-24 2026): fixes in `MatchManager.findArenaOrigin` (dry, level bases), `WalkMap` (buildings and deep
+v0.22 (balance lab, Dec 23 2026): fixes in `MatchManager.findArenaOrigin` (dry, level bases), `WalkMap` (buildings and deep
 water on the survey), `Unit` (`noPathStreak` back-off, `blocked()`/`inTheWay`, `climbOut()`, swimming), `AiCommander.trainWanted`
 (`ai.save`, default on: saves up to 60 s for the unit it picked) and `ai.recall` (default on: attackers near an enemy aren't
 called home). Same AI on the same maps earned the same before and after the movement fixes (Nether ~2.8k at minute 5).
