@@ -23,6 +23,14 @@ loom {
 			vmArg "-Dlvb.selftest.seed=${project.findProperty('lvb.seed') ?: '42'}"
 			runDir "run-selftest"
 		}
+		fullgame {
+			server()
+			name = "Full game"
+			vmArg "-Dlvb.full=${project.findProperty('lvb.full') ?: 'hearth:blight'}"
+			vmArg "-Dlvb.full.minutes=${project.findProperty('lvb.full.minutes') ?: '150'}"
+			vmArg "-Dlvb.full.difficulty=${project.findProperty('lvb.full.difficulty') ?: 'NORMAL'}"
+			runDir "run-full"
+		}
 		duel {
 			server()
 			name = "Duel"

@@ -1,0 +1,112 @@
+package com.lightvsblight.game;
+
+import com.lightvsblight.LightVsBlight;
+
+import net.minecraft.server.MinecraftServer;
+
+/**
+ * Full game (CI, -Dlvb.full=hearth:blight): an AI-vs-AI match on the default settings, with none of the self-test's
+ * checks or test units, played until one side is destroyed or {@code lvb.full.minutes} of game time pass. The server
+ * runs as fast as it can ({@code lvb.full.rate} ticks a second at most). Logs a line per side every game minute
+ * ({@code LVB FULL}), the match's events ({@code LVB EVENT}, see {@link Match#event}), the AI's waves, and a report
+ * at the end ({@code LVB FULL RESULT} / {@code LVB FULL END}).
+ */
+public final class FullGame {
+	private FullGame() {}
+
+	public static final String PAIR = System.getProperty("lvb.full", "");
+	public static final boolean ON = !PAIR.isEmpty();
+	private static final int MAX_MINUTES = Integer.getInteger("lvb.full.minutes", 150);
+	private static final float RATE = Integer.getInteger("lvb.full.rate", 100);
+
+	private static boolean sped, done;
+	private static long wallStart;
+
+	public static MatchSettings settings() {
+		String[] parts = PAIR.split(":");
+		Side a = Side.byName(parts[0]);
+		Side b = parts.length > 1 ? Side.byName(parts[1]) : null;
+		if (a == null) a = Side.HEARTH;
+		if (b == null || b == a) b = a == Side.BLIGHT ? Side.HEARTH : Side.BLIGHT;
+		String diff = System.getProperty("lvb.full.difficulty", "NORMAL");
+		MatchSettings d = MatchSettings.defaults(a).withEnemy(b);
+		MatchSettings.Difficulty dd = MatchSettings.Difficulty.NORMAL;
+		try {
+			dd = MatchSettings.Difficulty.valueOf(diff.toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException ignored) {
+		}
+		return new MatchSettings(a, dd, d.dayLength(), d.startShards(), d.fog(), d.forests(), 1f, b);
+	}
+
+	public static void tick(MinecraftServer server, Match m) {
+		if (done) return;
+		if (m.phase == Match.Phase.PLAYING && !sped) {
+			sped = true;
+			server.tickRateManager().setTickRate(RATE);
+			wallStart = System.nanoTime();
+			LightVsBlight.LOGGER.info("LVB FULL: {} started, up to {} minutes of game time at up to {} ticks a second", m.settings.summary(), MAX_MINUTES, RATE);
+		}
+		if (m.phase == Match.Phase.PLAYING && m.playTicks > 0 && m.playTicks % 1200 == 0) minute(m);
+		boolean over = m.phase == Match.Phase.ENDING || m.phase == Match.Phase.DONE;
+		if (over || m.playTicks >= MAX_MINUTES * 1200) {
+			done = true;
+			report(m, over);
+			LightVsBlight.LOGGER.info("LVB FULL DONE");
+			server.halt(false);
+		}
+	}
+
+	private static void minute(Match m) {
+		double wall = (System.nanoTime() - wallStart) / 1e9;
+		for (Side side : m.settings.sides()) {
+			Faction f = m.faction(side);
+			if (f == null) continue;
+			int army = 0, value = 0, harvesters = 0, buildings = 0, walls = 0;
+			java.util.Map<String, Integer> mix = new java.util.TreeMap<>();
+			for (Unit u : f.units) {
+				if (!u.alive()) continue;
+				if (u.type.role == UnitType.Role.HARVESTER) harvesters++;
+				else if (u.type.role != UnitType.Role.DEPLOYER) {
+					army++;
+					value += u.type.cost;
+					mix.merge(u.type.name(), 1, Integer::sum);
+				}
+			}
+			String superState = "none";
+			for (Building b : f.buildings) {
+				if (b.destroyed) continue;
+				if (b.type.isWall()) walls++;
+				else buildings++;
+				if (b.type.isSuperweapon()) superState = b.complete ? Math.min(100, b.charge * 100 / Building.SUPER_CHARGE_TICKS) + "%" : "building";
+			}
+			LightVsBlight.LOGGER.info("LVB FULL t={}m {} level {} ({}) shards {} earned {} | army {} worth {} {} | harvesters {} | buildings {} walls {} | research {} | super {} | pop {} | lost {} units {} walls | score {} | {}x real time",
+					m.playTicks / 1200, side, f.level, Tech.name(side, f.level), f.shards, f.earned, army, value, mix, harvesters, buildings, walls,
+					f.research.size(), superState, f.pop(), f.unitsLost, f.wallsLost, MatchManager.score(f), String.format("%.1f", m.playTicks / 20.0 / Math.max(1, wall)));
+		}
+	}
+
+	private static void report(Match m, boolean over) {
+		Faction[] fs = new Faction[2];
+		Side[] sides = m.settings.sides();
+		for (int i = 0; i < 2; i++) fs[i] = m.faction(sides[i]);
+		int sa = fs[0] == null ? 0 : MatchManager.score(fs[0]), sb = fs[1] == null ? 0 : MatchManager.score(fs[1]);
+		String winner = over && m.winner != null ? m.winner.name() : "none (time limit)";
+		LightVsBlight.LOGGER.info("LVB FULL RESULT {} vs {}: winner {} after {} minutes ({} s of real time); score {} {} ratio {}", sides[0], sides[1], winner,
+				m.playTicks / 1200, Math.round((System.nanoTime() - wallStart) / 1e9), sa, sb, String.format("%.2f", sa / (double) Math.max(1, sb)));
+		for (Faction f : fs) {
+			if (f == null) continue;
+			StringBuilder levels = new StringBuilder();
+			for (int l = 1; l <= Tech.max(f.side); l++) {
+				levels.append(l == 1 ? "" : ", ").append(Tech.name(f.side, l)).append(' ')
+						.append(f.levelReachedAt[l] > 0 ? (f.levelReachedAt[l] / 1200) + "m" : "never");
+			}
+			LightVsBlight.LOGGER.info("LVB FULL END {} levels: {}; research {}: {}", f.side, levels, f.research.size(), f.research);
+			LightVsBlight.LOGGER.info("LVB FULL END {} earned {} {} from {} deliveries; spent {}; {} left", f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards);
+			LightVsBlight.LOGGER.info("LVB FULL END {} trained {}", f.side, f.trained);
+			LightVsBlight.LOGGER.info("LVB FULL END {} lost {} units ({} harvesters, {} zombified) and {} walls; killed by {}; died {}", f.side, f.unitsLost,
+					f.harvestersLost, f.zombified, f.wallsLost, f.lostTo, f.diedWhere);
+		}
+		LightVsBlight.LOGGER.info("LVB FULL END sites changed hands {} times, mercenary bands hired {}, storm calls {}, rainstorms {}, breaches {}",
+				m.sites.captures, m.sites.hires, m.stormCalls, m.rainstorms, m.breachesOpened);
+	}
+}

@@ -1053,6 +1053,7 @@ public class Match {
 		f.levelling = false;
 		f.levelProgress = 0;
 		f.levelReachedAt[f.level] = playTicks;
+		event(f.side + " reached level " + f.level + " (" + Tech.name(f.side, f.level) + ")");
 		for (Unit u : f.units) if (u.alive() && u.type.role != UnitType.Role.DEPLOYER) equipForLevel(u);
 		for (Building b : f.buildings) {
 			b.template = Structures.template(b.type, f.side, f.level);
@@ -1251,6 +1252,7 @@ public class Match {
 		territory.rainZones.add(new Territory.RainZone(at.x, at.z, Tech.RAIN_RADIUS, tick + Tech.RAIN_SECONDS * 20));
 		f.rainReadyAt = tick + Tech.RAIN_COOLDOWN_SECONDS * 20;
 		rainstorms++;
+		event(f.side + " called the Rainstorm near " + whatIsAt(f.enemy(), at));
 		Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 6f, 1.3f);
 		announce(f, "Rainstorm called: 30 seconds of rain", "");
 		Faction foe = f.enemy();
@@ -1301,6 +1303,7 @@ public class Match {
 		int[] spot = breachSpot((int) Math.floor(at.x), (int) Math.floor(at.z));
 		if (spot == null) return "No room for a portal there";
 		breaches.add(new Breach(f, spot[0], spot[1], tick + Tech.BREACH_OPEN_TICKS));
+		event(f.side + " opened a Portal Breach near " + whatIsAt(f.enemy(), new Vec3(spot[0], 0, spot[1])));
 		f.breachReadyAt = tick + Tech.BREACH_COOLDOWN_SECONDS * 20;
 		Vec3 p = new Vec3(spot[0] + 0.5, surfaceY(spot[0], spot[1]), spot[1] + 0.5);
 		Fx.sound(level, p, SoundEvents.PORTAL_TRIGGER, 6f, 0.7f);
@@ -1420,6 +1423,7 @@ public class Match {
 		}
 		f.stormReadyAt = tick + Tech.STORM_COOLDOWN_SECONDS * 20;
 		stormCalls++;
+		event(f.side + " used Storm Call (" + n + " creepers)");
 		announce(f, "Storm Call: " + n + (n == 1 ? " creeper" : " creepers") + " charged", "");
 		Faction foe = f.enemy();
 		if (foe != null && vision.canSee(foe.side, at.x, at.z)) announce(foe, "Lightning! Charged creepers spotted", "");
@@ -1702,6 +1706,25 @@ public class Match {
 		return true;
 	}
 
+	/** Diagnostic timeline (full games, self-test, screenshots): one LVB EVENT line per notable event. */
+	public void event(String text) {
+		if (MatchManager.DIAG) LightVsBlight.LOGGER.info("LVB EVENT t={}m{}s {}", playTicks / 1200, String.format("%02d", (playTicks / 20) % 60), text);
+	}
+
+	/** What stands at a point (for event lines): the enemy building nearest to it, or "open ground". */
+	private String whatIsAt(Faction foe, Vec3 at) {
+		Building best = null;
+		double bd = 10;
+		if (foe != null) for (Building b : foe.buildings) {
+			double d = b.distanceTo(at);
+			if (!b.destroyed && d < bd) {
+				bd = d;
+				best = b;
+			}
+		}
+		return best == null ? "open ground" : best.type.name();
+	}
+
 	/** Fighting on your own ground (creep, netherrack, or the Hearth's light): this much more damage. */
 	public static final float HOME_DAMAGE = 1.2f;
 
@@ -1851,6 +1874,8 @@ public class Match {
 	public void destroyBuilding(Building b) {
 		if (b.destroyed) return;
 		b.destroyed = true;
+		if (!b.type.isWall()) event(b.faction.side + " lost a " + b.type + (b.complete ? "" : " (unfinished)"));
+		else b.faction.wallsLost++;
 		if (b.type == BuildingType.GATE) setGate(b, false);
 		b.demolish(level);
 		b.faction.buildings.remove(b);
@@ -2271,6 +2296,7 @@ public class Match {
 				b.researchProgress += (f.lowPower() ? 0.5f : 1f) * f.speedMult;
 				if (b.researchProgress >= b.researching.ticks) {
 					f.research.add(b.researching);
+					event(f.side + " researched " + b.researching.name());
 					announce(f, b.researching.displayName + " researched", "entity.player.levelup");
 					onResearched(f, b.researching);
 					if (b.researching == Research.IRON_HELMS) {
@@ -2350,6 +2376,7 @@ public class Match {
 			if (b.type.isSuperweapon() && b.complete && !b.destroyed && b.charge >= Building.SUPER_CHARGE_TICKS) {
 				b.charge = 0;
 				Vec3 target = new Vec3(at.x, surfaceY((int) Math.floor(at.x), (int) Math.floor(at.z)), at.z);
+				event(f.side + " fired the " + b.type + " at " + whatIsAt(f.enemy(), target));
 				if (b.type == BuildingType.BEACON_LANCE) {
 					strikes.add(new Strike(b.type, f, target, tick + 50));
 					announce(f.enemy(), "Warning: Beacon Lance incoming!", "block.beacon.activate");

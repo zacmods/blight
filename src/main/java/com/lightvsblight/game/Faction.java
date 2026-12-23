@@ -84,7 +84,7 @@ public class Faction {
 	public double harvestWalkDist;
 
 	/** Self-test bookkeeping: Starshard earned, and spent by kind. */
-	public int earned, unitsLost;
+	public int earned, unitsLost, wallsLost;
 	public final java.util.Map<String, Integer> spent = new java.util.TreeMap<>();
 
 	public void noteSpent(String what, int amount) {

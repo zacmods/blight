@@ -46,7 +46,7 @@ public final class MatchManager {
 	/** Headless self-test (CI): -Dlvb.selftest=true plays an AI-vs-AI match on a dedicated server, then stops it. */
 	private static final boolean SELFTEST = Boolean.getBoolean("lvb.selftest");
 	/** Test runs log a status line every 30 seconds. */
-	public static final boolean DIAG = SELFTEST || !System.getProperty("lvb.shots", "").isEmpty();
+	public static final boolean DIAG = SELFTEST || FullGame.ON || !System.getProperty("lvb.shots", "").isEmpty();
 	private static final int SELFTEST_PLAY_TICKS = 20 * 480;
 	private static final long SELFTEST_SEED = Long.getLong("lvb.selftest.seed", 42L);
 	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
@@ -101,6 +101,18 @@ public final class MatchManager {
 
 	public static void registerEvents() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			if (FullGame.ON) {
+				ServerLevel arena = server.getLevel(ARENA);
+				if (arena == null) {
+					LightVsBlight.LOGGER.info("LVB FULL DONE: arena dimension missing");
+					server.halt(false);
+					return;
+				}
+				int[] origin = findArenaOrigin(arena, RandomSource.create());
+				current = new Match(server, arena, origin[0], origin[1], FullGame.settings());
+				current.beginPreparing();
+				return;
+			}
 			if (Duels.ON) {
 				ServerLevel arena = server.getLevel(ARENA);
 				if (arena == null) {
@@ -157,10 +169,15 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.error("Light vs. Blight match crashed; ending it", t);
 				if (SELFTEST) selftestResult(server, false, "exception: " + t);
 				finish(server);
+				if (FullGame.ON) {
+					LightVsBlight.LOGGER.info("LVB FULL DONE: the match crashed");
+					server.halt(false);
+				}
 				return;
 			}
 			if (SELFTEST && current != null) selftestTick(server);
 			if (Duels.ON && current != null) Duels.tick(server, current);
+			if (FullGame.ON && current != null) FullGame.tick(server, current);
 			if (current != null && current.phase == Match.Phase.DONE) finish(server);
 		});
 
@@ -796,7 +813,7 @@ public final class MatchManager {
 	}
 
 	/** Rough strength: banked Starshard plus the cost of everything still standing. */
-	private static int score(Faction f) {
+	static int score(Faction f) {
 		int s = f.shards;
 		for (Building b : f.buildings) s += b.type.isConstructionYard() ? 2000 : b.type.cost;
 		for (Unit u : f.units) s += Math.max(u.type.cost, 50);
