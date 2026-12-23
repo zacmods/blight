@@ -52,6 +52,9 @@ Workflow `.github/workflows/build.yml`:
   parsing: regex the score lines and average per unit and per condition. Judge units by their average against the
   other roster AND the same-tier army results: melee can't hit flyers, so a flyer's unit average runs high.
 - **selftest** runs each seed twice (matrix `rep: [1, 2]`), so a push gives two AI matches per pairing.
+- **Balance lab** (v0.22, `lab.yml` + `tools/lab/lab.py`; read `tools/lab/README.md` first): many whole games per
+  variant, one `Tune` override each (`-Dlvb.tune=`, empty = the shipped game). 24 games a pairing has a ~10-point standard
+  error: throw ideas out with it, then confirm the winner on NEW seeds with a control on the same seeds and build.
 - **Full games** (v0.21, separate workflow `fullgame.yml`, own concurrency group so pushes don't cancel it): start with
   `gh workflow run fullgame.yml -R zacmods/blight --ref main -f reps='[1, 2, 3]'` (inputs pairs, reps, minutes,
   difficulty). `./gradlew runFullgame -Plvb.full=a:b` plays a whole AI-vs-AI match on the default settings (`FullGame`;
@@ -141,11 +144,9 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 18 2026)
 
-- **Version v0.21** (Dec 23 2026; Zac: "you should play a whole game. Multiple of them"): full-game CI workflow and the
-  AI fixes it showed (see History). Zac's jar: run 51265476366 (build passed; same AI as 51260504273, whose six
-  self-tests passed, plus the stall dump). Full games on that code: see
-  History v0.21 for the tallies. He hasn't played v0.20 or v0.21 yet; v0.20 was the balance pass (duel test, fixed
-  kits, Portal Breach, rain vs the Blight, fight rules).
+- **Version v0.22** (Dec 24 2026; Zac: "play more games... come up with the best balancing options in the meantime"):
+  ~2,800 lab games, movement/map/AI fixes, NO stat changes (see History v0.22 for the numbers and the options put to him).
+  Jar: see the last green `build` run on main. He hasn't played v0.20-v0.22 yet.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
@@ -174,7 +175,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7); a test Cave Spider once caught in spruce leaves (seed 1234, natural forests, v0.20); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
@@ -338,6 +339,22 @@ games. 54 full games played in all. In between, the Nether fell to
 blocks over rough ground (stuck counts in the hundreds); the field-side vault fixed most of it. Seen, not changed:
 armies stay small (peak 47-85 units for both sides; pop cap 100 each is never near), units die as fast as income
 replaces them; Nether units zombify a lot (20-80 a game); server ticks average <0.3 ms with spikes of 30-60 ms.
+
+v0.22 (balance lab, Dec 23-24 2026): fixes in `MatchManager.findArenaOrigin` (dry, level bases), `WalkMap` (buildings and deep
+water on the survey), `Unit` (`noPathStreak` back-off, `blocked()`/`inTheWay`, `climbOut()`, swimming), `AiCommander.trainWanted`
+(`ai.save`, default on: saves up to 60 s for the unit it picked) and `ai.recall` (default on: attackers near an enemy aren't
+called home). Same AI on the same maps earned the same before and after the movement fixes (Nether ~2.8k at minute 5).
+Final numbers, 12 fresh seeds, 96 games a pairing per variant (Hearth beats Blight / Hearth beats Nether / Blight beats Nether):
+shipped AI 58/58/43; old AI (no saving) 52/64/61; battle rage 56/64/44; Hearth income -5% 55/64/44. So: the Hearth wins ~59% overall
+whatever was tried; saving moved Blight-Nether from 61 to 43 (the one clear shift); comebacks (winner once under 75% of the enemy's score)
+~20%; at minute 10 a side 1.5-2x ahead wins 92%, one under 1.25x ahead 63%. Lessons: seeds 1-3 made the Nether look far worse
+(Hearth 76%) than new seeds did (64-68%); "battle rage" (piglins don't turn while fighting) looked best of ~20 variants at 72
+games (tilt 4) and did nothing on 288 new ones, though it cut attackers lost to zombifying from 24 to 15 a game. It is off
+(`zombify.rage`). Tried with no clear gain: cheaper units (hurt the Blight vs the Nether), buffed weak units, tougher or
+cheaper Gluttons, carry 10, +30 s before turning. Stronger towers helped the Hearth, the side already ahead, in 3 batches.
+Unit value (Starshard killed per Starshard lost): Siege Golem 3-7, Ghast 4-5 (about one a game), Skeleton 2.0, Brute 1.5-2.0, Iron Golem 1.9,
+Piglin Crossbow 1.8; weak: Spider 0.4-0.6, Magma Cube 0.4-0.65, Wolf 0.5, Snow Golem vs Blight 0.6. Ranged units look better on this measure because they die less.
+The self-test's gate check now sets an enemy beside the gate (the passer-by could die before reaching it).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

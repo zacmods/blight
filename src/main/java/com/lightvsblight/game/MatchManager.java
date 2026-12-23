@@ -86,6 +86,7 @@ public final class MatchManager {
 	private static final java.util.List<Unit> testPassengers = new java.util.ArrayList<>();
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
+	private static Unit gateTester;
 	private static Sites.Site testVillageH, testVillageB, testDen;
 	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
 	/** Tech check: the new mounted units and when the Storm Call test ran. */
@@ -252,6 +253,22 @@ public final class MatchManager {
 			initiativeOk = !passerby.alive() || passerby.lastAttacker != null;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check {} (zombie alive={}, attacked={})",
 					initiativeOk ? "passed" : "FAILED", passerby.alive(), passerby.lastAttacker != null);
+		}
+		// Gate check: an enemy set down beside the test gate must shut it (the passerby above often dies before it gets near).
+		if (m.playTicks == 625 && gatePlaced && m.gateToggles == 0) {
+			Faction foe = pair(m)[0].side == Side.HEARTH ? pair(m)[1] : pair(m)[0];
+			for (Building b : m.buildings) {
+				if (b.type != BuildingType.GATE || !b.complete || b.destroyed) continue;
+				gateTester = m.spawnUnit(foe, basicFighter(foe.side), b.center().add(0, 0, 4));
+				if (gateTester != null) gateTester.aiIgnore = true;
+				break;
+			}
+		}
+		if (m.playTicks == 660 && gateTester != null) {
+			LightVsBlight.LOGGER.info("LVB SELFTEST: gate check, toggles={} with a {} {} blocks away", m.gateToggles, gateTester.type,
+					Math.round(m.buildings.stream().filter(b -> b.type == BuildingType.GATE).mapToDouble(b -> b.distanceTo(gateTester.pos())).min().orElse(-1)));
+			gateTester.mob.discard();
+			gateTester = null;
 		}
 		// Day/night check: pause the world clock (as in a world with the daylight cycle off), fall into a late night,
 		// and make sure the day still comes back and the world clock is carried along with the match.
