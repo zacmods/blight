@@ -235,14 +235,15 @@ public final class FullGame {
 						.append(f.levelReachedAt[l] > 0 ? (f.levelReachedAt[l] / 1200) + "m" : "never");
 			}
 			LightVsBlight.LOGGER.info("LVB FULL END {} levels: {}; research {}: {}", f.side, levels, f.research.size(), f.research);
-			LightVsBlight.LOGGER.info("LVB FULL END {} earned {} {} from {} deliveries; spent {}; {} left", f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards);
+			LightVsBlight.LOGGER.info("LVB FULL END {} earned {} {} from {} deliveries; spent {}; {} left; harvest trip {} s, {} harvesters lost", f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards,
+					f.trips == 0 ? 0 : f.tripTicks / f.trips / 20, f.harvestersLost);
 			LightVsBlight.LOGGER.info("LVB FULL END {} trained {}", f.side, f.trained);
 			LightVsBlight.LOGGER.info("LVB FULL END {} trades: kill value {}; units lost {}; damage to units {}; damage to buildings {}", f.side, f.killValue,
 					f.lostByType, whole(f.dealt), whole(f.razed));
 			LightVsBlight.LOGGER.info("LVB FULL END {} lost {} units ({} harvesters, {} zombified) and {} walls; killed by {}; died {}", f.side, f.unitsLost,
 					f.harvestersLost, f.zombified, f.wallsLost, f.lostTo, f.diedWhere);
 		}
-		LightVsBlight.LOGGER.info("LVB FULL END sites changed hands {} times, mercenary bands hired {}, storm calls {}, rainstorms {}, breaches {}",
-				m.sites.captures, m.sites.hires, m.stormCalls, m.rainstorms, m.breachesOpened);
+		LightVsBlight.LOGGER.info("LVB FULL END sites changed hands {} times, mercenary bands hired {}, storm calls {}, rainstorms {}, breaches {}, units back up from caves {}",
+				m.sites.captures, m.sites.hires, m.stormCalls, m.rainstorms, m.breachesOpened, m.climbedOut);
 	}
 }

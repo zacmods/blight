@@ -221,6 +221,7 @@ public class Unit {
 		if (blinkCooldown > 0) blinkCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
 		if (repathTimer > 0) repathTimer--;
+		if ((match.tick + mob.getId()) % 20 == 0 && climbOut()) return;
 		if (scanTimer > 0) scanTimer--;
 
 		if (fuse >= 0) {
@@ -1239,6 +1240,47 @@ public class Unit {
 					pathGoal = null;
 					return true;
 				}
+			}
+		}
+		return false;
+	}
+
+	private int underground;
+
+	/**
+	 * A unit that has been well below the battlefield for 5 seconds (it fell down a cave, or sank to the bottom of a
+	 * lake) comes up at the nearest dry, open ground. Nothing leads back up from there, so it was lost for the match.
+	 */
+	private boolean climbOut() {
+		if (type.isFlyer() || mob.isPassenger() || match.walk == null || match.duelMode) return false;
+		Vec3 p = pos();
+		int x0 = (int) Math.floor(p.x), z0 = (int) Math.floor(p.z);
+		if (!match.inArena(x0, z0) || p.y >= match.groundBlockY(x0, z0) - 4) {
+			underground = 0;
+			return false;
+		}
+		// under a roof or a branch isn't underground: there, the board is right beside it at its own level
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -2; dz <= 2; dz++) {
+				if (match.walk.reachable(x0 + dx, z0 + dz) && Math.abs(match.walk.height(x0 + dx, z0 + dz) + 1 - p.y) <= 3) {
+					underground = 0;
+					return false;
+				}
+			}
+		}
+		if (++underground < 5) return false;
+		int need = Math.min(6, (int) Math.ceil(mob.getBbHeight()) + (mob.isVehicle() ? 2 : 0) + 1);
+		for (int r = 0; r <= 24; r++) {
+			for (int a = 0; a < (r == 0 ? 1 : 16); a++) {
+				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 8) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 8) * r);
+				if (!match.walk.dryReachable(x, z) || !match.walk.free(x, z) || !match.headroom(x, z, need)) continue;
+				mob.teleportTo(x + 0.5, match.surfaceY(x, z), z + 0.5);
+				underground = 0;
+				noPathStreak = 0;
+				route = null;
+				pathGoal = null;
+				match.climbedOut++;
+				return true;
 			}
 		}
 		return false;
