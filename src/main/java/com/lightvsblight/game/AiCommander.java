@@ -788,7 +788,7 @@ public class AiCommander {
 			for (int i = 0; i < weight; i++) options.add(t);
 		}
 		if (options.isEmpty()) return;
-		if (Tune.f(f.side.name() + ".ai.save", Tune.f("ai.save", 0f)) > 0) {
+		if (Tune.f(f.side.name() + ".ai.save", Tune.f("ai.save", 1f)) > 0) {
 			trainWanted(options, reserve, army);
 			return;
 		}
@@ -906,8 +906,8 @@ public class AiCommander {
 		for (Unit u : f.units) {
 			if (!u.alive() || !u.type.zombifies() || u.aiIgnore || u.mob.isPassenger() || u.recalled) continue;
 			if (u.offRackTicks < u.zombifyLimit() * 0.4) continue;
-			// ai.recall=1: a unit that has reached the enemy fights on instead of walking out of the battle
-			if (Tune.f("ai.recall", 0f) > 0 && attackers.contains(u) && enemyWithin(u.pos(), 20)) continue;
+			// a unit that has reached the enemy fights on instead of walking out of the battle
+			if (Tune.f("ai.recall", 1f) > 0 && attackers.contains(u) && enemyWithin(u.pos(), 20)) continue;
 			Building near = nearestNetherBuilding(u.pos());
 			if (near == null) return;
 			u.orderMove(near.door(), false);
