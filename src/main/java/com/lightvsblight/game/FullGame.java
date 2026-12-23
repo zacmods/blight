@@ -170,6 +170,13 @@ public final class FullGame {
 				if (u.alive()) walkers.merge(f.side.name().charAt(0) + ":" + u.type + "/" + u.order + (u.mob.getNavigation().isDone() ? "/still" : "/walking"), 1, Integer::sum);
 			}
 			LightVsBlight.LOGGER.info("LVB FULL SLOW units {}", walkers);
+			int n = 0;
+			for (Faction f : m.unitOwners()) for (Unit u : f.units) {
+				if (n < 4 && u.alive() && u.order != Unit.Order.IDLE && !u.type.isFlyer() && u.goingNowhere()) {
+					n++;
+					LightVsBlight.LOGGER.info("LVB FULL SLOW stuck {} {}", u.order, u.stallDiag());
+				}
+			}
 		}
 		samples.clear();
 		minuteStart = now;

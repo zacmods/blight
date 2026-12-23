@@ -5,7 +5,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * A walkability survey of the battlefield, taken once when it's generated. Two neighbouring columns connect when
+ * A walkability survey of the battlefield, taken when it's generated; buildings are marked on it as they rise and fall. Two neighbouring columns connect when
  * their ground differs by at most one block (a mob can step up or down it both ways). The largest connected
  * region is "the playable board": bases, fields and crystals are all placed inside it, so every harvester can get
  * from its Depot to a field and back.
@@ -30,6 +30,8 @@ public class WalkMap {
 		this.height = new int[size * size];
 		this.comp = new int[size * size];
 		this.dry = new boolean[size * size];
+		this.built = new byte[size * size];
+		this.nearBuilt = new byte[size * size];
 	}
 
 	private int idx(int x, int z) {
@@ -133,6 +135,62 @@ public class WalkMap {
 		return mainSize / (double) (size * size);
 	}
 
+	/** How many standing buildings cover each column (gates don't count: they open), and how many stand within a block of it. */
+	private final byte[] built, nearBuilt;
+
+	/** A building went up: planned walks go around it from now on. */
+	public void addBuilding(Building b) {
+		if (b.type != BuildingType.GATE) mark(b, 1);
+	}
+
+	/** A building came down: its ground is surveyed again (rubble, or the land levelled under it) and is open to walk. */
+	public void removeBuilding(Building b) {
+		if (b.type != BuildingType.GATE) mark(b, -1);
+		if (mainComp < 0) return;
+		for (int x = b.minX(); x <= b.maxX(); x++) {
+			for (int z = b.minZ(); z <= b.maxZ(); z++) {
+				if (!match.inArena(x, z)) continue;
+				height[idx(x, z)] = match.groundBlockY(x, z);
+				dry[idx(x, z)] = match.level.getFluidState(new BlockPos(x, height[idx(x, z)], z)).isEmpty();
+				comp[idx(x, z)] = -2;
+			}
+		}
+		// join the cleared ground to the board from its edges inward
+		for (int pass = 0; pass < b.type.sizeX + b.type.sizeZ; pass++) {
+			boolean changed = false;
+			for (int x = b.minX(); x <= b.maxX(); x++) {
+				for (int z = b.minZ(); z <= b.maxZ(); z++) {
+					if (!match.inArena(x, z) || comp[idx(x, z)] == mainComp) continue;
+					for (int d = 0; d < 4; d++) {
+						int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = z + (d == 2 ? 1 : d == 3 ? -1 : 0);
+						if (reachable(nx, nz) && Math.abs(height(nx, nz) - height(x, z)) <= 1) {
+							comp[idx(x, z)] = mainComp;
+							changed = true;
+							break;
+						}
+					}
+				}
+			}
+			if (!changed) break;
+		}
+		for (int x = b.minX(); x <= b.maxX(); x++) for (int z = b.minZ(); z <= b.maxZ(); z++) if (match.inArena(x, z)) open[idx(x, z)] = reachable(x, z);
+	}
+
+	private void mark(Building b, int by) {
+		for (int x = b.minX() - 1; x <= b.maxX() + 1; x++) {
+			for (int z = b.minZ() - 1; z <= b.maxZ() + 1; z++) {
+				if (!match.inArena(x, z)) continue;
+				nearBuilt[idx(x, z)] += (byte) by;
+				if (b.containsColumn(x, z, 0)) built[idx(x, z)] += (byte) by;
+			}
+		}
+	}
+
+	/** Part of the board with nothing built on it. */
+	public boolean free(int x, int z) {
+		return reachable(x, z) && built[idx(x, z)] <= 0;
+	}
+
 	/** Fraction of columns within radius r of (x, z) that are reachable. */
 	public double reachableShare(int x, int z, int r) {
 		int ok = 0, all = 0;
@@ -152,7 +210,7 @@ public class WalkMap {
 			for (int dx = -d; dx <= d; dx++) {
 				for (int dz = -d; dz <= d; dz++) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;
-					if (reachable(x + dx, z + dz)) return idx(x + dx, z + dz);
+					if (free(x + dx, z + dz)) return idx(x + dx, z + dz);
 				}
 			}
 		}
@@ -177,8 +235,8 @@ public class WalkMap {
 			double t = i / (double) steps;
 			int x = (int) Math.floor(ax + (bx - ax) * t), z = (int) Math.floor(az + (bz - az) * t);
 			if (x == lastX && z == lastZ) continue;
-			if (!reachable(x, z) || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
-			if (wide && i > 2 && i < steps - 2 && !open[idx(x, z)]) return false;
+			if (!free(x, z) || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
+			if (wide && i > 2 && i < steps - 2 && (!open[idx(x, z)] || nearBuilt[idx(x, z)] > 0)) return false;
 			lastX = x;
 			lastZ = z;
 		}
@@ -220,11 +278,13 @@ public class WalkMap {
 	 * side, except within 4 blocks of the start and the goal. Falls back to an ordinary route if no wide one exists.
 	 */
 	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing, boolean wide) {
-		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide);
-		return r == null && wide ? search(ax, az, bx, bz, spacing, false) : r;
+		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide, true);
+		if (r == null && wide) r = search(ax, az, bx, bz, spacing, false, true);
+		// walled in: head for the goal anyway; whoever gets stopped by a wall attacks it (Unit.fight)
+		return r == null ? search(ax, az, bx, bz, spacing, false, false) : r;
 	}
 
-	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide) {
+	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings) {
 		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
 		if (start < 0 || goal < 0) return null;
 		int n = size * size;
@@ -247,7 +307,8 @@ public class WalkMap {
 				if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
 				int nb = nx * size + nz;
 				if (routeSeen[nb] == stamp || comp[nb] != mainComp || Math.abs(height[nb] - height[c]) > 1) continue;
-				if (wide && !open[nb] && Math.abs(nx - start / size) + Math.abs(nz - start % size) > 4
+				if (aroundBuildings && built[nb] > 0) continue;
+				if (wide && (!open[nb] || nearBuilt[nb] > 0) && Math.abs(nx - start / size) + Math.abs(nz - start % size) > 4
 						&& Math.abs(nx - goal / size) + Math.abs(nz - goal % size) > 4) continue;
 				routeSeen[nb] = stamp;
 				routePrev[nb] = c;

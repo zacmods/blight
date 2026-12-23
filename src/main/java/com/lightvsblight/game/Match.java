@@ -1393,6 +1393,7 @@ public class Match {
 		b.demolish(level);
 		b.faction.buildings.remove(b);
 		buildings.remove(b);
+		if (walk != null) walk.removeBuilding(b);
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, b.center().add(0, 2, 0), 40, 1.5, 0.05);
 		Fx.sound(level, b.center(), SoundEvents.FIRE_EXTINGUISH, 2f, 0.6f);
 		announce(b.faction, "The breach has closed", "");
@@ -1592,11 +1593,15 @@ public class Match {
 	}
 
 	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius) {
+		return nearestEnemyBuilding(f, p, radius, null);
+	}
+
+	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius, Building except) {
 		if (f.enemy() == null) return null; // neutrals leave buildings alone
 		Building best = null;
 		double bestD = radius;
 		for (Building b : f.enemy().buildings) {
-			if (b.destroyed) continue;
+			if (b.destroyed || b == except) continue;
 			double d = b.distanceTo(p);
 			if (d <= bestD) {
 				bestD = d;
@@ -1877,6 +1882,7 @@ public class Match {
 		level.setBlock(b.origin, Blocks.STONE_BRICKS.defaultBlockState(), 3);
 		b.faction.buildings.remove(b);
 		buildings.remove(b);
+		if (walk != null) walk.removeBuilding(b);
 	}
 
 	public void destroyBuilding(Building b) {
@@ -1890,6 +1896,7 @@ public class Match {
 		b.demolish(level);
 		b.faction.buildings.remove(b);
 		buildings.remove(b);
+		if (walk != null) walk.removeBuilding(b);
 		tapFields.remove(b);
 		if (b.type == BuildingType.REDSTONE_ENGINE) engineBlast(b);
 		if (b.type == BuildingType.PORTAL && b.breachUntil < 0) {
@@ -2126,6 +2133,7 @@ public class Match {
 		evacuate(b);
 		buildings.add(b);
 		f.buildings.add(b);
+		if (walk != null) walk.addBuilding(b);
 		b.rally = b.door().add(0, 0, 4);
 		if (type == BuildingType.TAP) {
 			StarshardField field = fieldNear(cx, cz, TAP_RANGE);

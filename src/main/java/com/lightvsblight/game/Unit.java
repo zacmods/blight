@@ -416,8 +416,9 @@ public class Unit {
 		if (fightUnit != null || fightBuilding != null) return true;
 		if (scanTimer > 0) return false;
 		scanTimer = 10;
-		fightUnit = match.nearestEnemyUnit(this, radius);
-		if (fightUnit == null) fightBuilding = match.nearestEnemyBuilding(faction, pos(), radius);
+		ignore.values().removeIf(t -> t < match.tick);
+		fightUnit = match.nearestEnemyUnit(this, radius, ignore.keySet());
+		if (fightUnit == null) fightBuilding = match.nearestEnemyBuilding(faction, pos(), radius, match.tick < givenUpUntil ? givenUp : null);
 		return fightUnit != null || fightBuilding != null;
 	}
 
@@ -456,7 +457,39 @@ public class Unit {
 		return fightUnit != null ? fightUnit.pos() : fightBuilding.approachPoint(pos());
 	}
 
+	/** An enemy building or wall that stands between us and our target: it's knocked down first. */
+	private Building inTheWay;
+	private int inTheWayUntil;
+	private Building givenUp;
+	private int givenUpUntil;
+
+	/** We can't get any closer to our target: attack whatever is in the way, or leave the target alone for a while. */
+	private void blocked() {
+		noPathStreak = 0;
+		Building b = match.nearestEnemyBuilding(faction, pos(), range() + 4, fightBuilding);
+		if (b != null) {
+			inTheWay = b;
+			inTheWayUntil = match.tick + 20 * 25;
+			return;
+		}
+		if (order == Order.ATTACK) return; // the player's own order stands
+		if (fightUnit != null) ignore.put(fightUnit, match.tick + 160);
+		if (fightBuilding != null) {
+			givenUp = fightBuilding;
+			givenUpUntil = match.tick + 160;
+		}
+		fightUnit = null;
+		fightBuilding = null;
+	}
+
 	private void fight() {
+		if (inTheWay != null) {
+			if (inTheWay.destroyed || match.tick > inTheWayUntil || inTheWay.distanceTo(pos()) > range() + 6) inTheWay = null;
+			else {
+				fightUnit = null;
+				fightBuilding = inTheWay;
+			}
+		}
 		if (fightUnit != null && !canHit(fightUnit)) {
 			// out of reach overhead: leave it to the archers
 			if (targetUnit == fightUnit) targetUnit = null;
@@ -483,6 +516,7 @@ public class Unit {
 			}
 		} else {
 			navigate(fightPoint());
+			if (noPathStreak >= 4 && !type.isFlyer()) blocked();
 		}
 	}
 
@@ -941,6 +975,12 @@ public class Unit {
 		}
 		// a bouncing cube can only plan a path from the ground (vanilla refuses mid-air): keep the old plan until it lands
 		if (type.isSlime() && !mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.01) return;
+		// the last searches found no way any closer: wait longer each time before asking again (a stuck group searching
+		// twice each half second slowed the server to a crawl), unless the goal has really moved
+		if (noPathStreak > 0) {
+			if (noPathFrom.distanceTo(pos()) > 3) noPathStreak = 0;
+			else if (match.tick < noPathUntil && noPathGoal.distanceToSqr(to) < 64) return;
+		}
 		boolean idle = mob.getNavigation().isDone();
 		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
 		if (!goalMoved) {
@@ -965,15 +1005,23 @@ public class Unit {
 		if (!mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0)) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
-			if (!mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
+			if (noPathStreak > 2 || !mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
 				// The pathfinder found nothing at all (big mobs in tight spots): just walk straight at it.
 				noPathCount++;
+				if (noPathStreak == 0) noPathFrom = here;
+				noPathStreak++;
+				noPathGoal = to;
+				noPathUntil = match.tick + Math.min(80, 10 * noPathStreak);
 				Vec3 step = here.add(new Vec3(leg.x - here.x, 0, leg.z - here.z).normalize().scale(4));
 				mob.getMoveControl().setWantedPosition(step.x, match.surfaceY((int) Math.floor(step.x), (int) Math.floor(step.z)), step.z, 1.0);
 				repathTimer = 10;
 			}
 		}
 	}
+
+	/** Searches in a row that found no way closer, from where, toward what, and when to try again. */
+	private int noPathStreak, noPathUntil;
+	private Vec3 noPathFrom, noPathGoal;
 
 	/** Times the pathfinder found no path at all (diagnostics). */
 	public int noPathCount;
@@ -1102,6 +1150,11 @@ public class Unit {
 		return sb.toString();
 	}
 
+	/** Diagnostics: the last searches found no way closer. */
+	public boolean goingNowhere() {
+		return noPathStreak > 1;
+	}
+
 	/** Test runs: where this unit is trying to walk and how that's going. */
 	public String pathDiag() {
 		Vec3 g = pathGoal;
@@ -1181,7 +1234,7 @@ public class Unit {
 			for (int a = 0; a < 16; a++) {
 				int x = (int) Math.floor(p.x + Math.cos(a * Math.PI / 8) * r), z = (int) Math.floor(p.z + Math.sin(a * Math.PI / 8) * r);
 				int y = match.surfaceY(x, z);
-				if (Math.abs(y - p.y) <= 3 && match.headroom(x, z, need) && (match.walk == null || match.walk.reachable(x, z))) {
+				if (Math.abs(y - p.y) <= 3 && match.headroom(x, z, need) && (match.walk == null || match.walk.free(x, z))) {
 					mob.teleportTo(x + 0.5, y, z + 0.5);
 					pathGoal = null;
 					return true;
