@@ -1085,12 +1085,28 @@ public final class MatchManager {
 				double std = Math.sqrt(Math.max(0, sumSq / samples - mean * mean));
 				double landFrac = land / (double) samples;
 				double score = landFrac * 100 - std * 2.5 - Math.max(0, mean - (sea + 40)) * 0.5;
+				// each base needs dry, fairly level ground of its own: a map that is mostly land can still have a lake or
+				// the sea exactly where one side starts (its caravan couldn't unpack, and its units drowned)
+				double baseLand = 1;
+				for (int side = -1; side <= 1; side += 2) {
+					int dry = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+					for (int i = -1; i <= 1; i++) {
+						for (int j = -1; j <= 1; j++) {
+							int h = gen.getBaseHeight(ox + 128 + side * 92 + i * 14, oz + 128 + j * 14, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+							if (h > sea + 1) dry++;
+							lo = Math.min(lo, h);
+							hi = Math.max(hi, h);
+						}
+					}
+					baseLand = Math.min(baseLand, dry / 9.0);
+					score -= (1 - dry / 9.0) * 120 + Math.max(0, hi - lo - 8) * 1.5;
+				}
 				if (score > bestScore) {
 					bestScore = score;
 					bestX = ox;
 					bestZ = oz;
 				}
-				if (landFrac >= 0.95 && std < 7) break;
+				if (landFrac >= 0.95 && std < 7 && baseLand >= 1) break;
 			}
 		} catch (Throwable t) {
 			LightVsBlight.LOGGER.warn("Couldn't survey arena terrain, picking a random spot", t);
