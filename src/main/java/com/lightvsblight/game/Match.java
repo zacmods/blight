@@ -624,6 +624,7 @@ public class Match {
 					if (u.mob.isDeadOrDying() && f.side != Side.BLIGHT && f != neutral) sculkCatalyst(u);
 					if (u.mob.isDeadOrDying()) {
 						f.unitsLost++;
+						f.lostByType.merge(u.type.name(), 1, Integer::sum);
 						Vec3 dp = u.pos();
 						f.diedWhere.merge((u.inWave ? "attacking" : "home") + (territory.isLit(dp.x, dp.z) ? "-lit" : "") + (night ? "-night" : "-day"), 1, Integer::sum);
 					}
@@ -1726,7 +1727,7 @@ public class Match {
 	}
 
 	/** Fighting on your own ground (creep, netherrack, or the Hearth's light): this much more damage. */
-	public static final float HOME_DAMAGE = 1.2f;
+	public static final float HOME_DAMAGE = Tune.f("home.dmg", 1.2f);
 
 	/** On its own side's ground: the Blight on creep out of the light, the Nether on dry netherrack, the Hearth in its light. */
 	public boolean onHomeGround(Unit u) {
@@ -1769,9 +1770,12 @@ public class Match {
 		if (target.type == UnitType.MILITIA && attacker != null && attacker.type.isRanged() && target.faction.research.contains(Research.SHIELD_WALL)) amount *= 0.7f;
 		target.lastHurtTick = tick;
 		target.lastAttacker = attacker;
+		float before = target.mob.getHealth();
 		target.mob.hurtServer(level, level.damageSources().mobAttack(attacker.mob), amount);
+		attacker.faction.dealt.merge(attacker.type.name(), Math.max(0, before - target.mob.getHealth()), Float::sum);
 		if (!target.alive()) {
 			kills++;
+			if (target.type.cost > 0) attacker.faction.killValue.merge(attacker.type.name(), target.type.cost, Integer::sum);
 			target.faction.lostTo.merge(attacker.faction.side.name().charAt(0) + ":" + attacker.type.name(), 1, Integer::sum);
 			onKill(attacker.faction, target);
 		}
@@ -1780,6 +1784,8 @@ public class Match {
 	private void onKill(Faction killer, Unit victim) {
 		if (killer.side == Side.BLIGHT && victim.type.cost > 0) {
 			killer.earn(victim.type.cost * 0.25, "kills");
+		} else if (killer != neutral && victim.type.cost > 0 && Tune.f("bounty.all", 0f) > 0) {
+			killer.earn(victim.type.cost * Tune.f("bounty.all", 0f), "kills"); // experiment: everyone gets a bounty
 		}
 		if (victim.faction == neutral) sites.onNeutralKilled(victim, killer);
 	}
@@ -1849,6 +1855,7 @@ public class Match {
 
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
+		amount *= Tune.f("siege", 1f); // experiment: how fast buildings fall
 		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level == 0 && !b.type.isWall()
 				&& !territory.isWet(b.centerX(), b.centerZ())) {
 			// fire takes hold of a wooden village
@@ -1876,6 +1883,8 @@ public class Match {
 		b.destroyed = true;
 		if (!b.type.isWall()) event(b.faction.side + " lost a " + b.type + (b.complete ? "" : " (unfinished)"));
 		else b.faction.wallsLost++;
+		// experiment: part of a lost building's price comes back as salvage, so a side that's been hit can rebuild
+		if (Tune.f("salvage", 0f) > 0 && b.complete && !b.type.isConstructionYard() && b.breachUntil < 0) b.faction.earn(b.type.cost * Tune.f("salvage", 0f), "salvage");
 		if (b.type == BuildingType.GATE) setGate(b, false);
 		b.demolish(level);
 		b.faction.buildings.remove(b);
@@ -2497,7 +2506,7 @@ public class Match {
 	/** Creep cells per Starshard per second: the creep drinks from the land it covers. */
 	public static final double CREEP_PER_SHARD = 450.0;
 	/** Most the creep can earn per second, however far it spreads. */
-	public static final double CREEP_INCOME_CAP = 5.0;
+	public static final double CREEP_INCOME_CAP = Tune.f("creep.cap", 5.0f);
 
 	/** Starshard a second each Bastion Vault earns by bartering (counted up to 3 vaults), and the Great Portal's own. */
 	public static final double VAULT_BARTER = 0, PORTAL_BARTER = 0; // v0.17: off, the Ember Glutton carries the economy
@@ -2604,7 +2613,12 @@ public class Match {
 					1.5f, 1.4f);
 			if (bs == Side.NETHER && !territory.isWet(target.pos().x, target.pos().z)) target.mob.igniteForSeconds(3);
 			((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
-			target.mob.hurtServer(level, level.damageSources().magic(), b.type.attackDamage + (rods ? 2 : 0));
+			float before = target.mob.getHealth();
+			// tower.level: towers grow with the tech level (0 = not at all, the shipped rule)
+			float grow = 1f + Tune.f("tower.level", 0f) * b.faction.level;
+			target.mob.hurtServer(level, level.damageSources().magic(), (b.type.attackDamage + (rods ? 2 : 0)) * grow);
+			b.faction.dealt.merge("TOWER", Math.max(0, before - target.mob.getHealth()), Float::sum);
+			if (!target.alive() && target.type.cost > 0) b.faction.killValue.merge("TOWER", target.type.cost, Integer::sum);
 		}
 	}
 

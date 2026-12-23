@@ -102,15 +102,15 @@ public enum BuildingType {
 			int lightRadius, int creepRadius, float attackDamage, float attackRange, int attackCooldown, boolean buildable, String description) {
 		this.side = side;
 		this.displayName = displayName;
-		this.cost = cost;
+		this.cost = Tune.cost(cost, name(), side.name() + ".bld", "bld");
 		this.buildTicks = buildSeconds * 20;
 		this.sizeX = sizeX;
 		this.sizeZ = sizeZ;
-		this.maxHp = maxHp;
+		this.maxHp = Math.round(Tune.stat("hp", maxHp, name(), side.name() + ".bld", "bld"));
 		this.power = power;
 		this.lightRadius = lightRadius;
 		this.creepRadius = creepRadius;
-		this.attackDamage = attackDamage;
+		this.attackDamage = Tune.stat("dmg", attackDamage, name(), side.name() + ".bld", "tower");
 		this.attackRange = attackRange;
 		this.attackCooldown = attackCooldown;
 		this.buildable = buildable;

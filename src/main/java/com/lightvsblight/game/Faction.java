@@ -66,6 +66,7 @@ public class Faction {
 	/** Income, tagged with where it came from (self-test bookkeeping). */
 	public void earn(double amount, String source) {
 		if (amount <= 0) return;
+		if (Tune.ON) amount *= Tune.mult(source + ".in", side.name() + ".in");
 		earnCarry += amount * incomeMult;
 		int whole = (int) earnCarry;
 		shards += whole;
@@ -86,6 +87,10 @@ public class Faction {
 	/** Self-test bookkeeping: Starshard earned, and spent by kind. */
 	public int earned, unitsLost, wallsLost;
 	public final java.util.Map<String, Integer> spent = new java.util.TreeMap<>();
+
+	/** Bookkeeping: damage dealt to units and to buildings, and the Starshard value of what was killed, by our unit type (or "TOWER"). */
+	public final java.util.Map<String, Float> dealt = new java.util.TreeMap<>(), razed = new java.util.TreeMap<>();
+	public final java.util.Map<String, Integer> killValue = new java.util.TreeMap<>(), lostByType = new java.util.TreeMap<>();
 
 	public void noteSpent(String what, int amount) {
 		spent.merge(what, amount, Integer::sum);

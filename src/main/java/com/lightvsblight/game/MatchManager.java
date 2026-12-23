@@ -102,15 +102,7 @@ public final class MatchManager {
 	public static void registerEvents() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			if (FullGame.ON) {
-				ServerLevel arena = server.getLevel(ARENA);
-				if (arena == null) {
-					LightVsBlight.LOGGER.info("LVB FULL DONE: arena dimension missing");
-					server.halt(false);
-					return;
-				}
-				int[] origin = findArenaOrigin(arena, RandomSource.create());
-				current = new Match(server, arena, origin[0], origin[1], FullGame.settings());
-				current.beginPreparing();
+				startFullGame(server);
 				return;
 			}
 			if (Duels.ON) {
@@ -170,8 +162,8 @@ public final class MatchManager {
 				if (SELFTEST) selftestResult(server, false, "exception: " + t);
 				finish(server);
 				if (FullGame.ON) {
-					LightVsBlight.LOGGER.info("LVB FULL DONE: the match crashed");
-					server.halt(false);
+					LightVsBlight.LOGGER.info("LVB FULL CRASH: the match crashed");
+					FullGame.next(server);
 				}
 				return;
 			}
@@ -1000,6 +992,20 @@ public final class MatchManager {
 		player.teleport(new TeleportTransition(match.level, new Vec3(at.x, at.y + 40, at.z), Vec3.ZERO, 0f, 60f, TeleportTransition.DO_NOTHING));
 		player.setGameMode(GameType.SPECTATOR);
 		Net.send(player, new Net.EventPayload("start", side.name(), "", at.x, at.z));
+	}
+
+	/** Full games (CI): clears away the last match, if any, and starts an AI-vs-AI one on new land. */
+	static void startFullGame(MinecraftServer server) {
+		finish(server);
+		ServerLevel arena = server.getLevel(ARENA);
+		if (arena == null) {
+			LightVsBlight.LOGGER.info("LVB FULL DONE: arena dimension missing");
+			server.halt(false);
+			return;
+		}
+		int[] origin = findArenaOrigin(arena, FullGame.mapRandom());
+		current = new Match(server, arena, origin[0], origin[1], FullGame.settings());
+		current.beginPreparing();
 	}
 
 	/** Ends the match (if any) for everyone and sends commanders home. */

@@ -29,6 +29,9 @@ loom {
 			vmArg "-Dlvb.full=${project.findProperty('lvb.full') ?: 'hearth:blight'}"
 			vmArg "-Dlvb.full.minutes=${project.findProperty('lvb.full.minutes') ?: '150'}"
 			vmArg "-Dlvb.full.difficulty=${project.findProperty('lvb.full.difficulty') ?: 'NORMAL'}"
+			vmArg "-Dlvb.full.games=${project.findProperty('lvb.full.games') ?: '1'}"
+			vmArg "-Dlvb.full.seed=${project.findProperty('lvb.full.seed') ?: '0'}"
+			vmArg "-Dlvb.tune=${project.findProperty('lvb.tune') ?: ''}"
 			runDir "run-full"
 		}
 		duel {

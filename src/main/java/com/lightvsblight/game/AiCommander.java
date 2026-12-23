@@ -742,12 +742,14 @@ public class AiCommander {
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
 		int reserve = 0;
-		if (f.building == null && f.readyToPlace == null && army >= 8) {
+		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
+		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f("ai.army", 0f) * match.playTicks / 1200f));
+		if (f.building == null && f.readyToPlace == null && army >= wantArmy) {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
 		}
 		// save for the level only while the army can hold: an army much smaller than the enemy's keeps training
-		boolean holding = army >= Math.max(6, enemyArmy() * 0.6);
+		boolean holding = army >= Math.max(6, enemyArmy() * Tune.f("ai.hold", 0.6f)) && army >= wantArmy * 0.75;
 		if (levelDue() && holding) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		// and likewise for the next research (full games: needing 600 spare, the Hearth AI researched nothing in most games)
 		else if (holding) {

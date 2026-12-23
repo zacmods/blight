@@ -572,7 +572,10 @@ public class Unit {
 				}
 			}
 			for (Building b : faction.enemy() == null ? java.util.List.<Building>of() : new java.util.ArrayList<>(faction.enemy().buildings)) {
-				if (b.distanceTo(aim) <= r - 0.5) match.damageBuilding(b, dmg * 2.5f, faction);
+				if (b.distanceTo(aim) <= r - 0.5) {
+					match.damageBuilding(b, dmg * 2.5f, faction);
+					faction.razed.merge(type.name(), dmg * 2.5f, Float::sum);
+				}
 			}
 			return;
 		}
@@ -605,6 +608,7 @@ public class Unit {
 			}
 		} else if (fightBuilding != null) {
 			match.damageBuilding(fightBuilding, dmg * buildingDamageFactor(), faction);
+			faction.razed.merge(type.name(), dmg * buildingDamageFactor(), Float::sum);
 		}
 	}
 

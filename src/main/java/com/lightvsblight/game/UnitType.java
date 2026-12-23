@@ -132,10 +132,10 @@ public enum UnitType {
 		this.displayName = displayName;
 		this.entityType = entityType;
 		this.profession = profession;
-		this.cost = cost;
-		this.buildTicks = buildSeconds * 20;
-		this.maxHp = maxHp;
-		this.damage = damage;
+		this.cost = Tune.cost(cost, name(), side.name(), "units");
+		this.buildTicks = Math.round(Tune.stat("time", buildSeconds * 20, name(), side.name(), "units"));
+		this.maxHp = Tune.stat("hp", maxHp, name(), side.name(), "units");
+		this.damage = Tune.stat("dmg", damage, name(), side.name(), "units");
 		this.range = range;
 		this.cooldown = cooldown;
 		this.speed = speed;

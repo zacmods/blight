@@ -17,7 +17,12 @@ public final class FullGame {
 	public static final String PAIR = System.getProperty("lvb.full", "");
 	public static final boolean ON = !PAIR.isEmpty();
 	private static final int MAX_MINUTES = Integer.getInteger("lvb.full.minutes", 150);
-	private static final float RATE = Integer.getInteger("lvb.full.rate", 100);
+	private static final float RATE = Integer.getInteger("lvb.full.rate", 1000);
+	/** Games to play one after another in this server (each on a new piece of land). */
+	private static final int GAMES = Integer.getInteger("lvb.full.games", 1);
+	/** With a seed, game n of a run always gets the same land (given the same world seed), so experiments share their maps. */
+	private static final long SEED = Long.getLong("lvb.full.seed", 0L);
+	private static int played;
 
 	private static boolean sped, done;
 	private static long wallStart;
@@ -38,12 +43,30 @@ public final class FullGame {
 		return new MatchSettings(a, dd, d.dayLength(), d.startShards(), d.fog(), d.forests(), 1f, b);
 	}
 
+	/** The random source that picks game n's land. */
+	public static net.minecraft.util.RandomSource mapRandom() {
+		return SEED == 0 ? net.minecraft.util.RandomSource.create() : net.minecraft.util.RandomSource.create(SEED * 1000 + played);
+	}
+
+	/** This game is over (or crashed): start the next one, or stop the server after the last. */
+	public static void next(MinecraftServer server) {
+		played++;
+		if (played >= GAMES) {
+			LightVsBlight.LOGGER.info("LVB FULL DONE");
+			server.halt(false);
+			return;
+		}
+		sped = done = false;
+		MatchManager.startFullGame(server);
+	}
+
 	public static void tick(MinecraftServer server, Match m) {
 		if (done) return;
 		if (m.phase == Match.Phase.PLAYING && !sped) {
 			sped = true;
 			server.tickRateManager().setTickRate(RATE);
 			wallStart = System.nanoTime();
+			LightVsBlight.LOGGER.info("LVB FULL GAME {} tune [{}]", played + 1, Tune.TEXT);
 			LightVsBlight.LOGGER.info("LVB FULL: {} started, up to {} minutes of game time at up to {} ticks a second", m.settings.summary(), MAX_MINUTES, RATE);
 			// the map: where the bases and fields are (arena coordinates), and how far each field is from each base
 			for (Side side : m.settings.sides()) {
@@ -67,8 +90,7 @@ public final class FullGame {
 		if (over || m.playTicks >= MAX_MINUTES * 1200) {
 			done = true;
 			report(m, over);
-			LightVsBlight.LOGGER.info("LVB FULL DONE");
-			server.halt(false);
+			next(server);
 		}
 	}
 
@@ -90,6 +112,12 @@ public final class FullGame {
 						depot == null ? "none" : depot.type + " at " + ((int) depot.center().x - m.x0) + "," + ((int) depot.center().z - m.z0));
 			}
 		}
+	}
+
+	private static java.util.Map<String, Integer> whole(java.util.Map<String, Float> m) {
+		java.util.Map<String, Integer> out = new java.util.TreeMap<>();
+		for (var e : m.entrySet()) out.put(e.getKey(), Math.round(e.getValue()));
+		return out;
 	}
 
 	private static void minute(Match m) {
@@ -139,6 +167,8 @@ public final class FullGame {
 			LightVsBlight.LOGGER.info("LVB FULL END {} levels: {}; research {}: {}", f.side, levels, f.research.size(), f.research);
 			LightVsBlight.LOGGER.info("LVB FULL END {} earned {} {} from {} deliveries; spent {}; {} left", f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards);
 			LightVsBlight.LOGGER.info("LVB FULL END {} trained {}", f.side, f.trained);
+			LightVsBlight.LOGGER.info("LVB FULL END {} trades: kill value {}; units lost {}; damage to units {}; damage to buildings {}", f.side, f.killValue,
+					f.lostByType, whole(f.dealt), whole(f.razed));
 			LightVsBlight.LOGGER.info("LVB FULL END {} lost {} units ({} harvesters, {} zombified) and {} walls; killed by {}; died {}", f.side, f.unitsLost,
 					f.harvestersLost, f.zombified, f.wallsLost, f.lostTo, f.diedWhere);
 		}
