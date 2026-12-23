@@ -1129,6 +1129,7 @@ public class Match {
 		float share = u.mob.getHealth() / Math.max(1f, u.mob.getMaxHealth());
 		Faction owner = u.faction;
 		owner.zombified++;
+		owner.diedWhere.merge(u.inWave ? "zombified-attacking" : "zombified-home", 1, Integer::sum);
 		u.mob.discard();
 		Unit z = spawnUnit(neutral, to, p);
 		if (z != null) {

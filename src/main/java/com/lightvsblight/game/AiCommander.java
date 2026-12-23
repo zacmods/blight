@@ -743,7 +743,7 @@ public class AiCommander {
 		for (Unit u : f.units) if (isArmy(u)) army++;
 		int reserve = 0;
 		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
-		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f("ai.army", 0f) * match.playTicks / 1200f));
+		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f(f.side.name() + ".ai.army", Tune.f("ai.army", 0f)) * match.playTicks / 1200f));
 		if (f.building == null && f.readyToPlace == null && army >= wantArmy) {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
@@ -867,6 +867,8 @@ public class AiCommander {
 		for (Unit u : f.units) {
 			if (!u.alive() || !u.type.zombifies() || u.aiIgnore || u.mob.isPassenger() || u.recalled) continue;
 			if (u.offRackTicks < u.zombifyLimit() * 0.4) continue;
+			// ai.recall=1: a unit that has reached the enemy fights on instead of walking out of the battle
+			if (Tune.f("ai.recall", 0f) > 0 && attackers.contains(u) && enemyWithin(u.pos(), 20)) continue;
 			Building near = nearestNetherBuilding(u.pos());
 			if (near == null) return;
 			u.orderMove(near.door(), false);
@@ -875,6 +877,12 @@ public class AiCommander {
 			f.recalls++;
 		}
 		for (Unit u : f.units) if (u.recalled && u.offRackTicks == 0) u.recalled = false;
+	}
+
+	private boolean enemyWithin(Vec3 p, double r) {
+		for (Unit e : f.enemy().units) if (e.alive() && e.pos().distanceTo(p) <= r) return true;
+		for (Building b : f.enemy().buildings) if (!b.destroyed && b.distanceTo(p) <= r) return true;
+		return false;
 	}
 
 	private Building nearestNetherBuilding(Vec3 p) {

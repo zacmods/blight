@@ -880,7 +880,7 @@ public class Unit {
 
 	/** Ticks off netherrack before this unit turns zombified. */
 	public int zombifyLimit() {
-		return (faction.research.contains(Research.RACKWALKERS) ? 90 : Tech.ZOMBIFY_SECONDS) * 20;
+		return (int) (((faction.research.contains(Research.RACKWALKERS) ? 90 : Tech.ZOMBIFY_SECONDS) + Tune.f("zombify.extra", 0f)) * 20);
 	}
 	/** No portal jumps before this tick (no bouncing between portals). */
 	public int portalCooldownUntil;

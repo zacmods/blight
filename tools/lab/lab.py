@@ -54,13 +54,13 @@ def load(path):
         if m: g["events"].append((int(m[1]) + int(m[2]) / 60, m[3])); continue
         m = re.match(r"LVB FULL RESULT (\w+) vs (\w+): winner (\w+).*? after (\d+) minutes \((\d+) s", l)
         if m: g.update(sides=(m[1], m[2]), winner=m[3], min=int(m[4]), wall=int(m[5])); games.append(g); continue
-        m = re.match(r"LVB FULL END (\w+) (\w+)(.*)", l)
+        m = re.match(r"LVB FULL END (\w+) (\w+):?(.*)", l)
         if m:
             e = g["end"].setdefault(m[1], {})
             if m[2] == "earned":
                 e["earned"] = dic(m[3].split(" from ")[0]); e["spent"] = dic(m[3].split("spent")[1])
             elif m[2] == "trained": e["trained"] = dic(m[3])
-            elif m[2] == "trades:":
+            elif m[2] == "trades":
                 p = m[3].split(";")
                 e["killvalue"], e["lost"], e["dealt"], e["razed"] = (dic(x) for x in p[:4])
     return games
