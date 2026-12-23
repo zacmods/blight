@@ -41,9 +41,9 @@ public class AiCommander {
 
 	private static final BuildingType[] NETHER_ORDER = {
 			BuildingType.BASTION_VAULT, BuildingType.BASTION, BuildingType.PORTAL, BuildingType.HOGLIN_PEN, BuildingType.BRAZIER,
-			BuildingType.PORTAL, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BRAZIER, BuildingType.BASTION, BuildingType.PORTAL,
-			BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
-			BuildingType.BASTION_VAULT, BuildingType.PORTAL};
+			BuildingType.PORTAL, BuildingType.BASTION_VAULT, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BRAZIER, BuildingType.BASTION,
+			BuildingType.PORTAL, BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
+			BuildingType.PORTAL};
 
 	public AiCommander(Match match, Faction f) {
 		this.match = match;
@@ -606,7 +606,8 @@ public class AiCommander {
 			maxR = 60;
 		} else if (type == BuildingType.HEART_NODE && homeNode) {
 			maxR = 30; // a node at home widens the creep for production buildings
-		} else if (type == BuildingType.TAP || type == BuildingType.HEART_NODE || (type == BuildingType.DEPOT && f.count(BuildingType.DEPOT) > 1)
+		} else if (type == BuildingType.TAP || type == BuildingType.HEART_NODE
+				|| ((type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT) && f.count(type) >= 1) // every depot after the first goes out by a field
 				|| (type == BuildingType.PYLON)) {
 			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null
 					? freeFieldForTap() : nearestUnclaimedField();
@@ -974,12 +975,45 @@ public class AiCommander {
 		return null;
 	}
 
+	/** Where our attack stands: the middle of our wave units within 60 blocks of an enemy building, or null. */
+	private Vec3 waveFront() {
+		double x = 0, z = 0;
+		int n = 0;
+		for (Unit u : f.units) {
+			if (!u.alive() || !u.inWave) continue;
+			boolean close = false;
+			for (Building b : f.enemy().buildings) {
+				if (!b.destroyed && b.distanceTo(u.pos()) < 60) {
+					close = true;
+					break;
+				}
+			}
+			if (!close) continue;
+			x += u.pos().x;
+			z += u.pos().z;
+			n++;
+		}
+		return n < 5 ? null : new Vec3(x / n, 0, z / n);
+	}
+
 	private void manageSuperweapon() {
 		boolean ready = false;
 		for (Building b : f.buildings) {
 			if (b.type.isSuperweapon() && b.complete && b.charge >= Building.SUPER_CHARGE_TICKS) ready = true;
 		}
 		if (!ready) return;
+		if (f.side == Side.BLIGHT) {
+			// the Eclipse destroys nothing: it darkens, drains and strengthens. Cast it over our own attack, on the enemy
+			// building nearest to the wave (full games: it went on the same Golem Forge four times, with no army near)
+			Vec3 front = waveFront();
+			if (front == null) return; // keep it for the next attack
+			Building near = null;
+			for (Building b : f.enemy().buildings) {
+				if (!b.destroyed && (near == null || b.distanceTo(front) < near.distanceTo(front))) near = b;
+			}
+			match.fireSuperweapon(f, near != null && near.distanceTo(front) < 30 ? near.center() : front);
+			return;
+		}
 		Building best = null;
 		for (Building b : f.enemy().buildings) {
 			if (b.destroyed) continue;
