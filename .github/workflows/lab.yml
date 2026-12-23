@@ -64,6 +64,6 @@ jobs:
           for n in 1 2 3; do
             echo "=== errors $n"; grep -E "ERROR|Exception" full$n.log | head -10
             echo "=== game $n"
-            grep -E "LVB FULL|LVB EVENT|LVB AI: \w+ wave|LVB AI: (base sites|no good)|battlefield is walkable" full$n.log | cut -c1-1500
+            grep -E "LVB FULL|LVB EVENT|LVB AI: \w+ wave|LVB AI: (base sites|no good)|battlefield is walkable|LVB PERF" full$n.log | cut -c1-1500
           done
           grep -q "LVB FULL DONE" full1.log && grep -q "LVB FULL DONE" full2.log && grep -q "LVB FULL DONE" full3.log

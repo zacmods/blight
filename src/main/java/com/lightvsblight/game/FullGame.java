@@ -65,7 +65,7 @@ public final class FullGame {
 		if (m.phase == Match.Phase.PLAYING && !sped) {
 			sped = true;
 			server.tickRateManager().setTickRate(RATE);
-			wallStart = System.nanoTime();
+			wallStart = minuteStart = System.nanoTime();
 			LightVsBlight.LOGGER.info("LVB FULL GAME {} tune [{}]", played + 1, Tune.TEXT);
 			LightVsBlight.LOGGER.info("LVB FULL: {} started, up to {} minutes of game time at up to {} ticks a second", m.settings.summary(), MAX_MINUTES, RATE);
 			// the map: where the bases and fields are (arena coordinates), and how far each field is from each base
@@ -114,6 +114,67 @@ public final class FullGame {
 		}
 	}
 
+	// ------------------------------------------------------------ what a slow server is doing
+
+	private static Thread sampler;
+	private static final java.util.concurrent.ConcurrentHashMap<String, Integer> samples = new java.util.concurrent.ConcurrentHashMap<>();
+	private static long minuteStart;
+
+	/** Samples the server thread's stack 50 times a second; a slow game minute logs where the time went. */
+	private static void startSampler() {
+		if (sampler != null) return;
+		Thread server = Thread.currentThread();
+		sampler = new Thread(() -> {
+			while (true) {
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+					return;
+				}
+				StackTraceElement[] st = server.getStackTrace();
+				if (st.length == 0) continue;
+				// the innermost Minecraft or mod method, then the two innermost mod methods that led there
+				StringBuilder key = new StringBuilder();
+				int ours = 0;
+				for (StackTraceElement e : st) {
+					String c = e.getClassName();
+					boolean mod = c.startsWith("com.lightvsblight");
+					if (key.length() == 0 && (mod || c.startsWith("net.minecraft"))) key.append(name(e));
+					else if (mod && ours < 3) key.append(" < ").append(name(e));
+					if (mod) ours++;
+				}
+				samples.merge(key.toString(), 1, Integer::sum);
+			}
+		}, "lvb-sampler");
+		sampler.setDaemon(true);
+		sampler.start();
+	}
+
+	private static String name(StackTraceElement e) {
+		String c = e.getClassName();
+		return c.substring(c.lastIndexOf('.') + 1) + "." + e.getMethodName() + ":" + e.getLineNumber();
+	}
+
+	private static void slowMinute(Match m) {
+		long now = System.nanoTime();
+		double secs = (now - minuteStart) / 1e9;
+		if (minuteStart != 0 && secs > 12) {
+			int total = samples.values().stream().mapToInt(Integer::intValue).sum();
+			StringBuilder sb = new StringBuilder();
+			samples.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(9)
+					.forEach(e -> sb.append(" | ").append(100 * e.getValue() / Math.max(1, total)).append("% ").append(e.getKey()));
+			LightVsBlight.LOGGER.info("LVB FULL SLOW t={}m took {} s:{}", m.playTicks / 1200, Math.round(secs), sb);
+			// units that are going nowhere, by type and order
+			java.util.Map<String, Integer> walkers = new java.util.TreeMap<>();
+			for (Faction f : m.unitOwners()) for (Unit u : f.units) {
+				if (u.alive()) walkers.merge(f.side.name().charAt(0) + ":" + u.type + "/" + u.order + (u.mob.getNavigation().isDone() ? "/still" : "/walking"), 1, Integer::sum);
+			}
+			LightVsBlight.LOGGER.info("LVB FULL SLOW units {}", walkers);
+		}
+		samples.clear();
+		minuteStart = now;
+	}
+
 	private static java.util.Map<String, Integer> whole(java.util.Map<String, Float> m) {
 		java.util.Map<String, Integer> out = new java.util.TreeMap<>();
 		for (var e : m.entrySet()) out.put(e.getKey(), Math.round(e.getValue()));
@@ -121,6 +182,8 @@ public final class FullGame {
 	}
 
 	private static void minute(Match m) {
+		startSampler();
+		slowMinute(m);
 		double wall = (System.nanoTime() - wallStart) / 1e9;
 		for (Side side : m.settings.sides()) {
 			Faction f = m.faction(side);
