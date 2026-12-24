@@ -19,11 +19,13 @@ jobs:
       - name: Install virtual display
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+          sudo apt-get install -y -qq xvfb xdotool imagemagick x11-utils libxi6 libxcursor1 libxrandr2 libxss1 libxfixes3 libxtst6 libxkbcommon0 libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
       - name: Make a world, then play it in single-player
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           DISPLAY: ':99'
+          SDL_VIDEODRIVER: x11
+          SDL_VIDEO_DRIVER: x11
         run: |
           chmod +x gradlew
           ./gradlew classes --console=plain --no-daemon > build.log 2>&1 || { tail -40 build.log; exit 1; }
@@ -40,11 +42,12 @@ jobs:
           (timeout -k 30 1100 ./gradlew runSpeedtest --console=plain --no-daemon > client.log 2>&1 || true) &
           for i in $(seq 1 1000); do
             grep -q "LVB SPEEDTEST DONE" client.log 2>/dev/null && break
+            if [ $i = 40 ]; then echo "=== windows"; xwininfo -root -tree | head -20; fi
             if [ $((i % 60)) = 0 ]; then import -window root shot-$i.png 2>/dev/null || true; fi
             sleep 1
           done
           sleep 3
           echo "=== verdict"
-          grep -E "LVB SPEEDTEST|Window [0-9]|Geometry|LVB game speed|Can't keep up|ERROR|Exception" client.log | cut -c1-400 | head -120
+          grep -E "LVB SPEEDTEST|Window [0-9]|Geometry|xdotool|[Vv]ideo driver|LVB game speed|Can't keep up|ERROR|Exception" client.log | cut -c1-400 | head -120
           tail -5 client.log
           grep -q "LVB SPEEDTEST DONE PASS" client.log

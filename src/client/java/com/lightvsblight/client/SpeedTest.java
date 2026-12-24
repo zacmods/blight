@@ -29,7 +29,7 @@ final class SpeedTest {
 
 	static void tick(Minecraft mc) {
 		if (done) return;
-		ticks++;
+		if (ticks++ == 0) LightVsBlight.LOGGER.info("LVB SPEEDTEST video driver: {}", org.lwjgl.sdl.SDLVideo.SDL_GetCurrentVideoDriver());
 		Screen screen = mc.gui.screen();
 		String name = screen == null ? "none" : screen.getClass().getSimpleName() + " '" + screen.getTitle().getString() + "'";
 		if (!name.equals(lastScreen)) {
@@ -118,7 +118,7 @@ final class SpeedTest {
 		Thread t = new Thread(() -> {
 			try {
 				// find the game's window, focus it, and give coordinates inside it
-				String sh = "W=$(xdotool search --onlyvisible --name Minecraft | tail -1); xdotool getwindowgeometry $W | tr '\\n' ' '; echo; "
+				String sh = "W=$(xdotool search --name Minecraft | tail -1); [ -z \"$W\" ] && W=$(xdotool search --name . | tail -1); xdotool getwindowgeometry $W | tr '\\n' ' '; echo; "
 						+ "xdotool windowfocus $W sleep 0.1 " + args.replace("mousemove ", "mousemove --window $W ");
 				int code = new ProcessBuilder("bash", "-c", sh).inheritIO().start().waitFor();
 				LightVsBlight.LOGGER.info("LVB SPEEDTEST mouse: {} -> {}", args, code);
