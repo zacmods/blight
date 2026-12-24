@@ -29,6 +29,8 @@ final class SpeedTest {
 	private static double[] from, to;
 	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
 	static int fakeX = -1;
+	private static int keys;
+	private static float keyWant;
 
 	private SpeedTest() {
 	}
@@ -69,8 +71,22 @@ final class SpeedTest {
 			wait = 20;
 			return;
 		}
+		if (step >= TARGETS.length && keys < 3) {
+			// then the keys: 1x, one step slower, two faster
+			float was = ClientMatch.view.speed;
+			if (keys > 0 && Math.abs(was - keyWant) > 0.01f) fails++;
+			if (keys > 0) LightVsBlight.LOGGER.info("LVB SPEEDTEST key {}: wanted {}, the match says {}", keys, keyWant, was);
+			int key = keys == 0 ? com.mojang.blaze3d.platform.InputConstants.KEY_MINUS : com.mojang.blaze3d.platform.InputConstants.KEY_EQUALS;
+			keyWant = was + (keys == 0 ? -0.25f : 0.25f);
+			cs.keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, 0));
+			keys++;
+			wait = 40;
+			return;
+		}
 		if (step >= TARGETS.length) {
-			finish(mc, fails == 0 ? "PASS" : "FAIL: " + fails + " of " + TARGETS.length + " changes didn't take");
+			if (Math.abs(ClientMatch.view.speed - keyWant) > 0.01f) fails++;
+			LightVsBlight.LOGGER.info("LVB SPEEDTEST key {}: wanted {}, the match says {}", keys, keyWant, ClientMatch.view.speed);
+			finish(mc, fails == 0 ? "PASS" : "FAIL: " + fails + " changes didn't take");
 			return;
 		}
 		if (!dragged) {

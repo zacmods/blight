@@ -1666,7 +1666,7 @@ public class CommanderScreen extends Screen {
 		SpeedTest.saw("release", event.x(), event.y());
 		if (draggingSpeed) {
 			draggingSpeed = false;
-			askSpeed(pendingSpeed);
+			askSpeed(speedAt(event.x())); // where the mouse is now, not where the last frame saw it
 			return true;
 		}
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || dragStartX < 0) return true;

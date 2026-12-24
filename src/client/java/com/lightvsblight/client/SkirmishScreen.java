@@ -306,6 +306,7 @@ public class SkirmishScreen extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (dragging) {
 			dragging = false;
+			settings = settings.withSpeed(speedAt(event.x()));
 			set(settings);
 		}
 		return true;
