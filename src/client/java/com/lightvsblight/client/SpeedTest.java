@@ -94,6 +94,11 @@ final class SpeedTest {
 		wait = step == 2 ? 200 : 10;
 	}
 
+	/** Called by the commander screen for every click and release it gets. */
+	static void saw(String what, double x, double y) {
+		if (ON) LightVsBlight.LOGGER.info("LVB SPEEDTEST the screen got {} at {},{}", what, Math.round(x), Math.round(y));
+	}
+
 	private static String at(Minecraft mc, double[] gui) {
 		double s = mc.getWindow().getGuiScale();
 		return Math.round(gui[0] * s) + " " + Math.round(gui[1] * s);
@@ -112,9 +117,10 @@ final class SpeedTest {
 		busy = true;
 		Thread t = new Thread(() -> {
 			try {
-				List<String> cmd = new ArrayList<>(List.of("xdotool"));
-				cmd.addAll(List.of(args.split(" ")));
-				int code = new ProcessBuilder(cmd).inheritIO().start().waitFor();
+				// find the game's window, focus it, and give coordinates inside it
+				String sh = "W=$(xdotool search --onlyvisible --name Minecraft | tail -1); xdotool getwindowgeometry $W | tr '\\n' ' '; echo; "
+						+ "xdotool windowfocus $W sleep 0.1 " + args.replace("mousemove ", "mousemove --window $W ");
+				int code = new ProcessBuilder("bash", "-c", sh).inheritIO().start().waitFor();
 				LightVsBlight.LOGGER.info("LVB SPEEDTEST mouse: {} -> {}", args, code);
 			} catch (Exception e) {
 				LightVsBlight.LOGGER.warn("LVB SPEEDTEST: xdotool failed", e);

@@ -45,6 +45,6 @@ jobs:
           done
           sleep 3
           echo "=== verdict"
-          grep -E "LVB SPEEDTEST|LVB game speed|Can't keep up|ERROR|Exception" client.log | cut -c1-400 | head -120
+          grep -E "LVB SPEEDTEST|Window [0-9]|Geometry|LVB game speed|Can't keep up|ERROR|Exception" client.log | cut -c1-400 | head -120
           tail -5 client.log
           grep -q "LVB SPEEDTEST DONE PASS" client.log

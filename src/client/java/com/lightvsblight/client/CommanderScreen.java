@@ -1425,6 +1425,7 @@ public class CommanderScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		SpeedTest.saw("click", event.x(), event.y());
 		double mx = event.x(), my = event.y();
 		int button = event.button();
 		if (basis == null) return true;
@@ -1624,6 +1625,7 @@ public class CommanderScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		SpeedTest.saw("release", event.x(), event.y());
 		if (draggingSpeed) {
 			draggingSpeed = false;
 			send(Net.ActionPayload.simple("speed", String.valueOf(pendingSpeed)));
