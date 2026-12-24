@@ -133,6 +133,7 @@ public class AiCommander {
 	}
 
 	private void manageLevel() {
+		if (depotLost()) return;
 		if (!levelDue()) return;
 		if (f.shards >= Tech.cost(f.side, f.level + 1) + 100) match.startLevelUp(f);
 	}
@@ -251,6 +252,7 @@ public class AiCommander {
 
 	/** Talked to an outpost and flush with Starshard: hire a band and send it at the enemy building nearest the outpost. */
 	private void manageMercenaries() {
+		if (depotLost()) return; // it hired them with the money for the new Depot, over and over
 		if (!difficulty.tricks || match.playTicks < nextHire || !match.sites.canHire(f)) return;
 		if (levelDue() && f.shards < Tech.cost(f.side, f.level + 1) + 800) return; // saving for the next level comes first
 		Sites.Band band = f.shards > 1500 ? Sites.Band.RAVAGER : f.shards > 550 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
@@ -377,6 +379,7 @@ public class AiCommander {
 
 	/** Hearth: once established, throw a wall across the approach from the enemy base, with a gate-gap in the middle. */
 	private void manageWalls() {
+		if (depotLost()) return;
 		if (wallBuilt || f.side != Side.HEARTH || match.playTicks < 20 * 150 || !f.has(BuildingType.MILITIA_HALL) || f.shards < 700) return;
 		Building yard = f.constructionYard();
 		Faction enemy = f.enemy();
@@ -696,6 +699,7 @@ public class AiCommander {
 	// ------------------------------------------------------------ research and units
 
 	private void manageResearch() {
+		if (depotLost()) return;
 		for (Building b : f.buildings) {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
 			for (Research r : Research.at(b.type)) {
