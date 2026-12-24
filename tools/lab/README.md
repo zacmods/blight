@@ -36,6 +36,8 @@ of a kit, not a person's.
 | `taps.in`, `harvest.in`, `creep.in`, `village.in`, `SIDE.in`, ... | income multipliers by source or side |
 | `bounty.all`, `salvage`, `siege`, `home.dmg`, `creep.cap` | fight and economy rules |
 | `zombify.extra`, `zombify.rage` | extra seconds before turning; 1 = the clock stops while they fight (tried, no effect) |
-| `glutton.carry` | crystals a trip (6; 8 before v0.23) |
+| `glutton.carry` | crystals a trip (5; 6 in v0.23, 8 before) |
+| `SIDE.siege`, `horde.noslow`, `ai.repair`, `repair.rate` | building damage by side; undead not slowed; AI repairs; health a second |
+| `eclipse.new/bld/unit/radius`, `warden.boom/boomwait/boomdmg/boombld/sweep` | the v0.24 Eclipse and Warden |
 | `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
 | `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |

@@ -1,4 +1,7 @@
-# Light vs. Blight: notes for Claude
+# Shardfall: notes for Claude
+
+Called "Light vs. Blight" until v0.24. Zac named the game **Shardfall** and the Nether faction **the Gilded** (Dec 24 2026).
+The mod id `lightvsblight`, the packages, the repo and `Side.NETHER` keep the old names on purpose (the music jar uses the id).
 
 A Command & Conquer-style RTS conversion of Minecraft, built as a Fabric mod. The owner (Zac) is a mod maker who
 tests hands-on and gives visual feedback. He prefers to get a build to play, then adjust. Read this file first;
@@ -145,15 +148,14 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 24 2026)
 
-- **Version v0.23** (Dec 24 2026; Zac played v0.22: "looking good"; reported the speed slider sticking at 2x, idle Copper
-  Golems, Starshard looking like amethyst): all three fixed, see History v0.23. Jar: run 51649900613 (all tests green).
-- **Open balance problem (put to Zac Dec 24):** in AI games the Nether beats the Blight ~77-80% since harvesters stopped
-  getting wedged (v0.22's 50% rested on stuck Gluttons). Hearth pairings are near even. No fix chosen; his call.
+- **Version v0.24** (Dec 24 2026, from Zac's play of v0.23 as the Blight against the Gilded): names, repairs, Warden, Eclipse,
+  Sell fix; see History v0.24. Jar: run 51681700920 (all tests green, `shardfall-0.24.0.jar`; `mod_version` is now kept in step).
+- Waiting on Zac: whether the Warden and Eclipse feel right, and Hearth vs Gilded (the Hearth wins ~64% in AI games).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 105 after v0.23; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 107 after v0.24; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -163,20 +165,19 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   coming out of the fog (Zac, Dec 18).
 - **In discussion (Dec 18):** Zac questions matchup-specific kit (the Hearth has the Beacon Lance AND the Rainstorm vs
   the Nether, and water isn't needed to win) and wants to dig into units/weapons/abilities before balancing. He no
-  longer likes "Light vs Blight" as the game name; the Nether faction needs a name; Hearth/Blight may change too.
+  liked "Light vs Blight" as the game name (settled Dec 24: Shardfall, the Gilded).
   Renaming the display name is cheap; changing the mod id `lightvsblight` would also rename the music jar's events.
 - **Decided with Zac (Dec 18):** kits stay fixed whoever you fight (only three sets to learn); each faction needs its
   own strengths and weaknesses, all in balance. Built as: home ground + one power + one superweapon each.
 - **Decided with Zac:** three factions (Hearth = GDI/strong, Blight = Nod/many, Nether = Scrin/fierce), 1v1 in any
   pairing, no doctrines ever, Hero mode out, research on, Ember Glutton + Strider, portal frames relight, outposts
   talk/hire/loot/consume (v0.15 rework). Balance is his call after he plays; AI fixes (mistakes, not numbers) are fine.
-- **Open with Zac:** faction name for the Nether and the game's name (ideas given Dec 18: the Gilded, the Cinder, the
-  Maw, the Brand; Hearth/Hush/Gilded; game: Shardfall, Realmbreak, Embers & Echoes); whether the Eclipse should drain
+- **Open with Zac:** whether the Eclipse should drain
   Nether units (it does, kept for symmetry); whether the Rainstorm should come earlier (Redstone, the top level, while
   Storm Call and Portal Breach come at the first upgrade);
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
-- **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
-  still 0.1.0 (never bumped, so the jar name doesn't change).
+- **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version`
+  (since v0.24) and so in the jar's name: bump all of them.
 - **Known flakes:** "field 1 is not fully reachable" once (seed 42, v0.23); the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
@@ -372,6 +373,18 @@ back for ~10 minutes. Same 8 maps, 48 games a pairing (Hearth beats Blight / Hea
 Taps +25% 48/54/23, Taps +40% 43/52/33, unit health +10% 52/51/25, units 10% cheaper 60/48/25; load 5 65/70/8 (24 games). So
 income and flat Blight buffs don't explain or fix Blight-Nether; the Blight kills as much but razes half as many buildings.
 Branches `speedtest-old`, `speedtest-new`, `lab-v22` were only for these tests and can be deleted.
+
+v0.24 (Dec 24 2026; Zac: Blight very weak against the Gilded, Warden not worth it, Eclipse too weak, only the Hearth can
+repair, "a horde of zombies with a warden can't make its way into the Gilded base", superweapons explode if fired the moment they are
+ready): (1) that last one was the Sell button sliding under the mouse when "Charging 99%" shrank to "FIRE"; Sell has a fixed place
+and two clicks, `buttonWidth` keeps such buttons' width, `SpeedTest.fireTest` checks it. (2) `Building.repairing`,
+`Match.tickRepair`, action `repair` (R), `AiCommander.manageRepairs`. (3) Warden: `Unit.boom`, sweep; old one lost equal-cost
+duels to the Gilded (-0.42), now about +0.5. (4) Eclipse: `Match.tickEclipses`, `ECLIPSE_TEARS`; the AI also casts it without a wave after
+a minute. (5) Gilded damage -8%, Glutton load 5. `unitduel.yml` duels one unit under several Tune variants (~8 min).
+Final check, 8 new seeds, 48 games a pairing (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded): v0.23 rules 66/44/21,
+v0.24 45/65/50 (with the round that picked it, 84 a pairing: 47/64/50). Tried and dropped: undead not slowed by enemy ground
+(`horde.noslow`) and +50% building damage (`BLIGHT.siege`) did nothing against the Gilded; +30% Blight building health neither.
+Why the horde never got in: at minute 4 the Gilded have earned 67% more, at minute 10 their army is worth 2.5 times the Blight's.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

@@ -1,4 +1,4 @@
-# Shardfall (v0.23)
+# Shardfall (v0.24)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -41,6 +41,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Right-click | Move, attack, harvest (Copper Golems on a field), repair (Engineers on your building), stay with and tend one of your units (Clerics or Engineers selected, right-click it), set rally point (building selected) |
 | F | Attack-move |
 | X | Stop |
+| R | Repair the selected building for Starshard (again to stop); with no building selected, repair everything damaged |
 | G | Deploy Caravan / Rift Seed |
 | H | Copper Golems: back to harvesting |
 | Ctrl+1-9 / 1-9 | Set / recall control group (press twice to centre) |
@@ -141,7 +142,7 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
 and every Gilded building must stand on netherrack. Gilded units heal and speed up on it, and enemies are slowed on it.
 
-- **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 6 a trip to a golem's 5) bring Starshard home
+- **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 5 a trip like a golem) bring Starshard home
   to the Great Portal or a Bastion Vault. They never turn zombified. Gilded units walk around water rather than
   through it.
 - **Striders** (Hoglin Pen) are the Gilded's transport: select one and press L to load three infantry, send it off,
@@ -181,7 +182,7 @@ more damage from Gilded attacks: fire takes hold.
 Blight fights at 70% strength under it, and its units get no creep healing there.
 
 **The Blight against the Gilded:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
-Eclipse snuffs braziers and drains Gilded units too.
+Eclipse snuffs braziers, takes their home ground away and drains Gilded units too.
 
 ### Three ways to win
 
@@ -295,10 +296,15 @@ changes the music.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (vanilla's chance: always on Hard, half the time on Normal). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
 - **Telling units apart:** villagers hold their trade: Militia a sword, Crossbowmen a crossbow, Clerics a golden apple, Engineers a mace. Hover over any unit to see its name and health.
 - **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night; shorter or longer in the skirmish setup), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
-- **Superweapons:** Beacon Lance (Hearth) and Eclipse Altar (Blight) charge for 4 minutes.
+- **Repairs (v0.24):** every faction can mend a damaged building: select it and click Repair, or press R. It costs up to 30% of the building's price and works at 12 health a second, half that while it is under attack. The Hearth's Engineers are faster (28) and free.
+- **Selling:** Sell pays back half the price. It sits apart from the other buttons and needs two clicks.
+- **The Warden (v0.24):** 650 health; its fists catch those beside its target, and every 7 seconds its sonic boom hits every unit and building in a line 15 blocks long. Enemy ground doesn't slow it.
+- **The Eclipse (v0.24):** for 20 seconds the deep tears at every enemy building within 11 blocks (up to 550 damage each), and for 90 seconds the dark in a 24-block circle puts out lights and braziers, cancels enemy home ground, and slows and drains enemy units, while the Blight fights there as if on its own creep.
+- **Superweapons:** Beacon Lance (Hearth), Eclipse Altar (Blight) and Wither Altar (Gilded) charge for 4 minutes.
 
 ## Changelog
 
+- **v0.24**: new names: the game is **Shardfall**, and the Nether faction is **the Gilded**. Every faction can repair buildings for Starshard (only the Hearth could). The Warden is far stronger and gets its sonic boom; the Eclipse now tears at buildings and slows whoever is caught in it. Clicking Fire the moment a superweapon was charged could sell it, because the Sell button slid under the mouse: Sell now has its own place and needs two clicks. Gilded units hit about 8% softer and Ember Gluttons carry 5 crystals, not 6. The AI repairs its buildings.
 - **v0.23**: Starshard has its own look: golden crystals instead of amethyst, a Meteor Core of dark rock with glowing cracks, and outlined diamonds for the fields on the minimap. The game speed slider works during a match (any drag used to come out as 2x), with - and + buttons beside it and the - and = keys. Copper Golems and Ember Gluttons that get wedged now free themselves, as fighters already did, and stuck units can hop out of pits and off vines. Ember Gluttons carry 6 crystals a trip, not 8, because they no longer lose trips to getting stuck. The Hearth AI saves up to rebuild a lost Depot.
 - **v0.22**: about 2,800 whole AI-vs-AI games, and the bugs they showed. Bases are no longer placed in lakes (a caravan that couldn't unpack lost the game in a minute); units swim instead of sinking, walk around lakes and buildings, and climb back out of caves they fall into; a unit that can't reach its target breaks through the wall or building in its way; groups of stuck units no longer slow the server to a crawl. The AI saves up for big units, so Siege and Iron Golems, Wardens and Ghasts appear (its armies are smaller for it, about 26 units at their peak instead of 36), and it no longer calls Nether attackers home in the middle of a fight. No unit, building or income numbers changed. A balance lab (`tools/lab/README.md`) plays many games with one rule changed.
 - **v0.21**: whole games. A new CI workflow plays complete AI-vs-AI matches (sped up, until a base falls) and logs a timeline. The first ones were all routs decided by the AI's economy, so the AI now: saves for research the way it saves for a level (it used to need 600 spare, and the Hearth researched nothing in most games); keeps three harvesters per depot (up to 8) and puts every depot after the first by a field (the Nether's second Bastion Vault comes early); builds its superweapon as soon as its top level allows (it came at 30-45 minutes or never); trains at most 2 Snow Golems unless it fights the Nether; and casts the Eclipse over its own attack instead of on the same building every time.
