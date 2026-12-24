@@ -160,6 +160,7 @@ public class CommanderScreen extends Screen {
 	private void extractView(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		CommanderCamera.lastPartialTick = partialTick;
 		this.mouseX = mx;
+		if (SpeedTest.ON && SpeedTest.fakeX >= 0) mouseX = SpeedTest.fakeX;
 		this.mouseY = my;
 		buttons.clear();
 		hoverTip = "";
