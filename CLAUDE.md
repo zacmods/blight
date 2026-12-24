@@ -155,7 +155,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 107 after v0.24; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 110 after v0.24; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
