@@ -29,6 +29,8 @@ final class SpeedTest {
 	private static double[] from, to;
 	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
 	static int fakeX = -1;
+	static int frames;
+	private static int pressFrame, pressTick;
 
 	private SpeedTest() {
 	}
@@ -103,6 +105,8 @@ final class SpeedTest {
 			return;
 		}
 		if (direct && fakeX >= 0) {
+			if (frames - pressFrame < 5) return; // like a person's drag: several frames see the mouse on its way
+			LightVsBlight.LOGGER.info("LVB SPEEDTEST {} frames in {} client ticks, {} fps", frames - pressFrame, ticks - pressTick, mc.getFps());
 			cs.mouseReleased(event(to));
 			fakeX = -1;
 			wait = 40;
@@ -127,6 +131,8 @@ final class SpeedTest {
 	private static void press(CommanderScreen cs) {
 		cs.mouseClicked(event(from), false);
 		fakeX = (int) Math.round(to[0]);
+		pressFrame = frames;
+		pressTick = ticks;
 	}
 
 	/** Called by the commander screen for every click and release it gets. */
