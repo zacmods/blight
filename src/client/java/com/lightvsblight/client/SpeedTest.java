@@ -23,6 +23,12 @@ final class SpeedTest {
 	private static boolean dragged, done;
 	private static String lastScreen = "";
 	private static volatile boolean busy;
+	/** Set when the screen really got a click from the display; without one the test calls the screen's handlers itself. */
+	private static volatile boolean gotClick;
+	private static boolean direct;
+	private static double[] from, to;
+	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
+	static int fakeX = -1;
 
 	private SpeedTest() {
 	}
@@ -73,14 +79,33 @@ final class SpeedTest {
 				wait = 10;
 				return;
 			}
-			double[] from = cs.speedKnob(ClientMatch.view.speed), to = cs.speedKnob(TARGETS[step]);
+			from = cs.speedKnob(ClientMatch.view.speed);
+			to = cs.speedKnob(TARGETS[step]);
 			if (from == null) {
 				wait = 10;
 				return;
 			}
 			dragged = true;
 			wait = 40;
-			drag(mc, from, to);
+			if (direct) {
+				press(cs);
+				wait = 6;
+			} else {
+				drag(mc, from, to);
+			}
+			return;
+		}
+		if (!direct && !gotClick) {
+			LightVsBlight.LOGGER.info("LVB SPEEDTEST no real click arrived: calling the screen's own handlers from here on");
+			direct = true;
+			press(cs);
+			wait = 6;
+			return;
+		}
+		if (direct && fakeX >= 0) {
+			cs.mouseReleased(event(to));
+			fakeX = -1;
+			wait = 40;
 			return;
 		}
 		float want = TARGETS[step], got = ClientMatch.view.speed;
@@ -94,8 +119,19 @@ final class SpeedTest {
 		wait = step == 2 ? 200 : 10;
 	}
 
+	private static net.minecraft.client.input.MouseButtonEvent event(double[] at) {
+		return new net.minecraft.client.input.MouseButtonEvent(at[0], at[1], new net.minecraft.client.input.MouseButtonInfo(
+				com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+	}
+
+	private static void press(CommanderScreen cs) {
+		cs.mouseClicked(event(from), false);
+		fakeX = (int) Math.round(to[0]);
+	}
+
 	/** Called by the commander screen for every click and release it gets. */
 	static void saw(String what, double x, double y) {
+		if (ON) gotClick = true;
 		if (ON) LightVsBlight.LOGGER.info("LVB SPEEDTEST the screen got {} at {},{}", what, Math.round(x), Math.round(y));
 	}
 
