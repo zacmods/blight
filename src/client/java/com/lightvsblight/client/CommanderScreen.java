@@ -577,7 +577,8 @@ public class CommanderScreen extends Screen {
 		}
 		speedBarY = ry + 6;
 		SkirmishScreen.drawBar(g, speedBarX, speedBarY, speedBarW, sp);
-		buttons.add(new Btn(sx, ry, sw, 13, null, null, "How fast the whole match runs, from half speed to double. Drag the slider, use its - and + buttons, or press - and = at any time."));
+		// the tip only over the label: over the bar it would cover what you are dragging
+		buttons.add(new Btn(sx, ry, 66, 13, null, null, "How fast the whole match runs, from half speed to double. Drag the slider, use its - and + buttons, or press - and = at any time."));
 		ry += 16;
 		optionRow(g, x + 8, ry, w - 16, "Pause (P)", v != null && v.paused ? "Paused" : "Running",
 				() -> send(Net.ActionPayload.simple("pause", "")), null, "Stops the whole match until you resume. Orders you give meanwhile wait.");

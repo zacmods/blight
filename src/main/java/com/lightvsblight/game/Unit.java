@@ -701,7 +701,7 @@ public class Unit {
 
 	/** Crystals a harvester takes home in one trip: a Glutton swallows more than a golem carries. */
 	public int carryMax() {
-		if (type == UnitType.EMBER_GLUTTON) return (int) Tune.f("glutton.carry", 8f);
+		if (type == UnitType.EMBER_GLUTTON) return (int) Tune.f("glutton.carry", 6f);
 		return faction.research.contains(Research.COPPER_CARTS) ? CARRY_MAX + 1 : CARRY_MAX;
 	}
 

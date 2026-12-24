@@ -36,5 +36,5 @@ of a kit, not a person's.
 | `taps.in`, `harvest.in`, `creep.in`, `village.in`, `SIDE.in`, ... | income multipliers by source or side |
 | `bounty.all`, `salvage`, `siege`, `home.dmg`, `creep.cap` | fight and economy rules |
 | `zombify.extra`, `zombify.rage` | extra seconds before turning; 1 = the clock stops while they fight (tried, no effect) |
-| `glutton.carry` | crystals a trip (8) |
+| `glutton.carry` | crystals a trip (6; 8 before v0.23) |
 | `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |

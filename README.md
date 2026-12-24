@@ -141,7 +141,7 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
 and every Nether building must stand on netherrack. Nether units heal and speed up on it, and enemies are slowed on it.
 
-- **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 8 a trip to a golem's 5) bring Starshard home
+- **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 6 a trip to a golem's 5) bring Starshard home
   to the Great Portal or a Bastion Vault. They never turn zombified. Nether units walk around water rather than
   through it.
 - **Striders** (Hoglin Pen) are the Nether's transport: select one and press L to load three infantry, send it off,
