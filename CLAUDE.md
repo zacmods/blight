@@ -146,7 +146,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 ## Start here (current state, Dec 24 2026)
 
 - **Version v0.23** (Dec 24 2026; Zac played v0.22: "looking good"; reported the speed slider sticking at 2x, idle Copper
-  Golems, Starshard looking like amethyst): all three fixed, see History v0.23. Jar: run RUNID.
+  Golems, Starshard looking like amethyst): all three fixed, see History v0.23. Jar: run 51649900613 (all tests green).
 - **Open balance problem (put to Zac Dec 24):** in AI games the Nether beats the Blight ~77-80% since harvesters stopped
   getting wedged (v0.22's 50% rested on stuck Gluttons). Hearth pairings are near even. No fix chosen; his call.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
