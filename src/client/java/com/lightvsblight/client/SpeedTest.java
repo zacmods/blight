@@ -30,6 +30,8 @@ final class SpeedTest {
 	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
 	static int fakeX = -1;
 	private static int keys;
+	static int frames;
+	private static int pressFrame;
 	private static float keyWant;
 
 	private SpeedTest() {
@@ -119,6 +121,11 @@ final class SpeedTest {
 			return;
 		}
 		if (direct && fakeX >= 0) {
+			if (frames - pressFrame < 3) return; // a person's drag is seen by several drawn frames
+			if (Math.abs(cs.shownSpeed() - TARGETS[step]) > 0.01f) {
+				fails++;
+				LightVsBlight.LOGGER.info("LVB SPEEDTEST the slider showed {} while dragged to {}", cs.shownSpeed(), TARGETS[step]);
+			}
 			cs.mouseReleased(event(to));
 			fakeX = -1;
 			wait = 40;
@@ -143,6 +150,7 @@ final class SpeedTest {
 	private static void press(CommanderScreen cs) {
 		cs.mouseClicked(event(from), false);
 		fakeX = (int) Math.round(to[0]);
+		pressFrame = frames;
 	}
 
 	/** Called by the commander screen for every click and release it gets. */

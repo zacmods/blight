@@ -443,7 +443,7 @@ public class AiCommander {
 		if (f.building != null) return;
 		BuildingType next = nextBuilding();
 		// saving for the next tech level: only economy buildings may dip into the savings
-		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR ? Tech.cost(f.side, f.level + 1) : 0;
+		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR && !depotLost() ? Tech.cost(f.side, f.level + 1) : 0;
 		if (next != null && f.shards >= next.cost + keep) {
 			f.shards -= next.cost;
 			f.noteSpent("buildings", next.cost);
@@ -452,7 +452,14 @@ public class AiCommander {
 		}
 	}
 
+	/** The Hearth has lost every Depot: nothing its golems carry counts until one stands again. */
+	private boolean depotLost() {
+		return f.side == Side.HEARTH && match.playTicks > 20 * 180 && f.count(BuildingType.DEPOT) == 0 && f.canBuild(BuildingType.DEPOT)
+				&& f.building != BuildingType.DEPOT && f.readyToPlace != BuildingType.DEPOT;
+	}
+
 	private BuildingType nextBuilding() {
+		if (depotLost() && blockedUntil.getOrDefault(BuildingType.DEPOT, 0) <= match.playTicks) return BuildingType.DEPOT;
 		if (f.side == Side.HEARTH && f.has(BuildingType.TOWN_HALL) && f.powerMade - f.powerUsed < 20 && f.canBuild(BuildingType.GENERATOR)) {
 			if (f.canBuild(BuildingType.REDSTONE_ENGINE) && f.count(BuildingType.REDSTONE_ENGINE) < 3 && f.shards >= BuildingType.REDSTONE_ENGINE.cost) {
 				return BuildingType.REDSTONE_ENGINE;
@@ -756,6 +763,8 @@ public class AiCommander {
 			Research r = nextResearch();
 			if (r != null) reserve = Math.max(reserve, r.cost);
 		}
+		// no Depot, no income: save for a new one (full games: the Hearth AI spent its last trickle on Militia for 20 minutes)
+		if (depotLost() && army >= 3) reserve = Math.max(reserve, BuildingType.DEPOT.cost);
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {

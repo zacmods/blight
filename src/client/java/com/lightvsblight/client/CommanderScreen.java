@@ -160,6 +160,7 @@ public class CommanderScreen extends Screen {
 	private void extractView(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		CommanderCamera.lastPartialTick = partialTick;
 		this.mouseX = mx;
+		SpeedTest.frames++;
 		if (SpeedTest.ON && SpeedTest.fakeX >= 0) mouseX = SpeedTest.fakeX;
 		this.mouseY = my;
 		buttons.clear();
@@ -554,16 +555,17 @@ public class CommanderScreen extends Screen {
 				"Short music cues: match start, victory and defeat, nightfall and daybreak, superweapons, base under attack.");
 		ry += 16;
 		MatchView v = ClientMatch.view;
+		int sx = x + 8, sw = w - 16;
+		// the bar's place first: reading the mouse against last frame's cleared -1 made every drag come out as 2x
+		speedBarX = sx + 88;
+		speedBarW = sw - 88 - 52;
 		if (draggingSpeed) pendingSpeed = speedAt(mouseX);
 		float sp = draggingSpeed ? pendingSpeed : currentSpeed();
-		int sx = x + 8, sw = w - 16;
 		boolean sHover = mouseX >= sx && mouseX < sx + sw && mouseY >= ry && mouseY < ry + 13;
 		g.fill(sx, ry, sx + sw, ry + 13, sHover || draggingSpeed ? C_PANEL_LIGHT : 0xFF1A2026);
 		g.text(font, "Game speed", sx + 4, ry + 3, C_DIM);
 		String sv = SkirmishScreen.speedLabel(sp);
 		g.text(font, sv, sx + sw - 4 - font.width(sv), ry + 3, C_TEXT);
-		speedBarX = sx + 88;
-		speedBarW = sw - 88 - 52;
 		// slower and faster buttons at either end of the slider
 		for (int dir = -1; dir <= 1; dir += 2) {
 			int bx = dir < 0 ? speedBarX - 19 : speedBarX + speedBarW + 7;
@@ -615,6 +617,11 @@ public class CommanderScreen extends Screen {
 		if (!optionsOpen || speedBarX < 0) return null;
 		double t = (speed - com.lightvsblight.game.MatchSettings.SPEED_MIN) / (com.lightvsblight.game.MatchSettings.SPEED_MAX - com.lightvsblight.game.MatchSettings.SPEED_MIN);
 		return new double[]{speedBarX + t * speedBarW, speedBarY + 0.5};
+	}
+
+	/** The speed shown while the slider is dragged (SpeedTest). */
+	float shownSpeed() {
+		return pendingSpeed;
 	}
 
 	private float speedAt(double mx) {

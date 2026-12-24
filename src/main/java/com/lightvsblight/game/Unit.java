@@ -884,6 +884,7 @@ public class Unit {
 
 	private Vec3 standAt;
 	private int standSeconds, standCarry;
+	private String standWhy = "";
 
 	/** Diagnostics, once a second: a harvester that stands still for 5 seconds or more, and why. */
 	private void noteStanding() {
@@ -894,13 +895,18 @@ public class Unit {
 			standSeconds = 0;
 			return;
 		}
-		if (++standSeconds < 5) return;
+		standSeconds++;
 		String why;
 		if (order != Order.HARVEST) why = "order " + order;
 		else if (match.tick < fleeUntil) why = "hiding at home after a hit";
 		else if (carry >= carryMax() || (harvestIndex < 0 && carry > 0)) why = match.nearestDepot(faction, pos()) == null ? "no depot" : "can't get to the depot";
 		else if (harvestIndex >= 0) why = "can't get to its crystal";
 		else why = match.noCrystalReason(this);
+		if (!why.equals(standWhy)) {
+			standWhy = why;
+			standSeconds = 1;
+		}
+		if (standSeconds < 5) return;
 		faction.idleBy.merge(why, standSeconds == 5 ? 5 : 1, Integer::sum);
 		if (standSeconds > faction.idleLongest) {
 			faction.idleLongest = standSeconds;
