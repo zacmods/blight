@@ -65,6 +65,7 @@ Workflow `.github/workflows/build.yml`:
   `LVB STATUS` (with each harvester's `pathDiag`), AI waves, then `LVB FULL RESULT` / `LVB FULL END` (levels, research,
   income by source, spending, trained, losses). Parse with a script like /home/claude/tools/full.py (regex the FULL lines).
   Judge over many games: one game is one random map, and maps matter (lakes and rough ground slow the Nether's Gluttons).
+- **Speed slider test** (`speedtest.yml`, by hand): a real client in a single-player world; see `SpeedTest`.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
   steers the camera through ~20 scenes and saves PNGs via `Screenshot.grab(Minecraft, boolean)`. Results are
@@ -142,16 +143,17 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 23 2026)
+## Start here (current state, Dec 24 2026)
 
-- **Version v0.22** (Dec 23 2026; Zac: "play more games... come up with the best balancing options in the meantime"):
-  ~2,800 lab games, movement/map/AI fixes, NO stat changes (see History v0.22 for the numbers and the options put to him).
-  Jar: run 51448501515. He hasn't played v0.20-v0.22 yet.
+- **Version v0.23** (Dec 24 2026; Zac played v0.22: "looking good"; reported the speed slider sticking at 2x, idle Copper
+  Golems, Starshard looking like amethyst): all three fixed, see History v0.23. Jar: run RUNID.
+- **Open balance problem (put to Zac Dec 24):** in AI games the Nether beats the Blight ~77-80% since harvesters stopped
+  getting wedged (v0.22's 50% rested on stuck Gluttons). Hearth pairings are near even. No fix chosen; his call.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 102 after v0.22; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 105 after v0.23; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -175,7 +177,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version` is
   still 0.1.0 (never bumped, so the jar name doesn't change).
-- **Known flakes:** the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
+- **Known flakes:** "field 1 is not fully reachable" once (seed 42, v0.23); the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
 
@@ -355,6 +357,21 @@ cheaper Gluttons, carry 10, +30 s before turning. Stronger towers helped the Hea
 Unit value (Starshard killed per Starshard lost): Siege Golem 3-7, Ghast 4-5 (about one a game), Skeleton 2.0, Brute 1.5-2.0, Iron Golem 1.9,
 Piglin Crossbow 1.8; weak: Spider 0.4-0.6, Magma Cube 0.4-0.65, Wolf 0.5, Snow Golem vs Blight 0.6. Ranged units look better on this measure because they die less.
 The self-test's gate check now sets an enemy beside the gate (the passer-by could die before reaching it).
+
+v0.23 (Dec 24 2026, Zac's v0.22 play): (1) speed slider: `drawOptions` cleared `speedBarX` to -1 and read the mouse against it
+before setting it again, so every drag came out as 2x. Fixed, plus - / + buttons and keys (`stepSpeed`, `askSpeed`). `SpeedTest` +
+`speedtest.yml` (by hand) drive the slider in a real single-player client; no display clicks arrive on CI, so it calls the
+screen's handlers. (2) idle golems: harvesters never used `unstuck()`; one wedged on its way home alternated between the
+Depot's near side and door forever. Now they do (`harvest.rescue`), and the last-resort hop also reaches 12 blocks up or down.
+`noteStanding` logs harvesters standing 5 s+ and why (`LVB IDLE`, `LVB FULL END ... stood still`): ~3% of harvester time now.
+(3) `StarshardBlocks` (own blocks, textures drawn by `tools/textures/starshard.py`, palettes for other colours); minimap fields
+are diamonds because the Hearth's dots are gold too. (4) `AiCommander.depotLost()`: no hiring, research, levels or walls until
+a lost Depot is paid for. Balance (1,800 lab games): the rescue alone lifted the Nether; Glutton load 8 -> 6 puts its income
+back for ~10 minutes. Same 8 maps, 48 games a pairing (Hearth beats Blight / Hearth beats Nether / Blight beats Nether): v0.22
+50/62/54; rescue off, load 8: 60/58/50; v0.23: 60/50/23 (an earlier batch of the same rules 69/54/15). Tried for the Blight:
+Taps +25% 48/54/23, Taps +40% 43/52/33, unit health +10% 52/51/25, units 10% cheaper 60/48/25; load 5 65/70/8 (24 games). So
+income and flat Blight buffs don't explain or fix Blight-Nether; the Blight kills as much but razes half as many buildings.
+Branches `speedtest-old`, `speedtest-new`, `lab-v22` were only for these tests and can be deleted.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
