@@ -37,4 +37,5 @@ of a kit, not a person's.
 | `bounty.all`, `salvage`, `siege`, `home.dmg`, `creep.cap` | fight and economy rules |
 | `zombify.extra`, `zombify.rage` | extra seconds before turning; 1 = the clock stops while they fight (tried, no effect) |
 | `glutton.carry` | crystals a trip (6; 8 before v0.23) |
+| `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
 | `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |

@@ -806,6 +806,8 @@ public class Unit {
 		harvestIndex = -1;
 	}
 
+	private static final boolean HARVEST_RESCUE = Tune.f("harvest.rescue", 1f) > 0;
+
 	private void tickHarvest() {
 		if (match.tick - lastHurtTick < 10 && lastAttacker != null && lastAttacker.alive()) {
 			fleeUntil = match.tick + 160; // run home for 8 seconds
@@ -838,7 +840,7 @@ public class Unit {
 				} else if (harvestTarget != null) {
 					// Wait at the field for something to ripen.
 					Vec3 c = Vec3.atCenterOf(harvestTarget.core);
-					if (pos().distanceTo(c) > 8 && !unstuck(c)) navigate(c);
+					if (pos().distanceTo(c) > 8 && !(HARVEST_RESCUE && unstuck(c))) navigate(c);
 				}
 				return;
 			}
@@ -854,7 +856,7 @@ public class Unit {
 				return;
 			}
 			pickTimer = 0;
-			if (unstuck(cp)) return; // wedged: the same rescue the fighters have
+			if (HARVEST_RESCUE && unstuck(cp)) return; // wedged: the same rescue the fighters have
 			navigate(cp);
 			return;
 		}
@@ -930,7 +932,7 @@ public class Unit {
 			stuck(depot.distanceTo(pos()));
 			Vec3 to = useDoor ? depot.door() : depot.approachPoint(pos());
 			// a golem wedged on its way home used to try the same two ways round for as long as it lived
-			if (!unstuck(to)) navigate(to);
+			if (!(HARVEST_RESCUE && unstuck(to))) navigate(to);
 			return;
 		}
 		resetStuck();
