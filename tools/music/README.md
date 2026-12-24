@@ -1,4 +1,4 @@
-# Light vs. Blight music
+# Shardfall music
 
 The game's score, written as code: every instrument is synthesised in Python (numpy/scipy), so any track can be
 re-rendered, remixed or rearranged. The style brief is Command & Conquer sounds and drive (Frank Klepacki) with a

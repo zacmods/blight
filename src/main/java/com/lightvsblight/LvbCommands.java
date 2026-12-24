@@ -28,6 +28,7 @@ public final class LvbCommands {
 								.executes(LvbCommands::setup)
 								.then(Commands.literal("hearth").executes(ctx -> skirmish(ctx, Side.HEARTH)))
 								.then(Commands.literal("blight").executes(ctx -> skirmish(ctx, Side.BLIGHT)))
+								.then(Commands.literal("gilded").executes(ctx -> skirmish(ctx, Side.NETHER)))
 								.then(Commands.literal("nether").executes(ctx -> skirmish(ctx, Side.NETHER))))
 						.then(Commands.literal("leave").executes(ctx -> {
 							ServerPlayer p = ctx.getSource().getPlayerOrException();
@@ -54,9 +55,9 @@ public final class LvbCommands {
 
 	private static int help(CommandContext<CommandSourceStack> ctx) {
 		ctx.getSource().sendSystemMessage(Component.literal(String.join("\n",
-				"Light vs. Blight",
+				"Shardfall",
 				"/lvb skirmish - open the skirmish setup (side, AI difficulty, day length, ...); K does the same",
-				"/lvb skirmish hearth|blight|nether - start a match against a Normal AI right away",
+				"/lvb skirmish hearth|blight|gilded - start a match against a Normal AI right away",
 				"/lvb leave - end the match and go home",
 				"/lvb fog on|off - fog of war for the next match (on by default)",
 				"/lvb time day|night - (testing) change the time of day",

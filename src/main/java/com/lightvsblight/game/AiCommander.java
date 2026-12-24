@@ -76,6 +76,7 @@ public class AiCommander {
 				}
 			}
 		}
+		manageRepairs();
 		manageLevel();
 		manageConstruction();
 		manageResearch();
@@ -130,6 +131,15 @@ public class AiCommander {
 	/** The next level is unlocked and its time has come: save up for it. */
 	private boolean levelDue() {
 		return f.levelBlocker() == null && match.playTicks >= 20 * levelTime(f.level + 1);
+	}
+
+	/** Mend what is under 70% health while there is Starshard to spare (the Hearth's Engineers work beside it). */
+	private void manageRepairs() {
+		if (Tune.f("ai.repair", 1f) <= 0) return;
+		for (Building b : f.buildings) {
+			if (b.type.isWall() || b.repairing) continue;
+			if (b.canRepair() && b.hp < b.maxHp() * 0.7f && f.shards > 150) b.repairing = true;
+		}
 	}
 
 	private void manageLevel() {
@@ -786,7 +796,7 @@ public class AiCommander {
 				case GHAST -> 2;
 				case SIEGE_GOLEM -> 2;
 				case CLERIC, WITCH, ENGINEER -> 1;
-				case WARDEN -> 2;
+				case WARDEN -> Tune.f("ai.warden", 1f) > 0 ? 12 : 2; // the Deep Shrieker is built for it
 				default -> 1;
 			};
 			if (t == UnitType.SNOW_GOLEM) {
@@ -1002,7 +1012,7 @@ public class AiCommander {
 				f.enemy().units.stream().filter(e -> e.alive() && e.type.damage > 0 && e.type.role != UnitType.Role.HARVESTER).count());
 		wave++;
 		nextWaveCheck = match.playTicks + 20 * difficulty.waveGapSeconds;
-		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : f.side == Side.NETHER ? "The Nether is coming"
+		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : f.side == Side.NETHER ? "The Gilded are coming"
 				: "The Blight is coming", "");
 	}
 
@@ -1058,6 +1068,8 @@ public class AiCommander {
 		return n < 5 ? null : new Vec3(x / n, 0, z / n);
 	}
 
+	private int superReadyAt = -1;
+
 	private void manageSuperweapon() {
 		boolean ready = false;
 		for (Building b : f.buildings) {
@@ -1065,10 +1077,29 @@ public class AiCommander {
 		}
 		if (!ready) return;
 		if (f.side == Side.BLIGHT) {
-			// the Eclipse destroys nothing: it darkens, drains and strengthens. Cast it over our own attack, on the enemy
-			// building nearest to the wave (full games: it went on the same Golem Forge four times, with no army near)
+			// over our own attack, on the enemy building nearest to the wave: the dark strengthens it there. Without an
+			// attack for a minute it goes on the richest cluster instead
 			Vec3 front = waveFront();
-			if (front == null) return; // keep it for the next attack
+			if (front == null) {
+				if (!Match.ECLIPSE_TEARS) return;
+				if (superReadyAt < 0) superReadyAt = match.playTicks;
+				if (match.playTicks - superReadyAt < 20 * 60) return;
+				Building best = null;
+				double worth = 0;
+				for (Building b : f.enemy().buildings) {
+					if (b.destroyed || b.type.isWall()) continue;
+					double w = 0;
+					for (Building o : f.enemy().buildings) if (!o.destroyed && o.distanceTo(b.center()) <= 10) w += Math.max(o.type.cost, 200);
+					if (w > worth) {
+						worth = w;
+						best = b;
+					}
+				}
+				superReadyAt = -1;
+				if (best != null) match.fireSuperweapon(f, best.center());
+				return;
+			}
+			superReadyAt = -1;
 			Building near = null;
 			for (Building b : f.enemy().buildings) {
 				if (!b.destroyed && (near == null || b.distanceTo(front) < near.distanceTo(front))) near = b;

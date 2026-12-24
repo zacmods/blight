@@ -17,7 +17,7 @@ public enum Research {
 	IRON_ARMOUR(Side.HEARTH, "Iron Armour", BuildingType.MILITIA_HALL, 2, 800, 45, "Militia, Crossbowmen, Clerics and Engineers get 25% more health."),
 	PIERCING_BOLTS(Side.HEARTH, "Piercing Bolts", BuildingType.MILITIA_HALL, 2, 600, 40, "Crossbowmen and Camel Riders shoot 3 blocks further."),
 	HOLY_WATER(Side.HEARTH, "Holy Water", BuildingType.MILITIA_HALL, 2, 600, 40,
-			"Clerics throw splash water: it puts out burning allies and hurts Nether units and the undead near the one they heal."),
+			"Clerics throw splash water: it puts out burning allies and hurts Gilded units and the undead near the one they heal."),
 	BARDING(Side.HEARTH, "Barding", BuildingType.STABLES, 2, 600, 40, "Lancers and Camel Riders get 30% more health."),
 	REPEATERS(Side.HEARTH, "Repeaters", BuildingType.TOWN_HALL, 3, 1000, 60, "The Beacon Lance charges 25% faster."),
 	OBSERVERS(Side.HEARTH, "Observers", BuildingType.TOWN_HALL, 3, 800, 45, "Copper Pylons see twice as far through the fog (24 blocks)."),

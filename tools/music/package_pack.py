@@ -99,8 +99,8 @@ def main():
     with open(f'{stage}/assets/lightvsblight/sounds.json', 'w') as f:
         json.dump(sounds, f, indent=1)
     mod = {
-        'schemaVersion': 1, 'id': 'lightvsblight_music', 'version': VERSION, 'name': 'Light vs. Blight Music',
-        'description': 'The soundtrack for Light vs. Blight. Optional: the mod works without it; pick the music in the '
+        'schemaVersion': 1, 'id': 'lightvsblight_music', 'version': VERSION, 'name': 'Shardfall Music',
+        'description': 'The soundtrack for Shardfall. Optional: the mod works without it; pick the music in the '
                        'commander view\'s options (O).',
         'authors': ['ZacMods'], 'license': 'All-Rights-Reserved', 'environment': 'client',
         'depends': {'lightvsblight': '*'},

@@ -1,7 +1,7 @@
-# Light vs. Blight (v0.23)
+# Shardfall (v0.23)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
-Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Nether (piglins, fire,
+Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
 netherrack) from above, against the AI playing either of the others.
 
 ## Build
@@ -12,7 +12,7 @@ Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod jar ends up in `build/libs/light-vs-blight-0.1.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+The mod jar ends up in `build/libs/shardfall-0.24.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
 
 To test straight from the dev environment: `./gradlew runClient`.
 
@@ -22,11 +22,11 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 
 1. Open any world (creative or survival, cheats don't matter).
 2. Press **K** (or run `/lvb skirmish`) to open the skirmish setup, choose your side, your opponent and the AI's
-   difficulty, and click **Start**. `/lvb skirmish hearth` (or `blight`, `nether`) skips the screen and starts against a
+   difficulty, and click **Start**. `/lvb skirmish hearth` (or `blight`, `gilded`) skips the screen and starts against a
    Normal AI.
 3. You're moved to a fresh battlefield in a separate arena dimension; your world isn't touched.
    The first match takes 10-60 seconds while the battlefield generates.
-4. When it's ready, select your Llama Caravan (Hearth), Rift Seed (Blight) or Ember Core (Nether) and press **G** to deploy.
+4. When it's ready, select your Llama Caravan (Hearth), Rift Seed (Blight) or Ember Core (Gilded) and press **G** to deploy.
 5. Build up, harvest Starshard (the golden crystals), and destroy the enemy's base.
 6. When the match ends (or with `/lvb leave`) you're sent back where you were, in your old game mode.
 
@@ -68,7 +68,7 @@ your last setup is remembered.
 
 | Setting | Choices |
 | --- | --- |
-| Play as | The Hearth, the Blight or the Nether |
+| Play as | The Hearth, the Blight or the Gilded |
 | Against | Either of the other two (the AI plays it) |
 | AI difficulty | Easy, Normal, Hard (below) |
 | Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
@@ -136,26 +136,26 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 - **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
 - **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
 
-### The Nether (v0.16, first pass)
+### The Gilded (v0.16, first pass)
 
 The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
-and every Nether building must stand on netherrack. Nether units heal and speed up on it, and enemies are slowed on it.
+and every Gilded building must stand on netherrack. Gilded units heal and speed up on it, and enemies are slowed on it.
 
 - **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 6 a trip to a golem's 5) bring Starshard home
-  to the Great Portal or a Bastion Vault. They never turn zombified. Nether units walk around water rather than
+  to the Great Portal or a Bastion Vault. They never turn zombified. Gilded units walk around water rather than
   through it.
-- **Striders** (Hoglin Pen) are the Nether's transport: select one and press L to load three infantry, send it off,
+- **Striders** (Hoglin Pen) are the Gilded's transport: select one and press L to load three infantry, send it off,
   and it sets them down where it stops (or when enemies come close). Riders never turn zombified. Water hurts Striders.
 - **Turning zombified:** Piglins, Piglin Crossbows, Piglin Brutes and Hoglins off netherrack for a minute become
   Zombified Piglins and Zoglins that fight anyone, for nobody (they shake from 30 seconds on). Getting back on
-  netherrack winds the clock back, and a village the Nether holds keeps them safe. Wither Skeletons, Blazes, Ghasts,
+  netherrack winds the clock back, and a village the Gilded hold keeps them safe. Wither Skeletons, Blazes, Ghasts,
   Magma Cubes and Striders never turn.
-- **Portal network:** a Nether unit walking far goes through whichever portal saves it at least a quarter of the walk.
+- **Portal network:** a Gilded unit walking far goes through whichever portal saves it at least a quarter of the walk.
   Build Portals out toward the enemy and your piglins arrive fresh.
-- **Portals are its lifeline, not its weak point:** every Nether building holds a patch of netherrack around itself, so
-  losing a portal shrinks the Nether's ground without starving the base, and a fallen portal leaves its obsidian frame:
+- **Portals are its lifeline, not its weak point:** every Gilded building holds a patch of netherrack around itself, so
+  losing a portal shrinks the Gilded's ground without starving the base, and a fallen portal leaves its obsidian frame:
   select it and **Relight** it (125 Starshard, 15 seconds). The enemy can smash the frame too.
-- **Water burns it:** water, Hearth Wells and the Rainstorm hurt Nether units every second. Day and night don't matter.
+- **Water burns it:** water, Hearth Wells and the Rainstorm hurt Gilded units every second. Day and night don't matter.
 - **Portal Breach** (v0.20, at the Great Portal, Fortress level): tear a portal open anywhere you can see. After a
   4-second warning (the enemy hears it too) it stands for 45 seconds: it joins the portal network, so your army steps
   straight through, and it spreads netherrack around itself, so piglins there stop turning. Then it closes and leaves
@@ -172,20 +172,20 @@ and every Nether building must stand on netherrack. Nether units heal and speed 
 | Ghast Roost | Ghast (air artillery) |
 | Blaze Brazier | Defense that hurls fire; its flames burn back the Blight's creep |
 
-**The Hearth against the Nether:** Snow Golems do 2.5 times the damage to Nether units (and melt on netherrack);
+**The Hearth against the Gilded:** Snow Golems do 2.5 times the damage to Gilded units (and melt on netherrack);
 the **Well** (Stone level) holds back netherrack and puts out burning within 12 blocks; the **Rainstorm** (Redstone
 level, at the Town Hall) rains on a circle for 30 seconds every 4 minutes. A wooden (Wood level) Hearth base takes 50%
-more damage from Nether attacks: fire takes hold.
+more damage from Gilded attacks: fire takes hold.
 
 **The Rainstorm against the Blight** (v0.20): rain counts as light for the Blight. It washes the creep back, the
 Blight fights at 70% strength under it, and its units get no creep healing there.
 
-**The Blight against the Nether:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
-Eclipse snuffs braziers and drains Nether units too.
+**The Blight against the Gilded:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
+Eclipse snuffs braziers and drains Gilded units too.
 
 ### Three ways to win
 
-| | Hearth | Blight | Nether |
+| | Hearth | Blight | Gilded |
 | --- | --- | --- | --- |
 | In a word | Strong | Many | Fierce |
 | Wins by | Durability: walls, armour, daylight | Numbers: cheap swarms, night, healing on creep | Reach and burst: portals put it anywhere, fire and Ghasts hit hardest |
@@ -196,7 +196,7 @@ Eclipse snuffs braziers and drains Nether units too.
 Each side keeps the same kit whoever it fights: a home ground, one power and one superweapon, all working on
 either enemy.
 
-| | Hearth | Blight | Nether |
+| | Hearth | Blight | Gilded |
 | --- | --- | --- | --- |
 | Home ground: +20% damage | Its own light (Town Hall, Lantern Towers, villages it holds) and its rain | Creep out of the light; units heal 2 a second there | Netherrack out of the water; units heal 2 a second there |
 | Power | Rainstorm (Redstone) | Storm Call (Caves) | Portal Breach (Fortress) |
@@ -209,7 +209,7 @@ either enemy.
   Hoglins, Zoglins, Ravagers).
 - **Siege Golems** can't fire their cannon at anything within 5 blocks; up close they only kick.
 
-| Role | Hearth | Blight | Nether |
+| Role | Hearth | Blight | Gilded |
 | --- | --- | --- | --- |
 | Line infantry | Militia | Zombie | Piglin |
 | Ranged and anti-air | Crossbowman | Skeleton | Piglin Crossbow |
@@ -228,7 +228,7 @@ on top of the level's own bonus.
 | --- | --- |
 | Hearth | Night Watch (Militia Hall), Copper Carts (Depot); Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron); Repeaters, Observers (Town Hall, Redstone) |
 | Blight | Iron Helms (Graveyard), Greedy Roots (Tap), Creeping Rot (Heart); Venom (Brood Nest, Caves), Bone Bows (Graveyard, Caves); Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark) |
-| Nether | Gilded Blades (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress); Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
+| Gilded | Gilded Blades (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress); Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
 
 Hover a research button for what it does.
 
@@ -267,13 +267,13 @@ the main mod. The mod works fine without it.
 
 In the commander view press **O** (or click the ⚙) to choose what plays during a match:
 
-- **Light vs. Blight soundtrack** (default, needs the music download, 1.2.0 for the Nether's music): tracks shuffle
+- **Shardfall soundtrack** (default, needs the music download, 1.2.0 for the Gilded's music): tracks shuffle
   with no repeats; night has its own pool; some tracks bring in a battle layer when fighting breaks out near your
   units; the first superweapon charge of the match (yours, or else the enemy's) gets a 4-minute countdown that ends
   when it's ready; short cues (the music dips under them) mark the start and the end, nightfall and daybreak, a
-  superweapon coming ready, the enemy's superweapon, and your base coming under attack. Playing the Nether you get its
+  superweapon coming ready, the enemy's superweapon, and your base coming under attack. Playing the Gilded you get its
   own start, victory and defeat stingers, Wither cues, and a warning when a Rainstorm is called on you; and no
-  nightfall or daybreak cue, since the Nether ignores the time of day.
+  nightfall or daybreak cue, since the Gilded ignore the time of day.
 - **Minecraft's music**: whatever Minecraft would normally play.
 - **No music.**
 
@@ -328,7 +328,7 @@ changes the music.
 
 ## Continuous build and self-test
 
-Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `light-vs-blight`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
+Every push runs `.github/workflows/build.yml`: it builds the jar (download it from the run's **Artifacts** as `shardfall`) and then plays an 8-minute AI-vs-AI match on three different maps on a headless dedicated server (`./gradlew runSelftest`). The test fails on any crash, or if either side never builds up, no Starshard gets delivered, the Blight never runs a Tap, or no fighting happens.
 
 Another job, **duels** (one per pairing, about 35 minutes), runs a headless server with `./gradlew runDuel -Plvb.duel=hearth:blight` (see `Duels.java`). Every fighter of one side meets every fighter of the other, each group bought with the same Starshard, sixteen fights at a time on a flat platform above the arena, plus early, mid and late mixed armies. Each pairing is fought at night and on each side's home ground (creep, netherrack, the Hearth's light), and by day when the Blight plays. Each fight scores from -1 (the second side won untouched) to +1 (the first side did); the log ends with a matrix and each unit's average.
 

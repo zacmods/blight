@@ -526,7 +526,7 @@ public class Sites {
 					Fx.burst(level, ParticleTypes.FLAME, s.pos().add(0, 1, 0), 30, 3, 0.03);
 					match.announce(f, "Village taken: it barters with us, +1 Starshard a second, and piglins guard it (they're safe from turning there)",
 							"entity.piglin.celebrate");
-					if (enemy != null) match.announce(enemy, "The Nether has taken a village", "");
+					if (enemy != null) match.announce(enemy, "The Gilded have taken a village", "");
 				} else if (side == Side.HEARTH) {
 					Fx.sound(level, s.pos(), before == Side.BLIGHT ? SoundEvents.ZOMBIE_VILLAGER_CURE : SoundEvents.BELL_BLOCK, 3f, 1.0f);
 					match.announce(f, before == Side.BLIGHT ? "Village cured: it's ours again"

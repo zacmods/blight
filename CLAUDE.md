@@ -25,7 +25,7 @@ after a private-repo billing limit stopped jobs). Push to `main`, then watch wit
 from the workspace. GraphQL is blocked: use `gh api` REST. Branch deletes and repo settings changes are blocked: ask Zac.
 
 Workflow `.github/workflows/build.yml`:
-- **build**: `./gradlew build`, uploads the jar as `light-vs-blight` (that's what Zac downloads), and prints a few
+- **build**: `./gradlew build`, uploads the jar as `shardfall` (that's what Zac downloads), and prints a few
   client API signatures via `javap` (handy when you need an exact 26.3 method signature: add classes there).
 - **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
   in a fresh random world. Pairings (`MatchManager.SELFTEST_SETTINGS`): 42 Hearth vs Blight, 7 Hearth vs Nether,

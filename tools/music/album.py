@@ -11,8 +11,8 @@ import sys
 import zipfile
 
 LABEL = sys.argv[1] if len(sys.argv) > 1 else 'Dec 2026 preview'
-ALBUM = f'Light vs Blight - Score ({LABEL})'
-FOLDER = 'Light vs Blight Score ' + re.sub(r'[^A-Za-z0-9 ._-]', '', LABEL)
+ALBUM = f'Shardfall - Score ({LABEL})'
+FOLDER = 'Shardfall Score ' + re.sub(r'[^A-Za-z0-9 ._-]', '', LABEL)
 TRACK_LUFS, CUE_LUFS = -16.0, -18.0
 
 # title, render, wav the gain is measured on (None: itself), faction, pool, BPM, what it is
@@ -110,8 +110,8 @@ def build(items, album, sub, gains):
         subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', f'out/{wav}.wav',
                         '-af', f'volume={gains[ref]:.2f}dB,alimiter=limit=0.89:level=false',
                         '-c:a', 'libmp3lame', '-q:a', '2', '-id3v2_version', '3',
-                        '-metadata', f'title={title}', '-metadata', 'artist=Light vs Blight',
-                        '-metadata', 'album_artist=Light vs Blight', '-metadata', f'album={album}',
+                        '-metadata', f'title={title}', '-metadata', 'artist=Shardfall',
+                        '-metadata', 'album_artist=Shardfall', '-metadata', f'album={album}',
                         '-metadata', f'track={n}/{len(items)}', '-metadata', 'genre=Soundtrack',
                         '-metadata', 'date=2026', '-metadata', f'comment={comment}',
                         f'{sub}/{name}'], check=True)

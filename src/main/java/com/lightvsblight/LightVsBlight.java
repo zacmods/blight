@@ -27,6 +27,6 @@ public class LightVsBlight implements ModInitializer {
 		Net.registerCommon();
 		LvbCommands.register();
 		MatchManager.registerEvents();
-		LOGGER.info("Light vs. Blight loaded. Start a skirmish with /lvb skirmish hearth (or blight).");
+		LOGGER.info("Shardfall loaded. Start a skirmish with /lvb skirmish hearth (or blight).");
 	}
 }

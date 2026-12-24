@@ -62,13 +62,13 @@ public enum UnitType {
 			"Hatched by Web Nests. Weak, but its bite poisons."),
 	PHANTOM(Side.BLIGHT, "Phantom", () -> EntityTypes.PHANTOM, null, 175, 10, 26, 6, 3.0, 30, 0.55, 18, BuildingType.COVEN, Role.FIGHTER, 1,
 			"Night flyer. Swoops on targets over walls and water. Can only be summoned at night, and burns away at dawn."),
-	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 420, 26, 3.0, 40, 0.30, 16, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
-			"Super-unit from the Deep Dark. Only one at a time."),
+	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 1000, 40, 3.0, 40, 0.30, 18, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
+			"Super-unit from the Deep Dark, one at a time. Its fists sweep through crowds, and every 5 seconds its sonic boom tears through units, walls and buildings in a line. Enemy ground doesn't slow it."),
 
 
 	// ---------------- Nether (v0.16) ----------------
 	EMBER_CORE(Side.NETHER, "Ember Core", () -> EntityTypes.MAGMA_CUBE, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
-			"Deploy it (G) to raise the Great Portal, the Nether's construction yard."),
+			"Deploy it (G) to raise the Great Portal, the Gilded's construction yard."),
 	EMBER_GLUTTON(Side.NETHER, "Ember Glutton", () -> EntityTypes.MAGMA_CUBE, null, 150, 12, 110, 0, 0, 0, 0.32, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
 			"Harvester. A magma cube that swallows 6 Starshard crystals a trip (a golem carries 5) and hops them home to the Great Portal or a Bastion Vault. Never turns zombified."),
 	STRIDER(Side.NETHER, "Strider", () -> EntityTypes.STRIDER, null, 200, 12, 100, 0, 0, 0, 0.48, 12, BuildingType.HOGLIN_PEN, Role.TRANSPORT, 2,

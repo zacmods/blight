@@ -345,7 +345,7 @@ public class Match {
 		// the commanders wait at home (above the hotbar) until it's ready
 		for (UUID id : commanders.keySet()) {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
-			if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Light vs. Blight: preparing the battlefield... " + pct + "%"), true);
+			if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Shardfall: preparing the battlefield... " + pct + "%"), true);
 		}
 		if (loaded >= total || prepTimer > 20 * 90) {
 			if (duelMode) setupDuelGround();
@@ -379,7 +379,7 @@ public class Match {
 		int pruned = settings.forests().felled > 0 ? Forestry.pruneLow(this) : 0;
 		walk = new WalkMap(this);
 		walk.build();
-		LightVsBlight.LOGGER.info("Light vs. Blight: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
+		LightVsBlight.LOGGER.info("Shardfall: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
 				Math.round(walk.coverage() * 100), walk.packedSnow);
 		Side[] pair = settings.sides();
 		Vec3 hearthBase = findBaseSite(cx - 92, cz, yardOf(pair[0]));
@@ -447,7 +447,7 @@ public class Match {
 			for (StarshardField fl : fields) felled += Forestry.clearAround(this, fl.core.getX(), fl.core.getZ(), 11);
 			walk.build();
 		}
-		LightVsBlight.LOGGER.info("Light vs. Blight: {} trees felled and {} low leaves cleared ({} forests); {}% of the battlefield is walkable",
+		LightVsBlight.LOGGER.info("Shardfall: {} trees felled and {} low leaves cleared ({} forests); {}% of the battlefield is walkable",
 				felled, pruned, settings.forests().label, Math.round(walk.coverage() * 100));
 		sites.populate();
 
@@ -475,7 +475,7 @@ public class Match {
 		if (restoreDifficulty != null) {
 			for (Side s : commanders.values()) announce(faction(s), "Minecraft's difficulty is on Easy during the match (mobs can't exist in Peaceful); it goes back afterwards", "");
 		}
-		LightVsBlight.LOGGER.info("Light vs. Blight: skirmish settings: {}", settings.summary());
+		LightVsBlight.LOGGER.info("Shardfall: skirmish settings: {}", settings.summary());
 		for (Side s : commanders.values()) announce(faction(s), "Skirmish: " + settings.summary(), "");
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
 			Faction f = faction(e.getValue());
@@ -653,6 +653,7 @@ public class Match {
 				onBuildingComplete(b);
 			}
 			if (b.restyleAt >= 0 && !b.destroyed) b.tickRestyle(level);
+			if (b.repairing) tickRepair(b);
 		}
 
 		if (tick % 20 == 0) {
@@ -675,6 +676,7 @@ public class Match {
 		tickDefenses();
 		tickStrikes();
 		tickWithers();
+		tickEclipses();
 		tickFrames();
 		tickBreaches();
 		if (tick % 5 == 0) tickRain();
@@ -1070,7 +1072,7 @@ public class Match {
 			Fx.sound(level, yard.center(), f.side == Side.HEARTH ? SoundEvents.PLAYER_LEVELUP : f.side == Side.NETHER ? SoundEvents.BLAZE_SHOOT
 					: SoundEvents.SCULK_SHRIEKER_SHRIEK, 3f, 0.8f);
 		}
-		announce(f, (f.side == Side.HEARTH ? "The Hearth reaches " : f.side == Side.NETHER ? "The Nether rises to the " : "The Blight digs down to ") + Tech.name(f.side, f.level) + ". " + Tech.bonusText(f.side, f.level),
+		announce(f, (f.side == Side.HEARTH ? "The Hearth reaches " : f.side == Side.NETHER ? "The Gilded rise to the " : "The Blight digs down to ") + Tech.name(f.side, f.level) + ". " + Tech.bonusText(f.side, f.level),
 				"ui.toast.challenge_complete");
 		Faction foe = f.enemy();
 		if (foe != null) announce(foe, "The enemy reached " + Tech.name(f.side, f.level), "");
@@ -1313,7 +1315,7 @@ public class Match {
 		Fx.sound(level, p, SoundEvents.PORTAL_TRIGGER, 6f, 0.7f);
 		announce(f, "Portal Breach: the portal opens in 4 seconds", "");
 		Faction foe = f.enemy();
-		if (foe != null) announce(foe, "A Nether portal is tearing open!", "block.portal.trigger");
+		if (foe != null) announce(foe, "A Gilded portal is tearing open!", "block.portal.trigger");
 		return null;
 	}
 
@@ -1755,6 +1757,7 @@ public class Match {
 	public boolean onHomeGround(Unit u) {
 		Vec3 p = u.pos();
 		if (u.type.isFlyer()) return false; // flyers aren't standing on anything
+		if (ECLIPSE_TEARS && territory.isDarkened(p.x, p.z)) return u.faction.side == Side.BLIGHT; // the Eclipse makes any ground the Blight's
 		return switch (u.faction.side) {
 			case HEARTH -> territory.isHearthLit(p.x, p.z);
 			case BLIGHT -> !territory.isLit(p.x, p.z) && level.getBlockState(u.mob.blockPosition().below()).is(Blocks.SCULK);
@@ -1880,6 +1883,7 @@ public class Match {
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
 		amount *= Tune.f("siege", 1f); // experiment: how fast buildings fall
+		if (attacker != null) amount *= Tune.f(attacker.side.name() + ".siege", 1f);
 		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level == 0 && !b.type.isWall()
 				&& !territory.isWet(b.centerX(), b.centerZ())) {
 			// fire takes hold of a wooden village
@@ -1891,6 +1895,28 @@ public class Match {
 		b.lastHurtTick = tick;
 		b.faction.announceUnderAttack(b.center());
 		if (b.hp <= 0) destroyBuilding(b);
+	}
+
+	/** One tick of a paid repair: it stops when the building is whole and waits while there is no Starshard. */
+	private void tickRepair(Building b) {
+		if (!b.canRepair()) {
+			b.repairing = false;
+			return;
+		}
+		if (b.faction.shards < 1) return;
+		float heal = Building.REPAIR_RATE / 20f * (tick - b.lastHurtTick < 100 ? 0.5f : 1f);
+		b.hp = Math.min(b.maxHp(), b.hp + heal);
+		b.repairOwed += (b.type.cost > 0 ? b.type.cost : 1500) * Building.REPAIR_PRICE * heal / b.maxHp();
+		if (b.repairOwed >= 1) {
+			int pay = (int) b.repairOwed;
+			b.repairOwed -= pay;
+			b.faction.shards = Math.max(0, b.faction.shards - pay);
+			b.faction.noteSpent("repairs", pay);
+		}
+		if (tick % 20 == 0) {
+			Fx.burst(level, b.faction.side == Side.HEARTH ? ParticleTypes.WAX_OFF : b.faction.side == Side.BLIGHT ? ParticleTypes.SCULK_SOUL : ParticleTypes.FLAME,
+					b.center().add(0, 1.5, 0), 5, b.type.sizeX / 2.5, 0.02);
+		}
 	}
 
 	/** Removes a building without rubble or announcements (a wall block replaced by a gate). */
@@ -2006,7 +2032,7 @@ public class Match {
 					if (!groundNear(f.side, cx, cz, 4)) return "Portals must touch the netherrack";
 				}
 				default -> {
-					if (creep * 3 < cols) return "Nether structures must be built on netherrack";
+					if (creep * 3 < cols) return "Gilded structures must be built on netherrack";
 				}
 			}
 		} else {
@@ -2518,15 +2544,63 @@ public class Match {
 		}
 	}
 
+	/** v0.24: the Eclipse tears at buildings and slows what it catches (before, it only put the lights out). */
+	public static final boolean ECLIPSE_TEARS = Tune.f("eclipse.new", 1f) > 0;
+	public static final int ECLIPSE_PULSES = 10, ECLIPSE_PULSE_TICKS = 40;
+	public static final double ECLIPSE_TEAR_RADIUS = 14;
+	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 85f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
+
+	private record Tearing(Faction owner, Vec3 at, int start) {}
+
+	private final List<Tearing> tearings = new ArrayList<>();
+
+	/** The deep breaks through under an Eclipse: ten shrieks in 20 seconds, each hurting every enemy building and unit near the middle. */
+	private void tickEclipses() {
+		Iterator<Tearing> it = tearings.iterator();
+		while (it.hasNext()) {
+			Tearing t = it.next();
+			int age = tick - t.start();
+			if (age >= ECLIPSE_PULSES * ECLIPSE_PULSE_TICKS) {
+				it.remove();
+				continue;
+			}
+			if (age % ECLIPSE_PULSE_TICKS != 0) continue;
+			Fx.sound(level, t.at(), SoundEvents.WARDEN_SONIC_BOOM, 6f, 0.6f);
+			for (int i = 0; i < 10; i++) {
+				double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * ECLIPSE_TEAR_RADIUS;
+				double x = t.at().x + Math.cos(a) * d, z = t.at().z + Math.sin(a) * d;
+				int y = surfaceY((int) Math.floor(x), (int) Math.floor(z));
+				Fx.burst(level, ParticleTypes.SCULK_SOUL, x, y + 0.5, z, 8, 0.4, 0.12);
+				if (i < 4) Fx.burst(level, ParticleTypes.SONIC_BOOM, x, y + 1.5, z, 1, 0, 0);
+			}
+			Faction foe = t.owner().enemy();
+			if (foe == null) continue;
+			for (Unit u : new ArrayList<>(foe.units)) {
+				double d = Math.hypot(u.pos().x - t.at().x, u.pos().z - t.at().z);
+				if (!u.alive() || d > ECLIPSE_TEAR_RADIUS) continue;
+				((EntityAccessor) u.mob).lvb$setInvulnerableTime(0);
+				u.mob.hurtServer(level, level.damageSources().magic(), ECLIPSE_UNIT_DAMAGE * (float) (1 - 0.5 * d / ECLIPSE_TEAR_RADIUS));
+			}
+			for (Building b : new ArrayList<>(foe.buildings)) {
+				double d = b.distanceTo(t.at());
+				if (d > ECLIPSE_TEAR_RADIUS) continue;
+				float dmg = ECLIPSE_BUILDING_DAMAGE * (float) (1 - 0.5 * d / ECLIPSE_TEAR_RADIUS);
+				damageBuilding(b, dmg, t.owner());
+				t.owner().razed.merge("ECLIPSE", dmg, Float::sum);
+			}
+		}
+	}
+
 	private void eclipse(Strike s) {
 		Vec3 at = s.at();
 		setTimeOfDay(14000);
 		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * 90));
+		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1));
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
-		announce(s.owner(), "The Eclipse falls. Enemy lights are out in the target area for 90 seconds.", "");
-		announce(s.owner().enemy(), "Eclipse! Our lights are out, and the dark drains our units: move them out of the circle", "entity.elder_guardian.curse");
+		announce(s.owner(), "The Eclipse falls. The deep tears at everything under it, and the dark holds for 90 seconds.", "");
+		announce(s.owner().enemy(), "Eclipse! The ground is tearing our buildings apart, and the dark slows and drains our units", "entity.elder_guardian.curse");
 	}
 
 	public int gateToggles;
@@ -2763,7 +2837,7 @@ public class Match {
 				int bcharge = b.type.isSuperweapon() ? b.charge * 100 / Building.SUPER_CHARGE_TICKS : -1;
 				v.buildings.add(new MatchView.BuildingEntry(b.id, b.type.ordinal(), any.side.ordinal(), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
 						Math.max(0, Math.round(b.hp)), Math.round(b.maxHp()), b.complete ? 1f : b.placed / (float) Math.max(1, b.template.size()), status,
-						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0) | (b.relightAt >= 0 ? 4 : 0)));
+						b.queue.size() + (b.researching != null ? 1 : 0), qp, bcharge, (b.greedy ? 1 : 0) | (b.gateLocked ? 2 : 0) | (b.relightAt >= 0 ? 4 : 0) | (b.repairing ? 8 : 0)));
 			}
 		}
 		for (Sites.Site s : sites.list) {
@@ -3041,6 +3115,20 @@ public class Match {
 			}
 			case "superweapon" -> {
 				if (!fireSuperweapon(f, point)) announce(f, "Superweapon not ready", "entity.villager.no");
+			}
+			case "repair" -> {
+				if (a.building() >= 0) {
+					Building b = buildingById(a.building());
+					if (b != null && b.faction == f && (b.repairing || b.canRepair())) b.repairing = !b.repairing;
+				} else {
+					int n = 0;
+					for (Building b : f.buildings) {
+						if (!b.canRepair()) continue;
+						b.repairing = true;
+						n++;
+					}
+					announce(f, n == 0 ? "Nothing needs repair" : "Repairing " + n + " building" + (n == 1 ? "" : "s"), "");
+				}
 			}
 			case "sell" -> {
 				Building b = buildingById(a.building());

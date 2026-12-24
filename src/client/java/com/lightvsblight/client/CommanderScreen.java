@@ -255,6 +255,7 @@ public class CommanderScreen extends Screen {
 				if (selected || frac < 0.5f) healthBar(g, cx - 5, (int) ((r[1] + r[3]) / 2), 10, frac, color);
 			} else if (selected || b.hp() < b.maxHp() || b.status() != MatchView.BuildingEntry.STATUS_OK) {
 				healthBar(g, cx - 16, top, 32, frac, color);
+				if ((b.flags() & MatchView.BuildingEntry.FLAG_REPAIRING) != 0) g.text(font, "+", cx + 18, top - 3, C_GOOD);
 			}
 			if (b.status() == MatchView.BuildingEntry.STATUS_BUILDING) {
 				g.centeredText(font, (int) (b.progress() * 100) + "%", cx, top - 10, C_WARN);
@@ -978,7 +979,7 @@ public class CommanderScreen extends Screen {
 			double[] p = project(new Vec3(d.x(), y + 3, d.z()));
 			if (p == null || p[0] > sidebarX() - 30) continue;
 			String text = "Eclipse " + d.secondsLeft() / 60 + ":" + String.format("%02d", d.secondsLeft() % 60)
-					+ (ClientMatch.side == Side.HEARTH ? ": lights out, the dark drains our units" : "");
+					+ (ClientMatch.side == Side.BLIGHT ? "" : ": the dark slows and drains our units");
 			int w = font.width(text);
 			g.fill((int) p[0] - w / 2 - 2, (int) p[1] - 2, (int) p[0] + w / 2 + 2, (int) p[1] + 9, 0xB0100818);
 			g.centeredText(font, text, (int) p[0], (int) p[1], 0xFFC890F0);
@@ -990,7 +991,7 @@ public class CommanderScreen extends Screen {
 
 			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
 					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight, piglins "
-					+ "for the Nether (safe from turning there). Curing an infected village takes a Cleric.";
+					+ "for the Gilded (safe from turning there). Curing an infected village takes a Cleric.";
 			case 1 -> ClientMatch.side == Side.BLIGHT
 					? "Pillager outpost. The raiders keep to themselves unless attacked. Hold the ground around the tower to consume it: "
 							+ "the raiders are gone and their Starshard is yours (+500). They won't deal with the Blight."
@@ -1215,7 +1216,7 @@ public class CommanderScreen extends Screen {
 				if (sd == Side.HEARTH && view.rainSeconds >= 0) {
 					boolean ready = view.rainSeconds == 0;
 					labels.add(ready ? "Rainstorm" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60));
-					tips.add("Call " + Tech.RAIN_SECONDS + " seconds of rain over the spot you pick: it burns Nether units and holds back netherrack, and it washes the Blight's creep away and weakens the Blight as light does. Every "
+					tips.add("Call " + Tech.RAIN_SECONDS + " seconds of rain over the spot you pick: it burns Gilded units and holds back netherrack, and it washes the Blight's creep away and weakens the Blight as light does. Every "
 							+ Tech.RAIN_COOLDOWN_SECONDS / 60 + " minutes.");
 					actions.add(() -> {
 						if (ready) mode = Mode.RAIN;
@@ -1273,6 +1274,14 @@ public class CommanderScreen extends Screen {
 					labels.add(on ? "Greedy Roots: ON" : "Greedy Roots: OFF");
 					tips.add(Research.GREEDY_ROOTS.description);
 					actions.add(() -> send(new Net.ActionPayload("toggle_greedy", "", new int[0], 0, 0, 0, -1, sel.id())));
+				}
+				boolean mending = (sel.flags() & MatchView.BuildingEntry.FLAG_REPAIRING) != 0;
+				if (t != BuildingType.PORTAL_FRAME && sel.status() != MatchView.BuildingEntry.STATUS_BUILDING && (mending || sel.hp() < sel.maxHp())) {
+					int price = com.lightvsblight.game.Building.repairCost(t, sel.hp(), sel.maxHp());
+					labels.add(mending ? "Repairing... (stop)" : "Repair ✦" + price);
+					tips.add("Mend this building for Starshard, a little at a time (R). Slower while it is under attack. R with nothing selected repairs everything damaged."
+							+ (ClientMatch.side == Side.HEARTH ? " Engineers repair faster, and for free." : ""));
+					actions.add(() -> send(new Net.ActionPayload("repair", "", new int[0], 0, 0, 0, -1, sel.id())));
 				}
 				if (t.isSuperweapon()) {
 					boolean ready = sel.charge() >= 100;
@@ -1782,6 +1791,7 @@ public class CommanderScreen extends Screen {
 		else if (key == InputConstants.KEY_F) {
 			if (ownSelection()) mode = Mode.ATTACK_MOVE;
 		} else if (key == InputConstants.KEY_X) sendSelected("stop", 0, 0, 0, -1, -1);
+		else if (key == InputConstants.KEY_R) send(new Net.ActionPayload("repair", "", new int[0], 0, 0, 0, -1, ClientMatch.selectedBuilding));
 		else if (key == InputConstants.KEY_G) sendSelected("deploy", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_H) sendSelected("harvest", 0, 0, 0, -1, -1);
 		else if (key == InputConstants.KEY_TAB) unitsTab = !unitsTab;

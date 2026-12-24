@@ -33,7 +33,7 @@ public enum BuildingType {
 			"Superweapon. Calls an orbital beacon beam down on a target."),
 
 	WELL(Side.HEARTH, "Well", 250, 10, 3, 3, 400, -10, 0, 0, 0, 0, 0, true,
-			"Water against fire: holds back netherrack and puts out burning within 12 blocks, and hurts Nether units there."),
+			"Water against fire: holds back netherrack and puts out burning within 12 blocks, and hurts Gilded units there."),
 	// ---------------- Blight ----------------
 	HEART(Side.BLIGHT, "The Heart", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
 			"Construction yard. Spreads creep around it."),
@@ -56,7 +56,7 @@ public enum BuildingType {
 	DEEP_SHRIEKER(Side.BLIGHT, "Deep Shrieker", 1200, 20, 5, 5, 900, 0, 0, 0, 0, 0, 0, true,
 			"Calls up a Warden from the Deep Dark (one at a time)."),
 	ECLIPSE_ALTAR(Side.BLIGHT, "Eclipse Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
-			"Superweapon. Forces night and snuffs out every Hearth light in the target area."),
+			"Superweapon. Forces night over the target: the deep tears at every building there for 20 seconds, and for 90 the lights are out and enemies in the dark are slowed and drained."),
 
 	// ---------------- Nether (v0.16) ----------------
 	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,

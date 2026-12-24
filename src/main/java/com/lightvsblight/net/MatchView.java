@@ -90,6 +90,7 @@ public class MatchView {
 		public static final int FLAG_GREEDY = 1;
 		public static final int FLAG_LOCKED = 2;
 		public static final int FLAG_RELIGHTING = 4;
+		public static final int FLAG_REPAIRING = 8;
 
 		public static final int STATUS_OK = 0;
 		public static final int STATUS_OFFLINE = 1;

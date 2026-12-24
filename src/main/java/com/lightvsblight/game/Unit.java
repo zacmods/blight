@@ -221,6 +221,7 @@ public class Unit {
 		if (type.role == UnitType.Role.HARVESTER && (match.tick + mob.getId()) % 20 == 0) noteStanding();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
+		if (boomCooldown > 0) boomCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
 		if (repathTimer > 0) repathTimer--;
 		if ((match.tick + mob.getId()) % 20 == 0 && climbOut()) return;
@@ -441,7 +442,7 @@ public class Unit {
 
 	/** Ranged weapons (and flyers) shoot up at flyers: their reach to one is measured along the ground. */
 	public boolean shootsUp() {
-		return type.isFlyer() || type.isRanged() || type == UnitType.WITCH || type.splash() > 0;
+		return type.isFlyer() || type.isRanged() || type == UnitType.WITCH || type.splash() > 0 || (type == UnitType.WARDEN && BOOM);
 	}
 
 	/** Distance from this unit to a foe for picking and striking: along the ground to a flyer when we shoot up. */
@@ -509,6 +510,13 @@ public class Unit {
 			blink(fightPoint());
 			return;
 		}
+		if (type == UnitType.WARDEN && BOOM && boomCooldown == 0 && dist <= BOOM_REACH) {
+			stopMoving();
+			pathGoal = null;
+			mob.getLookControl().setLookAt(aim.x, aim.y, aim.z);
+			boom(aim);
+			return;
+		}
 		if (dist <= range()) {
 			stopMoving();
 			pathGoal = null;
@@ -522,6 +530,40 @@ public class Unit {
 		} else {
 			navigate(fightPoint());
 			if (noPathStreak >= 4 && !type.isFlyer()) blocked();
+		}
+	}
+
+	/** The Warden's sonic boom: every 5 seconds, through walls, at everything in a line. */
+	private static final boolean BOOM = Tune.f("warden.boom", 1f) > 0;
+	private static final double BOOM_REACH = 15, SWEEP = 2.8;
+	private static final int BOOM_TICKS = 100;
+	private int boomCooldown;
+
+	private void boom(Vec3 aim) {
+		boomCooldown = BOOM_TICKS;
+		cooldown = Math.max(cooldown, 12);
+		lastStrikeTick = match.tick;
+		ServerLevel level = level();
+		Vec3 eye = pos().add(0, mob.getBbHeight() * 0.75, 0);
+		Vec3 dir = aim.subtract(eye).normalize();
+		Vec3 end = eye.add(dir.scale(BOOM_REACH));
+		Fx.line(level, ParticleTypes.SONIC_BOOM, eye, end, 1.0);
+		Fx.sound(level, eye, SoundEvents.WARDEN_SONIC_BOOM, 4f, 1f);
+		float dmg = type.damage * match.damageMultiplier(this);
+		for (Unit u : new java.util.ArrayList<>(match.foesOf(this))) {
+			if (!u.alive()) continue;
+			Vec3 to = u.pos().add(0, u.mob.getBbHeight() * 0.5, 0).subtract(eye);
+			double along = to.dot(dir);
+			if (along < 0 || along > BOOM_REACH || to.subtract(dir.scale(along)).length() > 1.7) continue;
+			match.damageUnit(u, dmg * 0.9f, this);
+		}
+		if (faction.enemy() == null) return;
+		for (Building b : new java.util.ArrayList<>(faction.enemy().buildings)) {
+			boolean hit = false;
+			for (double d = 1; d <= BOOM_REACH && !hit; d++) hit = b.distanceTo(eye.add(dir.scale(d))) <= 0.5;
+			if (!hit) continue;
+			match.damageBuilding(b, dmg * 3.5f, faction);
+			faction.razed.merge(type.name(), dmg * 3.5f, Float::sum);
 		}
 	}
 
@@ -622,6 +664,12 @@ public class Unit {
 		if (fightUnit != null) {
 			// snowballs against fire mobs: the Hearth's Snow Golems are its answer to the Nether
 			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= 2.5f;
+			if (type == UnitType.WARDEN && BOOM) {
+				// its arms sweep: whoever crowds round the target is hit too
+				for (Unit u : new java.util.ArrayList<>(match.foesOf(this))) {
+					if (u != fightUnit && u.alive() && canHit(u) && u.pos().distanceTo(fightUnit.pos()) <= SWEEP) match.damageUnit(u, dmg * 0.6f, this);
+				}
+			}
 			match.damageUnit(fightUnit, dmg, this);
 			if (fightUnit.alive()) {
 				if (type == UnitType.WITHER_SKELETON) fightUnit.mob.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0, false, true));
@@ -1526,6 +1574,9 @@ public class Unit {
 
 	// ------------------------------------------------------------ periodic status effects
 
+	/** The undead aren't slowed by enemy ground: the horde keeps coming. */
+	public static final boolean HORDE_NOSLOW = Tune.f("horde.noslow", 0f) > 0;
+
 	/** Once a second: creep, light, daylight and upkeep. */
 	public void tickEffects(boolean night) {
 		ServerLevel level = level();
@@ -1538,7 +1589,8 @@ public class Unit {
 		boolean wet = match.territory.isWet(p.x, p.z) || mob.isInWater();
 		if (wet && mob.isOnFire()) mob.clearFire();
 		// enemy ground slows you down: creep for the Hearth and the Nether, netherrack for the Hearth and the Blight
-		if ((onCreep && faction.side != Side.BLIGHT) || (onRack && faction.side != Side.NETHER)) {
+		boolean unslowed = faction.side == Side.BLIGHT && (type == UnitType.WARDEN || (HORDE_NOSLOW && type.isUndead()) || (Match.ECLIPSE_TEARS && dark));
+		if (((onCreep && faction.side != Side.BLIGHT) || (onRack && faction.side != Side.NETHER)) && !unslowed) {
 			mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 0, false, false));
 		}
 		if (type == UnitType.SNOW_GOLEM && onRack && match.tick % 20 == 0) {
@@ -1546,7 +1598,7 @@ public class Unit {
 			Fx.burst(level, ParticleTypes.FALLING_WATER, p.add(0, 1, 0), 3, 0.3, 0.01);
 		}
 		if (faction.side == Side.NETHER) {
-			if (onRack && !wet) {
+			if (onRack && !wet && !(Match.ECLIPSE_TEARS && dark)) {
 				mob.heal(HOME_HEAL);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
 			}
@@ -1556,7 +1608,8 @@ public class Unit {
 				Fx.burst(level, ParticleTypes.CLOUD, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
 			}
 			if (dark && match.tick % 20 == 0) {
-				mob.hurtServer(level, level.damageSources().magic(), 1);
+				mob.hurtServer(level, level.damageSources().magic(), Match.ECLIPSE_TEARS ? 2 : 1);
+				if (Match.ECLIPSE_TEARS) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 1, false, true));
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
 			}
 			if (type.zombifies() && faction.constructionYard() != null) {
@@ -1574,11 +1627,12 @@ public class Unit {
 		if (faction.side == Side.HEARTH) {
 			// the Eclipse's dark drains Hearth units: slowly, and visibly, so they can be pulled out of the circle
 			if (dark && match.tick % 20 == 0) {
-				mob.hurtServer(level, level.damageSources().magic(), 1);
+				mob.hurtServer(level, level.damageSources().magic(), Match.ECLIPSE_TEARS ? 2 : 1);
+				if (Match.ECLIPSE_TEARS) mob.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 1, false, true));
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
 			}
 		} else if (faction.side == Side.BLIGHT) {
-			if (onCreep && !lit) {
+			if ((onCreep && !lit) || (Match.ECLIPSE_TEARS && dark)) {
 				mob.heal(HOME_HEAL);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
 			}

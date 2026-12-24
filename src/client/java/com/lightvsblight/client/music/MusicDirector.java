@@ -21,7 +21,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Plays the Light vs. Blight soundtrack during a match. The music itself lives in the optional "Light vs. Blight
+ * Plays the Shardfall soundtrack during a match. The music itself lives in the optional "Shardfall
  * Music" download, which adds the lightvsblight:music.* sound events; without it (or with the setting on Minecraft's
  * music) the mod leaves Minecraft's own music alone.
  *

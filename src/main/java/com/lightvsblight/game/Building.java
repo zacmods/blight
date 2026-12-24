@@ -43,6 +43,23 @@ public class Building {
 	public int charge;
 	public int attackCooldown;
 	public int lastHurtTick = -1000;
+	/** Being repaired for Starshard (any faction), and the part of a Starshard owed so far. */
+	public boolean repairing;
+	public float repairOwed;
+
+	/** What a full repair, from nothing, would cost: 30% of the price (main buildings have none, so 1500 stands in). */
+	public static final float REPAIR_PRICE = 0.3f;
+	/** Health a second, halved for 5 seconds after a hit. An Engineer does 28, for free. */
+	public static final float REPAIR_RATE = Tune.f("repair.rate", 12f);
+
+	public boolean canRepair() {
+		return complete && !destroyed && breachUntil < 0 && type != BuildingType.PORTAL_FRAME && hp < maxHp() - 0.5f;
+	}
+
+	/** Shared with the client's button: Starshard to mend this much of a building. */
+	public static int repairCost(BuildingType t, float hp, float maxHp) {
+		return Math.max(1, Math.round((t.cost > 0 ? t.cost : 1500) * REPAIR_PRICE * (maxHp - hp) / maxHp));
+	}
 	/** Tap only: Greedy Roots switched on. */
 	public boolean greedy;
 	/** Gate only: currently barred shut. */

@@ -183,7 +183,7 @@ public class Faction {
 		if (match.tick - lastAttackAnnounce > 300) {
 			lastAttackAnnounce = match.tick;
 			match.announce(this, side == Side.HEARTH ? "Our base is under attack!" : side == Side.BLIGHT ? "The Heart senses intruders!"
-					: "Intruders in the Nether's halls!", "block.bell.use");
+					: "Intruders in the Gilded's halls!", "block.bell.use");
 			match.focusHint(this, where);
 		}
 	}

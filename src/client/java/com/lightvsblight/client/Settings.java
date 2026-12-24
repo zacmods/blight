@@ -15,7 +15,7 @@ public final class Settings {
 	private Settings() {}
 
 	public enum Music {
-		SOUNDTRACK("Light vs. Blight soundtrack"),
+		SOUNDTRACK("Shardfall soundtrack"),
 		MINECRAFT("Minecraft's music"),
 		OFF("No music");
 
@@ -72,7 +72,7 @@ public final class Settings {
 		try {
 			Files.createDirectories(file().getParent());
 			try (Writer w = Files.newBufferedWriter(file())) {
-				p.store(w, "Light vs. Blight client settings (music: SOUNDTRACK, MINECRAFT or OFF)");
+				p.store(w, "Shardfall client settings (music: SOUNDTRACK, MINECRAFT or OFF)");
 			}
 		} catch (Exception e) {
 			LightVsBlight.LOGGER.warn("Could not save {}", file(), e);

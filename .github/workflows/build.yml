@@ -61,7 +61,7 @@ jobs:
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:
-          name: light-vs-blight
+          name: shardfall
           path: build/libs/*.jar
 
   selftest:

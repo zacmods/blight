@@ -87,7 +87,7 @@ public class SkirmishScreen extends Screen {
 		return switch (side) {
 			case HEARTH -> "The Hearth: villagers, golems and light. Strong walls, few expensive units.";
 			case BLIGHT -> "The Blight: hostile mobs and creep. Many cheap units that heal on their creep.";
-			default -> "The Nether: piglins, beasts and fire on spreading netherrack, a portal network, no care for day or night. "
+			default -> "The Gilded: piglins, beasts and fire on spreading netherrack, a portal network, no care for day or night. "
 					+ "Piglins and hoglins turn zombified off netherrack; water and rain burn them.";
 		};
 	}
@@ -122,7 +122,7 @@ public class SkirmishScreen extends Screen {
 
 	private void start() {
 		if (!ClientPlayNetworking.canSend(Net.ActionPayload.TYPE)) {
-			message = "This server doesn't have Light vs. Blight installed.";
+			message = "This server doesn't have Shardfall installed.";
 			return;
 		}
 		if (ClientMatch.active) {

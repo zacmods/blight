@@ -87,6 +87,7 @@ public final class MatchManager {
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
 	private static Unit gateTester;
+	private static final java.util.Map<Side, Float> repairFrom = new java.util.EnumMap<>(Side.class);
 	private static Sites.Site testVillageH, testVillageB, testDen;
 	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
 	/** Tech check: the new mounted units and when the Storm Call test ran. */
@@ -159,7 +160,7 @@ public final class MatchManager {
 			try {
 				current.tick();
 			} catch (Throwable t) {
-				LightVsBlight.LOGGER.error("Light vs. Blight match crashed; ending it", t);
+				LightVsBlight.LOGGER.error("Shardfall match crashed; ending it", t);
 				if (SELFTEST) selftestResult(server, false, "exception: " + t);
 				finish(server);
 				if (FullGame.ON) {
@@ -253,6 +254,26 @@ public final class MatchManager {
 			initiativeOk = !passerby.alive() || passerby.lastAttacker != null;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: initiative check {} (zombie alive={}, attacked={})",
 					initiativeOk ? "passed" : "FAILED", passerby.alive(), passerby.lastAttacker != null);
+		}
+		// Repair check: every side can mend a building for Starshard
+		if (m.playTicks == 700) {
+			for (Faction f : pair(m)) {
+				Building yard = f.constructionYard();
+				if (yard == null || !yard.complete) continue;
+				yard.hp -= 300;
+				yard.repairing = true;
+				repairFrom.put(f.side, yard.hp);
+			}
+		}
+		if (m.playTicks == 900) {
+			for (Faction f : pair(m)) {
+				Building yard = f.constructionYard();
+				if (yard == null || !repairFrom.containsKey(f.side)) continue;
+				float gain = yard.hp - repairFrom.get(f.side);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: repair check, {} mended {} in 10 s for {} Starshard", f.side, Math.round(gain), f.spent.getOrDefault("repairs", 0));
+				if (gain < 50 && m.tick - yard.lastHurtTick > 200) unitProblems.add("the " + f.side + " couldn't repair its yard");
+			}
+			repairFrom.clear();
 		}
 		// Gate check: an enemy set down beside the test gate must shut it (the passerby above often dies before it gets near).
 		if (m.playTicks == 625 && gatePlaced && m.gateToggles == 0) {
@@ -999,7 +1020,7 @@ public final class MatchManager {
 		saveRestore(server, player);
 		match.beginPreparing();
 		// The player stays where they are while the battlefield is generated and shaped; enterArena moves them over.
-		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Light vs. Blight: preparing the battlefield..."), true);
+		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Shardfall: preparing the battlefield..."), true);
 		return null;
 	}
 
@@ -1157,7 +1178,7 @@ public final class MatchManager {
 		try {
 			Files.createDirectories(file.getParent());
 			try (Writer w = Files.newBufferedWriter(file)) {
-				p.store(w, "Light vs. Blight: where to send commanders back to");
+				p.store(w, "Shardfall: where to send commanders back to");
 			}
 		} catch (IOException e) {
 			LightVsBlight.LOGGER.warn("Couldn't write {}", file, e);

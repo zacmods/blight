@@ -1,4 +1,4 @@
-"""Tiny offline synth kit for the Light vs. Blight score demos.
+"""Tiny offline synth kit for the Shardfall score demos.
 
 Everything renders to float32 stereo numpy arrays at SR. Instruments return (n, 2) arrays;
 the Mix class places them on buses, then reverb / sidechain / master happen per bus.
