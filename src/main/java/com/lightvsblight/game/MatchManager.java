@@ -262,6 +262,7 @@ public final class MatchManager {
 				if (yard == null || !yard.complete) continue;
 				yard.hp -= 300;
 				yard.repairing = true;
+				f.shards += 60; // a repair waits while there is nothing to pay with
 				repairFrom.put(f.side, yard.hp);
 			}
 		}

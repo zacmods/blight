@@ -28,6 +28,8 @@ public final class Duels {
 	public static final String PAIR = System.getProperty("lvb.duel", "");
 	public static final boolean ON = !PAIR.isEmpty();
 	public static final int BUDGET = Integer.getInteger("lvb.duel.budget", 1200);
+	/** Only the bouts this unit is in (unitduel.yml). */
+	private static final String ONLY = System.getProperty("lvb.duel.only", "");
 	private static final int CELL = 64, GRID = 4, LIMIT_TICKS = 20 * 60, LEASH = 22;
 
 	/** One fight: a group (or army) per side, in one cell. */
@@ -144,6 +146,7 @@ public final class Duels {
 			for (UnitType a : fighters(s[0])) {
 				for (UnitType b : fighters(s[1])) {
 					if (!night && (a.nightOnly() || b.nightOnly())) continue;
+					if (!ONLY.isEmpty() && !a.name().equals(ONLY) && !b.name().equals(ONLY)) continue;
 					pending.add(new Bout(a.name() + " vs " + b.name(), night, c[1], group(a), group(b)));
 				}
 			}
@@ -151,6 +154,7 @@ public final class Duels {
 			Map<String, Map<UnitType, Integer>> armiesA = armies(s[0]), armiesB = armies(s[1]);
 			for (Map.Entry<String, Map<UnitType, Integer>> ea : armiesA.entrySet()) {
 				for (Map.Entry<String, Map<UnitType, Integer>> eb : armiesB.entrySet()) {
+					if (!ONLY.isEmpty() && ea.getValue().keySet().stream().noneMatch(t -> t.name().equals(ONLY)) && eb.getValue().keySet().stream().noneMatch(t -> t.name().equals(ONLY))) continue;
 					pending.add(new Bout("ARMY " + ea.getKey() + " vs " + eb.getKey(), night, c[1], ea.getValue(), eb.getValue()));
 				}
 			}

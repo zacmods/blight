@@ -38,6 +38,9 @@ loom {
 			server()
 			name = "Duel"
 			vmArg "-Dlvb.duel=${project.findProperty('lvb.duel') ?: 'hearth:blight'}"
+			vmArg "-Dlvb.duel.only=${project.findProperty('lvb.duel.only') ?: ''}"
+			vmArg "-Dlvb.duel.budget=${project.findProperty('lvb.duel.budget') ?: '1200'}"
+			vmArg "-Dlvb.tune=${project.findProperty('lvb.tune') ?: ''}"
 			runDir "run-duel"
 		}
 		shotserver {

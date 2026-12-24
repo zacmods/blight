@@ -536,7 +536,8 @@ public class Unit {
 	/** The Warden's sonic boom: every 5 seconds, through walls, at everything in a line. */
 	private static final boolean BOOM = Tune.f("warden.boom", 1f) > 0;
 	private static final double BOOM_REACH = 15, SWEEP = 2.8;
-	private static final int BOOM_TICKS = 100;
+	private static final int BOOM_TICKS = (int) (20 * Tune.f("warden.boomwait", 5f));
+	private static final float BOOM_UNITS = Tune.f("warden.boomdmg", 0.9f), BOOM_BUILDINGS = Tune.f("warden.boombld", 140f), SWEEP_SHARE = Tune.f("warden.sweep", 0.6f);
 	private int boomCooldown;
 
 	private void boom(Vec3 aim) {
@@ -555,15 +556,16 @@ public class Unit {
 			Vec3 to = u.pos().add(0, u.mob.getBbHeight() * 0.5, 0).subtract(eye);
 			double along = to.dot(dir);
 			if (along < 0 || along > BOOM_REACH || to.subtract(dir.scale(along)).length() > 1.7) continue;
-			match.damageUnit(u, dmg * 0.9f, this);
+			match.damageUnit(u, dmg * BOOM_UNITS, this);
 		}
 		if (faction.enemy() == null) return;
 		for (Building b : new java.util.ArrayList<>(faction.enemy().buildings)) {
 			boolean hit = false;
 			for (double d = 1; d <= BOOM_REACH && !hit; d++) hit = b.distanceTo(eye.add(dir.scale(d))) <= 0.5;
 			if (!hit) continue;
-			match.damageBuilding(b, dmg * 3.5f, faction);
-			faction.razed.merge(type.name(), dmg * 3.5f, Float::sum);
+			float hurt = BOOM_BUILDINGS * match.damageMultiplier(this);
+			match.damageBuilding(b, hurt, faction);
+			faction.razed.merge(type.name(), hurt, Float::sum);
 		}
 	}
 
@@ -667,7 +669,7 @@ public class Unit {
 			if (type == UnitType.WARDEN && BOOM) {
 				// its arms sweep: whoever crowds round the target is hit too
 				for (Unit u : new java.util.ArrayList<>(match.foesOf(this))) {
-					if (u != fightUnit && u.alive() && canHit(u) && u.pos().distanceTo(fightUnit.pos()) <= SWEEP) match.damageUnit(u, dmg * 0.6f, this);
+					if (u != fightUnit && u.alive() && canHit(u) && u.pos().distanceTo(fightUnit.pos()) <= SWEEP) match.damageUnit(u, dmg * SWEEP_SHARE, this);
 				}
 			}
 			match.damageUnit(fightUnit, dmg, this);

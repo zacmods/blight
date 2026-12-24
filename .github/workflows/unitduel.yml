@@ -1,0 +1,42 @@
+name: Unit duel
+
+# One unit against every enemy at equal Starshard, for a few Tune variants (Duels.java). About 8 minutes:
+#   gh workflow run unitduel.yml --ref main -f unit=WARDEN -f budget=1500 -f variants='[{"name":"now","tune":""}]'
+on:
+  workflow_dispatch:
+    inputs:
+      unit: { description: 'Unit (enum name)', default: 'WARDEN' }
+      budget: { description: 'Starshard a side', default: '1500' }
+      pairs: { description: 'Pairings (JSON)', default: '["hearth:blight","nether:blight"]' }
+      variants: { description: 'Variants (JSON)', default: '[{"name":"now","tune":""}]' }
+
+jobs:
+  unitduel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ${{ fromJSON(inputs.pairs) }}
+        variant: ${{ fromJSON(inputs.variants) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Duel
+        env:
+          UNIT: ${{ inputs.unit }}
+          BUDGET: ${{ inputs.budget }}
+          TUNE: ${{ matrix.variant.tune }}
+        run: |
+          chmod +x gradlew
+          mkdir -p run-duel
+          echo "eula=true" > run-duel/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-duel/server.properties
+          timeout -k 30 2000 ./gradlew runDuel --console=plain --no-daemon -Plvb.duel=${{ matrix.pair }} -Plvb.duel.only="$UNIT" -Plvb.duel.budget="$BUDGET" -Plvb.tune="$TUNE" > duel.log 2>&1 || true
+          grep -E "ERROR|Exception" duel.log | head -20
+          echo "=== duels"; grep -E "LVB DUEL" duel.log | cut -c1-700
+          grep -q "LVB DUEL DONE" duel.log
