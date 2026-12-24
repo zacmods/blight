@@ -1096,7 +1096,12 @@ public class CommanderScreen extends Screen {
 		}
 		for (MatchView.FieldEntry f : view.fields) {
 			int fx = x + (int) ((f.x() - view.arenaMinX) * scale), fz = y + (int) ((f.z() - view.arenaMinZ) * scale);
-			g.fill(fx - 2, fz - 2, fx + 3, fz + 3, C_CRYSTAL);
+			// an outlined diamond: the Hearth's own dots are gold squares
+			for (int r = 4; r >= 3; r--) {
+				int color = r == 4 ? 0xFF000000 : C_CRYSTAL;
+				for (int row = -r; row <= r; row++) g.fill(fx - r + Math.abs(row), fz + row, fx + r - Math.abs(row) + 1, fz + row + 1, color);
+			}
+			g.fill(fx, fz, fx + 1, fz + 1, 0xFFFFFFFF);
 		}
 		for (MatchView.DarkZoneEntry d : view.darkZones) {
 			// the Eclipse circle on the minimap: a ring of dots
