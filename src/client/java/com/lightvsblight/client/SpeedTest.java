@@ -30,6 +30,63 @@ final class SpeedTest {
 	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
 	static int fakeX = -1;
 	private static int keys;
+	/** Where the info panel's buttons are, by the first word of their text: the right-hand end of each. */
+	static final java.util.Map<String, double[]> spots = new java.util.HashMap<>();
+	private static int fireStep;
+	private static double[] chargingSpot;
+	private static volatile int lanceId = -1;
+
+	private static com.lightvsblight.game.Building lance() {
+		com.lightvsblight.game.Match m = com.lightvsblight.game.MatchManager.current();
+		if (m == null) return null;
+		for (com.lightvsblight.game.Building b : m.buildings) if (b.id == lanceId) return b;
+		return null;
+	}
+
+	/** Zac's report: clicking the moment a superweapon is charged sold it. Click the end of "Charging 99%" once it says FIRE. */
+	private static boolean fireTest(Minecraft mc, CommanderScreen cs) {
+		switch (fireStep) {
+			case 0 -> mc.getSingleplayerServer().execute(() -> {
+				com.lightvsblight.game.Match m = com.lightvsblight.game.MatchManager.current();
+				com.lightvsblight.game.Faction f = m.faction(com.lightvsblight.game.Side.HEARTH);
+				com.lightvsblight.game.Building b = m.place(f, com.lightvsblight.game.BuildingType.BEACON_LANCE, (int) f.basePos.x + 14, (int) f.basePos.z);
+				while (!b.complete) b.tickRise(m.level);
+				b.charge = com.lightvsblight.game.Building.SUPER_CHARGE_TICKS * 99 / 100;
+				lanceId = b.id;
+			});
+			case 1 -> {
+				ClientMatch.selectedUnits.clear();
+				ClientMatch.selectedBuilding = lanceId;
+				spots.clear();
+			}
+			case 2 -> {
+				chargingSpot = spots.get("Charging");
+				mc.getSingleplayerServer().execute(() -> lance().charge = com.lightvsblight.game.Building.SUPER_CHARGE_TICKS);
+			}
+			case 3 -> {
+				if (chargingSpot == null) check(false, "the panel showed no Charging button: " + spots.keySet());
+				else cs.mouseClicked(event(chargingSpot), false);
+			}
+			case 4 -> check(lance() != null && cs.aiming(), "clicking where Charging was: aiming=" + cs.aiming() + ", still standing=" + (lance() != null));
+			case 5 -> cs.mouseClicked(event(spots.get("Sell")), false);
+			case 6 -> {
+				check(lance() != null, "one click on Sell leaves it standing");
+				cs.mouseClicked(event(spots.get("Sell")), false);
+			}
+			case 7 -> check(lance() == null, "a second click sells it");
+			default -> {
+				return true;
+			}
+		}
+		fireStep++;
+		return false;
+	}
+
+	private static void check(boolean ok, String what) {
+		if (!ok) fails++;
+		LightVsBlight.LOGGER.info("LVB SPEEDTEST {}: {}", ok ? "ok" : "FAILED", what);
+	}
+
 	static int frames;
 	private static int pressFrame;
 	private static float keyWant;
@@ -86,8 +143,13 @@ final class SpeedTest {
 			return;
 		}
 		if (step >= TARGETS.length) {
-			if (Math.abs(ClientMatch.view.speed - keyWant) > 0.01f) fails++;
-			LightVsBlight.LOGGER.info("LVB SPEEDTEST key {}: wanted {}, the match says {}", keys, keyWant, ClientMatch.view.speed);
+			if (fireStep == 0) {
+				if (Math.abs(ClientMatch.view.speed - keyWant) > 0.01f) fails++;
+				LightVsBlight.LOGGER.info("LVB SPEEDTEST key {}: wanted {}, the match says {}", keys, keyWant, ClientMatch.view.speed);
+				CommanderScreen.optionsOpen = false;
+			}
+			wait = 40;
+			if (!fireTest(mc, cs)) return;
 			finish(mc, fails == 0 ? "PASS" : "FAIL: " + fails + " changes didn't take");
 			return;
 		}

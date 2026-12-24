@@ -1170,6 +1170,23 @@ public class CommanderScreen extends Screen {
 
 	// ------------------------------------------------------------------- info panel
 
+	private static final int SELL_W = 66;
+	/** The building Sell was clicked on once, and when. */
+	private int sellAsked = -1;
+	private long sellAskedAt;
+
+	/** Buttons whose text changes under the mouse keep the width of their longest text. */
+	private int buttonWidth(String label) {
+		int w = font.width(label);
+		if (label.equals("FIRE") || label.startsWith("Charging ")) w = font.width("Charging 100%");
+		return w + 8;
+	}
+
+	/** SpeedTest: waiting for a superweapon target. */
+	boolean aiming() {
+		return mode == Mode.SUPERWEAPON;
+	}
+
 	private void drawInfoPanel(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
 		int x = 0, w = Math.min(300, sidebarX() - 4), y = this.height - PANEL_H;
 		g.fill(x, y, x + w, this.height, C_PANEL);
@@ -1177,6 +1194,7 @@ public class CommanderScreen extends Screen {
 		List<Runnable> actions = new ArrayList<>();
 		List<String> labels = new ArrayList<>();
 		List<String> tips = new ArrayList<>();
+		int sellPrice = -1;
 
 		MatchView.BuildingEntry sel = ClientMatch.selectedBuilding >= 0 ? ClientMatch.building(ClientMatch.selectedBuilding) : null;
 		if (sel == null) ClientMatch.selectedBuilding = -1;
@@ -1188,7 +1206,7 @@ public class CommanderScreen extends Screen {
 			g.text(font, t.displayName + (mine ? "" : " (enemy)"), x + 6, ty, mine ? ClientMatch.side.color : C_BAD);
 			g.text(font, "HP " + sel.hp() + "/" + sel.maxHp(), x + w - 6 - font.width("HP " + sel.hp() + "/" + sel.maxHp()), ty, C_DIM);
 			ty += 11;
-			for (String line : wrap(t.description, w - 12)) {
+			for (String line : wrap(t.description, w - 12 - (mine && !t.isConstructionYard() ? SELL_W + 6 : 0))) {
 				if (ty > this.height - 52) break;
 				g.text(font, line, x + 6, ty, C_DIM);
 				ty += 10;
@@ -1275,14 +1293,6 @@ public class CommanderScreen extends Screen {
 					tips.add(Research.GREEDY_ROOTS.description);
 					actions.add(() -> send(new Net.ActionPayload("toggle_greedy", "", new int[0], 0, 0, 0, -1, sel.id())));
 				}
-				boolean mending = (sel.flags() & MatchView.BuildingEntry.FLAG_REPAIRING) != 0;
-				if (t != BuildingType.PORTAL_FRAME && sel.status() != MatchView.BuildingEntry.STATUS_BUILDING && (mending || sel.hp() < sel.maxHp())) {
-					int price = com.lightvsblight.game.Building.repairCost(t, sel.hp(), sel.maxHp());
-					labels.add(mending ? "Repairing... (stop)" : "Repair ✦" + price);
-					tips.add("Mend this building for Starshard, a little at a time (R). Slower while it is under attack. R with nothing selected repairs everything damaged."
-							+ (ClientMatch.side == Side.HEARTH ? " Engineers repair faster, and for free." : ""));
-					actions.add(() -> send(new Net.ActionPayload("repair", "", new int[0], 0, 0, 0, -1, sel.id())));
-				}
 				if (t.isSuperweapon()) {
 					boolean ready = sel.charge() >= 100;
 					labels.add(ready ? "FIRE" : "Charging " + Math.max(0, sel.charge()) + "%");
@@ -1296,14 +1306,15 @@ public class CommanderScreen extends Screen {
 					tips.add("With this building selected, right-click the ground to set where new units gather.");
 					actions.add(() -> {});
 				}
-				if (!t.isConstructionYard()) {
-					labels.add("Sell ✦" + t.cost / 2);
-					tips.add("Demolish this building and get half its cost back.");
-					actions.add(() -> {
-						send(new Net.ActionPayload("sell", "", new int[0], 0, 0, 0, -1, sel.id()));
-						ClientMatch.selectedBuilding = -1;
-					});
+				boolean mending = (sel.flags() & MatchView.BuildingEntry.FLAG_REPAIRING) != 0;
+				if (t != BuildingType.PORTAL_FRAME && sel.status() != MatchView.BuildingEntry.STATUS_BUILDING && (mending || sel.hp() < sel.maxHp())) {
+					int price = com.lightvsblight.game.Building.repairCost(t, sel.hp(), sel.maxHp());
+					labels.add(mending ? "Repairing... (stop)" : "Repair ✦" + price);
+					tips.add("Mend this building for Starshard, a little at a time (R). Slower while it is under attack. R with nothing selected repairs everything damaged."
+							+ (ClientMatch.side == Side.HEARTH ? " Engineers repair faster, and for free." : ""));
+					actions.add(() -> send(new Net.ActionPayload("repair", "", new int[0], 0, 0, 0, -1, sel.id())));
 				}
+				if (!t.isConstructionYard()) sellPrice = t.cost / 2;
 			}
 		} else if (!ClientMatch.selectedUnits.isEmpty()) {
 			Map<UnitType, Integer> counts = new LinkedHashMap<>();
@@ -1380,14 +1391,39 @@ public class CommanderScreen extends Screen {
 			g.text(font, "Drag a box around your units, or click a building.", x + 6, ty, C_DIM);
 		}
 
+		// Sell stands apart, in the same spot for every building, and asks twice: it used to follow the other buttons, and
+		// slid under the mouse when "Charging 99%" shrank to "FIRE" (Zac kept selling his superweapon by firing it)
+		int right = x + w - 2;
+		if (sellPrice >= 0 && sel != null) {
+			boolean sure = sellAsked == sel.id() && System.currentTimeMillis() - sellAskedAt < 4000;
+			int sx = x + w - 4 - SELL_W, sy = y + 15;
+			g.fill(sx, sy, sx + SELL_W, sy + 11, sure ? 0xFF8A2A22 : 0xFF34404C);
+			g.centeredText(font, sure ? "Sell? Sure?" : "Sell ✦" + sellPrice, sx + SELL_W / 2, sy + 2, C_TEXT);
+			int id = sel.id();
+			Btn sell = new Btn(sx, sy, SELL_W, 11, () -> {
+				long now = System.currentTimeMillis();
+				if (sellAsked != id || now - sellAskedAt >= 4000) {
+					sellAsked = id;
+					sellAskedAt = now;
+				} else if (now - sellAskedAt > 300) { // a double-click isn't a yes
+					sellAsked = -1;
+					send(new Net.ActionPayload("sell", "", new int[0], 0, 0, 0, -1, id));
+					ClientMatch.selectedBuilding = -1;
+				}
+			}, null, "Demolish this building and get half its cost back. Click twice.");
+			buttons.add(sell);
+			if (SpeedTest.ON) SpeedTest.spots.put("Sell", new double[]{sx + SELL_W / 2.0, sy + 5});
+			right = sx - 4;
+		}
+
 		// action buttons along the bottom of the panel, wrapping onto rows above when there are many
 		List<Integer> rowStart = new ArrayList<>();
 		{
 			int rx = x + 4;
 			rowStart.add(0);
 			for (int i = 0; i < labels.size(); i++) {
-				int bw = font.width(labels.get(i)) + 8;
-				if (rx + bw > x + w - 2 && rx > x + 4) {
+				int bw = buttonWidth(labels.get(i));
+				if (rx + bw > right && rx > x + 4) {
 					rowStart.add(i);
 					rx = x + 4;
 				}
@@ -1399,7 +1435,8 @@ public class CommanderScreen extends Screen {
 		int row = 0;
 		for (int i = 0; i < labels.size(); i++) {
 			String label = labels.get(i);
-			int bw = font.width(label) + 8;
+			int bw = buttonWidth(label);
+			if (SpeedTest.ON) SpeedTest.spots.put(label.split(" ")[0], new double[]{bx + bw - 3, by + 5});
 			if (row + 1 < rowStart.size() && i == rowStart.get(row + 1)) {
 				row++;
 				if (row >= rows) break;
