@@ -82,6 +82,7 @@ public class LightVsBlightClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			ClientShots.tick(mc);
+			if (SpeedTest.ON) SpeedTest.tick(mc);
 			if (!mc.isPaused()) MusicDirector.tick(mc);
 			while (OPEN_COMMANDER.consumeClick()) {
 				if (ClientMatch.active && !(mc.gui.screen() instanceof CommanderScreen)) {

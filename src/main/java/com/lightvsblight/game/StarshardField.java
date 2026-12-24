@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * A Starshard field: a Meteor Core that grows crystals around it in four stages (bud, small, large, full cluster).
- * Both factions only harvest full clusters; harvesting resets a crystal to a bud. (Placeholder art: vanilla amethyst.)
+ * Both factions only harvest full clusters; harvesting resets a crystal to a bud.
  */
 public class StarshardField {
 	public static final int RIPE = 3;
@@ -28,7 +28,7 @@ public class StarshardField {
 	/** Creep can't survive this close to a dormant core. */
 	public static final double DORMANT_RADIUS = 9.5;
 
-	private static final Block[] STAGES = {Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD, Blocks.AMETHYST_CLUSTER};
+	private static final Block[] STAGES = {StarshardBlocks.SMALL, StarshardBlocks.MEDIUM, StarshardBlocks.LARGE, StarshardBlocks.CLUSTER};
 
 	public final int index;
 	public final BlockPos core;
@@ -64,11 +64,11 @@ public class StarshardField {
 	/** Places the core and seeds crystals on the surrounding ground. */
 	public void generate(Match match, RandomSource random) {
 		ServerLevel level = match.level;
-		level.setBlock(core, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
-		level.setBlock(core.above(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
-		if (rich) level.setBlock(core.above(2), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+		level.setBlock(core, StarshardBlocks.METEOR_CORE.defaultBlockState(), 3);
+		level.setBlock(core.above(), StarshardBlocks.BLOCK.defaultBlockState(), 3);
+		if (rich) level.setBlock(core.above(2), StarshardBlocks.BLOCK.defaultBlockState(), 3);
 		for (BlockPos p : new BlockPos[]{core.north(), core.south(), core.east(), core.west()}) {
-			level.setBlock(p, Blocks.CALCITE.defaultBlockState(), 3);
+			level.setBlock(p, Blocks.BLACKSTONE.defaultBlockState(), 3);
 		}
 		List<BlockPos> picked = new ArrayList<>();
 		int attempts = 0;

@@ -4,5 +4,11 @@
   "subtitles.lightvsblight.airship.creak": "Airship creaks",
   "subtitles.lightvsblight.airship.sails": "Airship sails flap",
   "subtitles.lightvsblight.airship.hurt": "Airship hull splinters",
-  "subtitles.lightvsblight.airship.down": "Airship goes down"
+  "subtitles.lightvsblight.airship.down": "Airship goes down",
+  "block.lightvsblight.starshard_small": "Small Starshard",
+  "block.lightvsblight.starshard_medium": "Starshard",
+  "block.lightvsblight.starshard_large": "Large Starshard",
+  "block.lightvsblight.starshard_cluster": "Starshard Cluster",
+  "block.lightvsblight.starshard_block": "Block of Starshard",
+  "block.lightvsblight.meteor_core": "Meteor Core"
 }

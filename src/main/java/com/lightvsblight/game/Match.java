@@ -207,7 +207,7 @@ public class Match {
 	}
 
 	private static boolean isCrystal(BlockState s) {
-		return s.is(Blocks.SMALL_AMETHYST_BUD) || s.is(Blocks.MEDIUM_AMETHYST_BUD) || s.is(Blocks.LARGE_AMETHYST_BUD) || s.is(Blocks.AMETHYST_CLUSTER);
+		return StarshardBlocks.isCrystal(s);
 	}
 
 	public boolean isProtectedColumn(int x, int z) {
@@ -252,6 +252,7 @@ public class Match {
 
 	public void setSpeed(float s) {
 		speed = MatchSettings.snapSpeed(s);
+		LightVsBlight.LOGGER.info("LVB game speed {} (asked for {})", speed, s);
 		command("tick rate " + 20 * speed);
 		sendViews();
 	}
@@ -1671,6 +1672,20 @@ public class Match {
 			}
 		}
 		return best;
+	}
+
+	/** Why this harvester has nothing to pick (diagnostics). */
+	public String noCrystalReason(Unit u) {
+		boolean claimed = false, far = false;
+		for (StarshardField f : fields) {
+			for (int i = 0; i < f.crystals.size(); i++) {
+				if (!f.isRipe(i)) continue;
+				if (f.reservedBy[i] != null) claimed = true;
+				else if (!u.canReach(f, i)) far = true;
+				else return "between crystals";
+			}
+		}
+		return far ? "ripe crystals marked out of reach" : claimed ? "every ripe crystal claimed" : "nothing ripe";
 	}
 
 	/** Picks a ripe, unclaimed crystal for a harvester. */

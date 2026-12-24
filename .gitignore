@@ -43,3 +43,6 @@ run-selftest/
 run-shots-server/
 run-shots-client/
 shots/
+
+__pycache__/
+run-speedtest/

@@ -54,6 +54,14 @@ loom {
 			programArgs "--quickPlayMultiplayer", "localhost:25565", "--width", "1600", "--height", "900"
 			runDir "run-shots-client"
 		}
+		speedtest {
+			client()
+			name = "Speed Test"
+			vmArg "-Dlvb.speedtest=true"
+			vmArg "-Dlvb.shots=hearth:nether"
+			programArgs "--quickPlaySingleplayer", "world", "--width", "1600", "--height", "900"
+			runDir "run-speedtest"
+		}
 	}
 
 	mods {

@@ -252,8 +252,8 @@ public final class Structures {
 				t.corners(1, 3, Blocks.SPRUCE_LOG);
 				t.set(3, 1, 6, Blocks.AIR).set(3, 2, 6, Blocks.AIR);
 				t.fill(1, 1, 1, 2, 1, 2, Blocks.BARREL);
-				t.fill(4, 1, 1, 5, 2, 2, Blocks.AMETHYST_BLOCK);
-				t.set(3, 1, 3, Blocks.AMETHYST_BLOCK);
+				t.fill(4, 1, 1, 5, 2, 2, StarshardBlocks.BLOCK);
+				t.set(3, 1, 3, StarshardBlocks.BLOCK);
 				t.fill(0, 4, 0, 6, 4, 2, Blocks.SPRUCE_SLAB);
 			}
 			case MILITIA_HALL -> {

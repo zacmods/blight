@@ -43,6 +43,10 @@ public class Faction {
 	public float incomeMult = 1f;
 	public float speedMult = 1f;
 	private double earnCarry;
+	/** Harvesters standing still for 5 seconds or more: seconds by reason, the longest spell, and all harvester time. */
+	public final java.util.Map<String, Integer> idleBy = new java.util.TreeMap<>();
+	public int idleLongest, harvesterSeconds, idleLogged;
+	public String idleLongestWhy = "-";
 
 	public int powerMade;
 	public int powerUsed;

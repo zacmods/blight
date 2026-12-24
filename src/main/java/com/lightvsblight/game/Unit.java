@@ -1,5 +1,6 @@
 package com.lightvsblight.game;
 
+import com.lightvsblight.LightVsBlight;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -217,6 +218,7 @@ public class Unit {
 		if (type.isFlyer()) tickFlight();
 		if (type.isSlime()) steerSlime();
 		if (type.role == UnitType.Role.HARVESTER && order == Order.HARVEST) noteHarvestWalk();
+		if (type.role == UnitType.Role.HARVESTER && (match.tick + mob.getId()) % 20 == 0) noteStanding();
 		if (cooldown > 0) cooldown--;
 		if (blinkCooldown > 0) blinkCooldown--;
 		if (supportCooldown > 0) supportCooldown--;
@@ -876,6 +878,35 @@ public class Unit {
 			faction.harvestWalkDist += Math.sqrt(Math.pow(p.x - lastWalkPos.x, 2) + Math.pow(p.z - lastWalkPos.z, 2));
 		}
 		lastWalkPos = p;
+	}
+
+	private Vec3 standAt;
+	private int standSeconds, standCarry;
+
+	/** Diagnostics, once a second: a harvester that stands still for 5 seconds or more, and why. */
+	private void noteStanding() {
+		faction.harvesterSeconds++;
+		if (standAt == null || standAt.distanceTo(pos()) > 1.2 || carry != standCarry) {
+			standAt = pos();
+			standCarry = carry;
+			standSeconds = 0;
+			return;
+		}
+		if (++standSeconds < 5) return;
+		String why;
+		if (order != Order.HARVEST) why = "order " + order;
+		else if (match.tick < fleeUntil) why = "hiding at home after a hit";
+		else if (carry >= carryMax() || (harvestIndex < 0 && carry > 0)) why = match.nearestDepot(faction, pos()) == null ? "no depot" : "can't get to the depot";
+		else if (harvestIndex >= 0) why = "can't get to its crystal";
+		else why = match.noCrystalReason(this);
+		faction.idleBy.merge(why, standSeconds == 5 ? 5 : 1, Integer::sum);
+		if (standSeconds > faction.idleLongest) {
+			faction.idleLongest = standSeconds;
+			faction.idleLongestWhy = why;
+		}
+		if (standSeconds == 12 && MatchManager.DIAG && faction.idleLogged++ < 12) {
+			LightVsBlight.LOGGER.info("LVB IDLE t={}s {} {} | carry {} {}", match.playTicks / 20, faction.side, why, carry, stallDiag());
+		}
 	}
 
 	private void deliver() {

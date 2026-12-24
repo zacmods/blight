@@ -42,7 +42,7 @@ public class CommanderScreen extends Screen {
 	private static final int C_BAD = 0xFFE0524A;
 	private static final int C_WARN = 0xFFE8B84A;
 	private static final int C_SELECT = 0xFF6CF0FF;
-	private static final int C_CRYSTAL = 0xFFB67CFF;
+	private static final int C_CRYSTAL = 0xFFFFD23F;
 	private static final int C_NEUTRAL = 0xFFC8B89A;
 
 	/** Colour for something owned by side ordinal {@code side}: yours in your colour, enemy red, neutral sand. */
@@ -575,6 +575,13 @@ public class CommanderScreen extends Screen {
 		g.fill(bx, ry, bx + bw, ry + 14, hover ? C_PANEL_LIGHT : 0xFF1A2026);
 		g.centeredText(font, "Done", cx, ry + 3, C_TEXT);
 		buttons.add(new Btn(bx, ry, bw, 14, () -> optionsOpen = false, null, ""));
+	}
+
+	/** Where the slider's knob sits for a speed, or null while the panel isn't drawn (SpeedTest). */
+	double[] speedKnob(float speed) {
+		if (!optionsOpen || speedBarX < 0) return null;
+		double t = (speed - com.lightvsblight.game.MatchSettings.SPEED_MIN) / (com.lightvsblight.game.MatchSettings.SPEED_MAX - com.lightvsblight.game.MatchSettings.SPEED_MIN);
+		return new double[]{speedBarX + t * speedBarW, speedBarY + 0.5};
 	}
 
 	private float speedAt(double mx) {

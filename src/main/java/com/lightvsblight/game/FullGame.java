@@ -237,6 +237,9 @@ public final class FullGame {
 			LightVsBlight.LOGGER.info("LVB FULL END {} levels: {}; research {}: {}", f.side, levels, f.research.size(), f.research);
 			LightVsBlight.LOGGER.info("LVB FULL END {} earned {} {} from {} deliveries; spent {}; {} left; harvest trip {} s, {} harvesters lost", f.side, f.earned, f.earnedBy, f.deliveries, f.spent, f.shards,
 					f.trips == 0 ? 0 : f.tripTicks / f.trips / 20, f.harvestersLost);
+			int idle = 0;
+			for (int x : f.idleBy.values()) idle += x;
+			LightVsBlight.LOGGER.info("LVB FULL END {} harvesters stood still {} of {} s: {}; longest {} s ({})", f.side, idle, f.harvesterSeconds, f.idleBy, f.idleLongest, f.idleLongestWhy);
 			LightVsBlight.LOGGER.info("LVB FULL END {} trained {}", f.side, f.trained);
 			LightVsBlight.LOGGER.info("LVB FULL END {} trades: kill value {}; units lost {}; damage to units {}; damage to buildings {}", f.side, f.killValue,
 					f.lostByType, whole(f.dealt), whole(f.razed));

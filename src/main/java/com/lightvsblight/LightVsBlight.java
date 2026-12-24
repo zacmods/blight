@@ -2,6 +2,7 @@ package com.lightvsblight;
 
 import com.lightvsblight.game.MatchManager;
 import com.lightvsblight.game.Sounds;
+import com.lightvsblight.game.StarshardBlocks;
 import com.lightvsblight.net.Net;
 
 import net.fabricmc.api.ModInitializer;
@@ -22,6 +23,7 @@ public class LightVsBlight implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Sounds.init();
+		StarshardBlocks.init();
 		Net.registerCommon();
 		LvbCommands.register();
 		MatchManager.registerEvents();

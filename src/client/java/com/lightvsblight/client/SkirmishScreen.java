@@ -27,7 +27,7 @@ public class SkirmishScreen extends Screen {
 	private static final int C_TEXT = 0xFFE8E8E8;
 	private static final int C_DIM = 0xFF8A9098;
 	private static final int C_WARN = 0xFFE8B84A;
-	private static final int C_CRYSTAL = 0xFFB67CFF;
+	private static final int C_CRYSTAL = 0xFFFFD23F;
 	private static final int C_ROW = 0xFF1A2026;
 	private static final int C_ROW_HOVER = 0xE0202830;
 

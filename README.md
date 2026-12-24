@@ -27,7 +27,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 3. You're moved to a fresh battlefield in a separate arena dimension; your world isn't touched.
    The first match takes 10-60 seconds while the battlefield generates.
 4. When it's ready, select your Llama Caravan (Hearth), Rift Seed (Blight) or Ember Core (Nether) and press **G** to deploy.
-5. Build up, harvest Starshard (the purple crystals), and destroy the enemy's base.
+5. Build up, harvest Starshard (the golden crystals), and destroy the enemy's base.
 6. When the match ends (or with `/lvb leave`) you're sent back where you were, in your old game mode.
 
 ### Controls (commander view)
@@ -338,5 +338,5 @@ A third job, **screenshots**, starts a dedicated server and a real game client o
 
 - The screenshot run checks how things look but doesn't click. In its screenshots the selection brackets line up with the mobs, so clicks should land; if they don't on your setup, `[` and `]` in the commander view correct the FOV.
 - The fog's darkening is worked out on a flat plane at the ground height under the camera, so on steep hills its edge can sit a few blocks off.
-- Placeholder art: Starshard uses vanilla amethyst, the Meteor Core is crying obsidian, and units are vanilla mobs.
+- Placeholder art: units are vanilla mobs. Starshard and the Meteor Core have their own textures (`tools/textures/starshard.py`).
 - Balance is measured by the duel test now, but only in fights; AI-vs-AI scores still swing with the map (two runs per pairing on every push).
