@@ -554,27 +554,59 @@ public class CommanderScreen extends Screen {
 		ry += 16;
 		MatchView v = ClientMatch.view;
 		if (draggingSpeed) pendingSpeed = speedAt(mouseX);
-		float sp = draggingSpeed ? pendingSpeed : v == null ? 1f : v.speed;
+		float sp = draggingSpeed ? pendingSpeed : currentSpeed();
 		int sx = x + 8, sw = w - 16;
 		boolean sHover = mouseX >= sx && mouseX < sx + sw && mouseY >= ry && mouseY < ry + 13;
 		g.fill(sx, ry, sx + sw, ry + 13, sHover || draggingSpeed ? C_PANEL_LIGHT : 0xFF1A2026);
 		g.text(font, "Game speed", sx + 4, ry + 3, C_DIM);
 		String sv = SkirmishScreen.speedLabel(sp);
 		g.text(font, sv, sx + sw - 4 - font.width(sv), ry + 3, C_TEXT);
-		speedBarX = sx + 78;
-		speedBarW = sw - 78 - 36;
+		speedBarX = sx + 88;
+		speedBarW = sw - 88 - 52;
+		// slower and faster buttons at either end of the slider
+		for (int dir = -1; dir <= 1; dir += 2) {
+			int bx = dir < 0 ? speedBarX - 19 : speedBarX + speedBarW + 7;
+			boolean on = mouseX >= bx && mouseX < bx + 12 && mouseY >= ry && mouseY < ry + 13;
+			g.fill(bx, ry + 1, bx + 12, ry + 12, on ? 0xFF3A4450 : 0xFF2A323A);
+			g.centeredText(font, dir < 0 ? "-" : "+", bx + 6, ry + 3, C_TEXT);
+			int step = dir;
+			buttons.add(new Btn(bx, ry, 12, 13, () -> stepSpeed(step), null, dir < 0 ? "Slower (- key)" : "Faster (= key)"));
+		}
 		speedBarY = ry + 6;
 		SkirmishScreen.drawBar(g, speedBarX, speedBarY, speedBarW, sp);
-		buttons.add(new Btn(sx, ry, sw, 13, null, null, "How fast the whole match runs, from half speed to double. Drag the slider."));
+		buttons.add(new Btn(sx, ry, sw, 13, null, null, "How fast the whole match runs, from half speed to double. Drag the slider, use its - and + buttons, or press - and = at any time."));
 		ry += 16;
 		optionRow(g, x + 8, ry, w - 16, "Pause (P)", v != null && v.paused ? "Paused" : "Running",
 				() -> send(Net.ActionPayload.simple("pause", "")), null, "Stops the whole match until you resume. Orders you give meanwhile wait.");
 		ry += 22;
-		int bw = 60, bx = cx - bw / 2;
-		boolean hover = mouseX >= bx && mouseX < bx + bw && mouseY >= ry && mouseY < ry + 14;
-		g.fill(bx, ry, bx + bw, ry + 14, hover ? C_PANEL_LIGHT : 0xFF1A2026);
+		int bw = 60, doneX = cx - bw / 2;
+		boolean hover = mouseX >= doneX && mouseX < doneX + bw && mouseY >= ry && mouseY < ry + 14;
+		g.fill(doneX, ry, doneX + bw, ry + 14, hover ? C_PANEL_LIGHT : 0xFF1A2026);
 		g.centeredText(font, "Done", cx, ry + 3, C_TEXT);
-		buttons.add(new Btn(bx, ry, bw, 14, () -> optionsOpen = false, null, ""));
+		buttons.add(new Btn(doneX, ry, bw, 14, () -> optionsOpen = false, null, ""));
+	}
+
+	/** The speed last asked for, and when: shown until the match confirms it. */
+	private float askedSpeed = -1;
+	private long askedSpeedAt;
+
+	private float currentSpeed() {
+		MatchView v = ClientMatch.view;
+		float now = v == null ? 1f : v.speed;
+		return askedSpeed > 0 && System.currentTimeMillis() - askedSpeedAt < 1500 ? askedSpeed : now;
+	}
+
+	private void askSpeed(float s) {
+		askedSpeed = s;
+		askedSpeedAt = System.currentTimeMillis();
+		send(Net.ActionPayload.simple("speed", String.valueOf(s)));
+	}
+
+	/** One quarter step slower or faster. */
+	private void stepSpeed(int dir) {
+		float s = com.lightvsblight.game.MatchSettings.snapSpeed(currentSpeed() + dir * 0.25f);
+		askSpeed(s);
+		ClientMatch.announce("Game speed " + SkirmishScreen.speedLabel(s));
 	}
 
 	/** Where the slider's knob sits for a speed, or null while the panel isn't drawn (SpeedTest). */
@@ -1628,7 +1660,7 @@ public class CommanderScreen extends Screen {
 		SpeedTest.saw("release", event.x(), event.y());
 		if (draggingSpeed) {
 			draggingSpeed = false;
-			send(Net.ActionPayload.simple("speed", String.valueOf(pendingSpeed)));
+			askSpeed(pendingSpeed);
 			return true;
 		}
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || dragStartX < 0) return true;
@@ -1725,6 +1757,10 @@ public class CommanderScreen extends Screen {
 		}
 		if (key == InputConstants.KEY_P) {
 			send(Net.ActionPayload.simple("pause", ""));
+			return true;
+		}
+		if (key == InputConstants.KEY_MINUS || key == InputConstants.KEY_EQUALS) {
+			stepSpeed(key == InputConstants.KEY_MINUS ? -1 : 1);
 			return true;
 		}
 		if (key == InputConstants.KEY_Q) CommanderCamera.rotate(-1);

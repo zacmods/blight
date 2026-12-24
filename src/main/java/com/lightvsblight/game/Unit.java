@@ -838,7 +838,7 @@ public class Unit {
 				} else if (harvestTarget != null) {
 					// Wait at the field for something to ripen.
 					Vec3 c = Vec3.atCenterOf(harvestTarget.core);
-					if (pos().distanceTo(c) > 8) navigate(c);
+					if (pos().distanceTo(c) > 8 && !unstuck(c)) navigate(c);
 				}
 				return;
 			}
@@ -853,8 +853,9 @@ public class Unit {
 				resetStuck();
 				return;
 			}
-			navigate(cp);
 			pickTimer = 0;
+			if (unstuck(cp)) return; // wedged: the same rescue the fighters have
+			navigate(cp);
 			return;
 		}
 		stopMoving();
@@ -863,6 +864,7 @@ public class Unit {
 		if (++pickTimer >= 14) {
 			pickTimer = 0;
 			if (harvestTarget.harvest(match, harvestIndex) > 0) carry++;
+			unstickAttempts = 0;
 			releaseCrystal();
 		}
 	}
@@ -920,10 +922,13 @@ public class Unit {
 			boolean useDoor = stuckTicks > 200 && stuckTicks < 500;
 			if (stuckTicks >= 500) resetStuck();
 			stuck(depot.distanceTo(pos()));
-			navigate(useDoor ? depot.door() : depot.approachPoint(pos()));
+			Vec3 to = useDoor ? depot.door() : depot.approachPoint(pos());
+			// a golem wedged on its way home used to try the same two ways round for as long as it lived
+			if (!unstuck(to)) navigate(to);
 			return;
 		}
 		resetStuck();
+		unstickAttempts = 0;
 		int gained = carry * StarshardField.VALUE;
 		faction.earn(gained, "harvest");
 		faction.deliveries++;
@@ -1263,7 +1268,8 @@ public class Unit {
 			pathGoal = null;
 			return false;
 		}
-		if (unstickAttempts <= 3) {
+		// a harvester that stands still costs income: one sidestep, then hop
+		if (unstickAttempts <= (type.role == UnitType.Role.HARVESTER ? 2 : 3)) {
 			double ang = match.tick * 2.39996; // golden-angle spread so each attempt tries a new direction
 			double sx = p.x + Math.cos(ang) * 4, sz = p.z + Math.sin(ang) * 4;
 			mob.getNavigation().moveTo(sx, match.surfaceY((int) Math.floor(sx), (int) Math.floor(sz)), sz, 1.0);

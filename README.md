@@ -56,6 +56,7 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 | Esc | Cancel / deselect / close the options or the commander view (K reopens it) |
 | K (outside a match) | Skirmish setup |
 | P | Pause / resume the match |
+| - and = | Slower / faster game speed, a quarter step at a time |
 
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
