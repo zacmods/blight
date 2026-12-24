@@ -62,8 +62,8 @@ public enum UnitType {
 			"Hatched by Web Nests. Weak, but its bite poisons."),
 	PHANTOM(Side.BLIGHT, "Phantom", () -> EntityTypes.PHANTOM, null, 175, 10, 26, 6, 3.0, 30, 0.55, 18, BuildingType.COVEN, Role.FIGHTER, 1,
 			"Night flyer. Swoops on targets over walls and water. Can only be summoned at night, and burns away at dawn."),
-	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 1000, 40, 3.0, 40, 0.30, 18, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
-			"Super-unit from the Deep Dark, one at a time. Its fists sweep through crowds, and every 5 seconds its sonic boom tears through units, walls and buildings in a line. Enemy ground doesn't slow it."),
+	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 650, 26, 3.0, 40, 0.30, 18, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
+			"Super-unit from the Deep Dark, one at a time. Its fists sweep through crowds, and every 7 seconds its sonic boom tears through units, walls and buildings in a line. Enemy ground doesn't slow it."),
 
 
 	// ---------------- Nether (v0.16) ----------------

@@ -533,11 +533,11 @@ public class Unit {
 		}
 	}
 
-	/** The Warden's sonic boom: every 5 seconds, through walls, at everything in a line. */
+	/** The Warden's sonic boom: every 7 seconds, through walls, at everything in a line. */
 	private static final boolean BOOM = Tune.f("warden.boom", 1f) > 0;
 	private static final double BOOM_REACH = 15, SWEEP = 2.8;
-	private static final int BOOM_TICKS = (int) (20 * Tune.f("warden.boomwait", 5f));
-	private static final float BOOM_UNITS = Tune.f("warden.boomdmg", 0.9f), BOOM_BUILDINGS = Tune.f("warden.boombld", 140f), SWEEP_SHARE = Tune.f("warden.sweep", 0.6f);
+	private static final int BOOM_TICKS = (int) (20 * Tune.f("warden.boomwait", 7f));
+	private static final float BOOM_UNITS = Tune.f("warden.boomdmg", 0.5f), BOOM_BUILDINGS = Tune.f("warden.boombld", 140f), SWEEP_SHARE = Tune.f("warden.sweep", 0.2f);
 	private int boomCooldown;
 
 	private void boom(Vec3 aim) {

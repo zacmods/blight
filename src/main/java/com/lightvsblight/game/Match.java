@@ -2547,8 +2547,8 @@ public class Match {
 	/** v0.24: the Eclipse tears at buildings and slows what it catches (before, it only put the lights out). */
 	public static final boolean ECLIPSE_TEARS = Tune.f("eclipse.new", 1f) > 0;
 	public static final int ECLIPSE_PULSES = 10, ECLIPSE_PULSE_TICKS = 40;
-	public static final double ECLIPSE_TEAR_RADIUS = 14;
-	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 85f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
+	public static final double ECLIPSE_TEAR_RADIUS = Tune.f("eclipse.radius", 11f);
+	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 80f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
 
 	private record Tearing(Faction owner, Vec3 at, int start) {}
 
