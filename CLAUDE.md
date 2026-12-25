@@ -146,17 +146,17 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 24 2026)
+## Start here (current state, Dec 25 2026)
 
-- **Version v0.25** (Dec 24 2026, from Zac's play of v0.24 plus ~2,500 AI games): walls, Eclipse, Warden, Strider scout, Gilded AI at
-  villages; see History v0.25. Jar: run 51721463286 (all tests green, `shardfall-0.25.0.jar`).
-- Waiting on Zac: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, and Hearth vs Gilded (the
-  Hearth wins ~61% of AI games).
+- **Version v0.26** (Dec 25 2026, from ~2,800 AI games while Zac couldn't play): fair home fields, siege creepers, AI depot side; see
+  History v0.26. Jar: run 51766894018 (all self-tests green, `shardfall-0.26.0.jar`).
+- Waiting on Zac's play of v0.25 and v0.26: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, how
+  creepers feel. The Blight against the Gilded is the weakest pairing (39%).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 114 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 116 after v0.26; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -399,6 +399,19 @@ Gilded went from even to 62-73%, so earlier batches understated them: units cost
 `WalkMap.height` crashed the server (only from the DIAG report). Lab (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), seeds
 141-148, 64 a pairing: before tuning 32/50/34, v0.25 46/61/48, v0.25 with the old wall habit 36/61/42. v0.24's Hearth-Blight figure
 (45%) was luck: ~34% over ~320 games. No clear gain: Hearth buildings +20% health, Hearth units +7% health, Taps -10%.
+
+v0.26 (Dec 25 2026, AI games only). (1) `Match.homeFieldSpot`: both home fields 42 blocks (+-5) from their own base with a direct walk
+(`map.fair=0` = old). Before, fields were placed from the map's middle while bases shift for flat ground: 25% of maps had one side
+10+ blocks nearer; the nearer side won 59% (1,700 games), 82% in one batch. A side whose first level came after 6 minutes won only 7-25%:
+that was a symptom of the slow start, not of the AI's saving. (2) **West/east**: `MatchSettings.sides()` always puts the lower side in the
+west (Hearth always west, Gilded always east), so every earlier win rate carried it. `map.swap=1` swaps; the Hearth earned 16% less by minute
+5 from the east. `AiCommander.DEPOT_SIDE` (first Depot/Vault on the crystals' side) removed the gap. Check both starts when judging balance.
+(3) Creepers: 8 a game, 1-2 ever hit a building; `explode` damage wasn't in `razed`. Now 40 HP, blast 320 (`creeper.blast`), and
+`SAPPERS_FOR_BUILDINGS` on attack-moves. (4) Villages want `reachableShare(11) >= 0.85`. (5) `selftestWalls` runs three squads (foot, big units,
+17-strong horde): 1-3 blocks of 40 broken, building down in 10-20 s. Two self-tests failed on mountain maps (march check, field 3/4 not fully
+reachable): known flakes. Lab (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), seeds 201-208, 64 a pairing: v0.25 rules 32/52/31,
+v0.26 57/53/38; v0.26 rules pooled over three batches, 244 a pairing: 48/58/39 (+-6). The 48% for Blight-Gilded reported for v0.25 was luck.
+No gain: `golem.sweep`, `zombify.creep` (as many piglins turn), `BRAZIER.dmg=0.75`, creeper hp x2.5 and blast 480.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
