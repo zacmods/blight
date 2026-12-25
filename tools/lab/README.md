@@ -39,5 +39,6 @@ of a kit, not a person's.
 | `glutton.carry` | crystals a trip (5; 6 in v0.23, 8 before) |
 | `SIDE.siege`, `horde.noslow`, `ai.repair`, `repair.rate` | building damage by side; undead not slowed; AI repairs; health a second |
 | `eclipse.new/bld/unit/radius`, `warden.boom/boomwait/boomdmg/boombld/sweep` | the v0.24 Eclipse and Warden |
+| `ai.sites`, `walls.all`, `eclipse.pulses`, `hearth.yield` | 0 = the Gilded AI of v0.24 at villages; 1 = units attack every wall block (v0.24); Eclipse pulses (15, two seconds apart); Starshard per crystal for the Hearth (1.06) |
 | `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
 | `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |
