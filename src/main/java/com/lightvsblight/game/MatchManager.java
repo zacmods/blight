@@ -91,6 +91,9 @@ public final class MatchManager {
 	private static final java.util.List<Unit> testBreakers = new java.util.ArrayList<>();
 	private static Building ringed;
 	private static float ringedHp;
+	private static int[] ringAt;
+	private static int ringStage, ringUp;
+	private static final String[] RING_SQUADS = {"(foot soldiers)", "(big units)", "(mixed horde)"};
 
 	/**
 	 * Wall check: a building ringed by walls with no way in, far from everything, and a squad sent at it. It must break an
@@ -101,9 +104,9 @@ public final class MatchManager {
 			testRing.clear();
 			testBreakers.clear();
 			ringed = null;
+			ringAt = null;
 			Faction hearth = m.faction(Side.HEARTH);
 			if (hearth == null || m.walk == null) return;
-			Faction foe = pair(m)[0].side == Side.HEARTH ? pair(m)[1] : pair(m)[0];
 			final int r = 5;
 			int bx = 0, bz = 0;
 			double best = -1;
@@ -130,6 +133,16 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check skipped, no flat ground on this map");
 				return;
 			}
+			ringAt = new int[]{bx, bz};
+			ringStage = 0;
+			ringUp = m.playTicks;
+		}
+		if (ringAt != null && ringed == null && m.playTicks == ringUp) {
+			Faction hearth = m.faction(Side.HEARTH);
+			Faction foe = pair(m)[0].side == Side.HEARTH ? pair(m)[1] : pair(m)[0];
+			final int r = 5, bx = ringAt[0], bz = ringAt[1];
+			testRing.clear();
+			testBreakers.clear();
 			ringed = m.place(hearth, BuildingType.GENERATOR, bx, bz);
 			ringed.testOnly = true;
 			while (!ringed.complete) ringed.tickRise(m.level);
@@ -143,27 +156,37 @@ public final class MatchManager {
 				}
 			}
 			ringedHp = ringed.hp;
-			for (int i = 0; i < 6; i++) {
-				Unit u = m.spawnUnit(foe, basicFighter(foe.side), new Vec3(bx + r + 7.5, m.walk.height(bx + r + 7, bz) + 1, bz - 2.5 + i));
+			// three squads in turn: six foot soldiers, the big ones alone, then a mixed horde that has to bring the building down
+			java.util.List<UnitType> squad = new java.util.ArrayList<>();
+			UnitType big = foe.side == Side.BLIGHT ? UnitType.WARDEN : UnitType.HOGLIN;
+			for (int i = 0; i < (ringStage == 0 ? 6 : ringStage == 1 ? 0 : 14); i++) squad.add(basicFighter(foe.side));
+			for (int i = 0; i < (ringStage == 0 ? 0 : big == UnitType.WARDEN ? 1 : 3); i++) squad.add(big);
+			for (int i = 0; i < squad.size(); i++) {
+				Unit u = m.spawnUnit(foe, squad.get(i), new Vec3(bx + r + 6.5 + i / 6, m.walk.height(bx + r + 7, bz) + 1, bz - 2.5 + i % 6));
 				if (u == null) continue;
 				u.aiIgnore = true;
 				u.orderMove(ringed.center(), true);
 				testBreakers.add(u);
 			}
 		}
-		if (ringed != null && m.playTicks > 20 * 12 && m.playTicks % 100 == 0) {
+		if (ringed != null && m.playTicks > ringUp && (m.playTicks - ringUp) % 100 == 0) {
 			long down = testRing.stream().filter(b -> b.destroyed).count();
-			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", m.playTicks / 20, down, testRing.size(),
+			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {} at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", RING_SQUADS[ringStage], (m.playTicks - ringUp) / 20, down, testRing.size(),
 					Math.round(ringed.hp), Math.round(ringedHp), testBreakers.stream().filter(Unit::alive).map(u -> Math.round(ringed.distanceTo(u.pos())) + "b " + u.order).toList());
 			boolean hit = ringed.hp < ringedHp;
-			if (hit || m.playTicks >= 20 * 72) {
-				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {}", hit && down <= 4 ? "passed" : "FAILED");
-				if (!hit) unitProblems.add("a squad didn't get through a ring of walls (" + down + " blocks down)");
-				else if (down > 4) unitProblems.add("a squad broke " + down + " wall blocks to get in");
+			boolean done = ringStage == 2 ? ringed.destroyed || ringed.hp <= 0 : hit;
+			int most = ringStage == 0 ? 4 : 10;
+			if (done || m.playTicks - ringUp >= 20 * 60) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {} {} after {} s, {} blocks down", RING_SQUADS[ringStage], done && down <= most ? "passed" : "FAILED",
+						(m.playTicks - ringUp) / 20, down);
+				if (!done) unitProblems.add(RING_SQUADS[ringStage] + " didn't get through a ring of walls (" + down + " blocks down)");
+				else if (down > most) unitProblems.add(RING_SQUADS[ringStage] + " broke " + down + " wall blocks to get in");
 				for (Unit u : testBreakers) if (u.alive()) u.mob.discard();
 				for (Building b : testRing) if (!b.destroyed) m.removeQuietly(b);
 				if (!ringed.destroyed) m.removeQuietly(ringed);
 				ringed = null;
+				if (++ringStage > 2) ringAt = null;
+				else ringUp = m.playTicks + 100;
 			}
 		}
 	}

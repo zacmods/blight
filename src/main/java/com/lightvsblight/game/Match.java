@@ -382,6 +382,7 @@ public class Match {
 		LightVsBlight.LOGGER.info("Shardfall: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
 				Math.round(walk.coverage() * 100), walk.packedSnow);
 		Side[] pair = settings.sides();
+		if (Tune.f("map.swap", 0f) > 0) pair = new Side[]{pair[1], pair[0]}; // lab: does it matter who starts in the west?
 		Vec3 hearthBase = findBaseSite(cx - 92, cz, yardOf(pair[0]));
 		Vec3 blightBase = findBaseSite(cx + 92, cz, yardOf(pair[1]));
 		faction(pair[0]).basePos = withSurface(hearthBase);
@@ -481,6 +482,7 @@ public class Match {
 			Faction f = faction(e.getValue());
 			announce(f, f.side == Side.HEARTH
 					? "Battlefield ready. Select your Llama Caravan and press G to deploy the Town Hall."
+					: f.side == Side.NETHER ? "Battlefield ready. Select your Ember Core and press G to raise the Great Portal."
 					: "Battlefield ready. Select your Rift Seed and press G to open The Heart.", "block.beacon.activate");
 		}
 	}
