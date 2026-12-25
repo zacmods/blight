@@ -421,7 +421,7 @@ public class Unit {
 
 	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
 	/** Lab knobs: 0 = creepers go for the nearest soldier (before v0.26); share of an Iron Golem's hit on those beside its target. */
-	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 0f) > 0;
+	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 1f) > 0;
 	private static final float GOLEM_SWEEP = Tune.f("golem.sweep", 0f);
 
 	private boolean acquireIfFree(double radius) {
@@ -823,7 +823,7 @@ public class Unit {
 	}
 
 	/** Damage a creeper does to each building in its blast (a charged one twice that). */
-	private static final float CREEPER_BLAST = Tune.f("creeper.blast", 160f);
+	private static final float CREEPER_BLAST = Tune.f("creeper.blast", 320f);
 
 	private void startFuse() {
 		if (fuse < 0) {
@@ -1111,6 +1111,8 @@ public class Unit {
 		return match.tick - lastStrikeTick < 100 || match.tick - lastHurtTick < 100;
 	}
 
+	/** How much faster piglins and hoglins turn on the Blight's creep (1 = no faster). */
+	private static final float CREEP_TURNS = Tune.f("zombify.creep", 1f);
 	/** Ticks this piglin or hoglin has spent off netherrack (it turns zombified at Tech.ZOMBIFY_SECONDS). */
 	public int offRackTicks;
 	/** The AI called this unit home before it turned zombified. */
@@ -1726,7 +1728,7 @@ public class Unit {
 			if (type.zombifies() && faction.constructionYard() != null) {
 				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
 				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
-				else if (!(BATTLE_RAGE && inBattle())) offRackTicks += 20;
+				else if (!(BATTLE_RAGE && inBattle())) offRackTicks += onCreep ? (int) (20 * CREEP_TURNS) : 20;
 				int limit = zombifyLimit();
 				if (offRackTicks >= limit) {
 					match.zombify(this);
