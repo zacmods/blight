@@ -420,6 +420,10 @@ public class Unit {
 	}
 
 	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
+	/** Lab knobs: 0 = creepers go for the nearest soldier (before v0.26); share of an Iron Golem's hit on those beside its target. */
+	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 1f) > 0;
+	private static final float GOLEM_SWEEP = Tune.f("golem.sweep", 0f);
+
 	private boolean acquireIfFree(double radius) {
 		if (fightUnit != null && (!fightUnit.alive() || fightUnit.pos().distanceTo(pos()) > radius + 8)) fightUnit = null;
 		if (fightBuilding != null && (fightBuilding.destroyed || fightBuilding.distanceTo(pos()) > radius + 8)) fightBuilding = null;
@@ -427,6 +431,12 @@ public class Unit {
 		if (scanTimer > 0) return false;
 		scanTimer = 10;
 		ignore.values().removeIf(t -> t < match.tick);
+		if (SAPPERS_FOR_BUILDINGS && type.role == UnitType.Role.SAPPER && order == Order.ATTACK_MOVE) {
+			// a creeper on the attack is for buildings: it used to run at the nearest soldier and waste itself on him
+			fightBuilding = match.nearestEnemyBuilding(faction, pos(), radius + 4, match.tick < givenUpUntil ? givenUp : null);
+			if (fightBuilding == null) fightUnit = match.nearestEnemyUnit(this, 4, ignore.keySet());
+			return fightUnit != null || fightBuilding != null;
+		}
 		fightUnit = match.nearestEnemyUnit(this, radius, ignore.keySet());
 		if (fightUnit == null) fightBuilding = match.nearestEnemyBuilding(faction, pos(), radius, match.tick < givenUpUntil ? givenUp : null);
 		return fightUnit != null || fightBuilding != null;
@@ -748,10 +758,11 @@ public class Unit {
 		if (fightUnit != null) {
 			// snowballs against fire mobs: the Hearth's Snow Golems are its answer to the Nether
 			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= 2.5f;
-			if (type == UnitType.WARDEN && BOOM) {
+			float sweep = type == UnitType.WARDEN && BOOM ? SWEEP_SHARE : type == UnitType.IRON_GOLEM ? GOLEM_SWEEP : 0;
+			if (sweep > 0) {
 				// its arms sweep: whoever crowds round the target is hit too
 				for (Unit u : new java.util.ArrayList<>(match.foesOf(this))) {
-					if (u != fightUnit && u.alive() && canHit(u) && u.pos().distanceTo(fightUnit.pos()) <= SWEEP) match.damageUnit(u, dmg * SWEEP_SHARE, this);
+					if (u != fightUnit && u.alive() && canHit(u) && u.pos().distanceTo(fightUnit.pos()) <= SWEEP) match.damageUnit(u, dmg * sweep, this);
 				}
 			}
 			match.damageUnit(fightUnit, dmg, this);

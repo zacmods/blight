@@ -2061,7 +2061,9 @@ public class Match {
 			if (d <= radius) damageUnit(u, unitDamage * (float) (1.0 - 0.5 * d / radius), source);
 		}
 		for (Building b : new ArrayList<>(source.faction.enemy().buildings)) {
-			if (b.distanceTo(at) <= radius - 0.5) damageBuilding(b, buildingDamage, source.faction);
+			if (b.distanceTo(at) > radius - 0.5) continue;
+			damageBuilding(b, buildingDamage, source.faction);
+			source.faction.razed.merge(source.type.name(), buildingDamage, Float::sum);
 		}
 	}
 
