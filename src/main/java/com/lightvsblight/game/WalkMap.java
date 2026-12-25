@@ -35,6 +35,7 @@ public class WalkMap {
 		this.deep = new boolean[size * size];
 		this.built = new byte[size * size];
 		this.nearBuilt = new byte[size * size];
+		this.gate = new byte[size * size];
 	}
 
 	private int idx(int x, int z) {
@@ -143,15 +144,22 @@ public class WalkMap {
 
 	/** How many standing buildings cover each column (gates don't count: they open), and how many stand within a block of it. */
 	private final byte[] built, nearBuilt;
+	/** Gates by column: 0 = none, else the owner's side + 1. Open to the owner's walks, a wall to everyone else's. */
+	private final byte[] gate;
+	/** Goes up whenever a wall or gate comes down: walks that had to go through a wall are worked out again. */
+	public int openings;
 
 	/** A building went up: planned walks go around it from now on. */
 	public void addBuilding(Building b) {
 		if (b.type != BuildingType.GATE) mark(b, 1);
+		else if (match.inArena(b.minX(), b.minZ())) gate[idx(b.minX(), b.minZ())] = (byte) (b.faction.side.ordinal() + 1);
 	}
 
 	/** A building came down: its ground is surveyed again (rubble, or the land levelled under it) and is open to walk. */
 	public void removeBuilding(Building b) {
 		if (b.type != BuildingType.GATE) mark(b, -1);
+		else if (match.inArena(b.minX(), b.minZ())) gate[idx(b.minX(), b.minZ())] = 0;
+		if (b.type.isWall()) openings++;
 		if (mainComp < 0) return;
 		for (int x = b.minX(); x <= b.maxX(); x++) {
 			for (int z = b.minZ(); z <= b.maxZ(); z++) {
@@ -197,6 +205,11 @@ public class WalkMap {
 		return reachable(x, z) && built[idx(x, z)] <= 0;
 	}
 
+	/** Something stands on this cell that this side can't walk through: a building, or somebody else's gate. */
+	private boolean shut(int cell, Side side) {
+		return built[cell] > 0 || (side != null && gate[cell] != 0 && gate[cell] != side.ordinal() + 1);
+	}
+
 	/** Fraction of columns within radius r of (x, z) that are reachable. */
 	public double reachableShare(int x, int z, int r) {
 		int ok = 0, all = 0;
@@ -233,6 +246,11 @@ public class WalkMap {
 
 	/** As above; {@code wide}: a big unit's walk, which also needs room on either side (not within 2 blocks of the ends). */
 	public boolean straightWalk(double ax, double az, double bx, double bz, boolean wide) {
+		return straightWalk(ax, az, bx, bz, wide, null);
+	}
+
+	/** As above, for a unit of {@code side}: other sides' gates are in the way. */
+	public boolean straightWalk(double ax, double az, double bx, double bz, boolean wide, Side side) {
 		double len = Math.hypot(bx - ax, bz - az);
 		int steps = (int) Math.ceil(len);
 		int lastX = (int) Math.floor(ax), lastZ = (int) Math.floor(az);
@@ -241,7 +259,7 @@ public class WalkMap {
 			double t = i / (double) steps;
 			int x = (int) Math.floor(ax + (bx - ax) * t), z = (int) Math.floor(az + (bz - az) * t);
 			if (x == lastX && z == lastZ) continue;
-			if (!free(x, z) || deep[idx(x, z)] || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
+			if (!free(x, z) || shut(idx(x, z), side) || deep[idx(x, z)] || Math.abs(height(x, z) - height(lastX, lastZ)) > 1) return false;
 			if (wide && i > 2 && i < steps - 2 && (!open[idx(x, z)] || nearBuilt[idx(x, z)] > 0)) return false;
 			lastX = x;
 			lastZ = z;
@@ -276,22 +294,42 @@ public class WalkMap {
 	 * long or winding ground (a valley reached by a ramp, a ridge with one way up). Null when there's no way.
 	 */
 	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing) {
-		return route(ax, az, bx, bz, spacing, false);
+		return route(ax, az, bx, bz, spacing, false, null, false);
 	}
+
+	/** The column where the last route has to go through somebody else's wall, gate or building; null when it's a clear walk. */
+	public int[] breach;
+	private int searchLength;
+	private int[] searchBreach;
+	/** A clear walk this much longer than going straight through an enemy wall isn't worth it: attackers break in instead. */
+	private static final int DETOUR = 50;
 
 	/**
 	 * As above; {@code wide}: for big units (golems, horses, ravagers, spiders), keep to ground with room on every
 	 * side, except within 4 blocks of the start and the goal. Falls back to an ordinary route if no wide one exists.
+	 * {@code side}: whose unit walks (other sides' gates are shut to it). {@code breaker}: it can knock a wall down, so
+	 * a very long way round is dropped for a way through. When the walk goes through something, {@link #breach} says where.
 	 */
-	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing, boolean wide) {
-		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide, true, true);
-		if (r == null && wide) r = search(ax, az, bx, bz, spacing, false, true, true);
-		if (r == null) r = search(ax, az, bx, bz, spacing, false, true, false); // only a way through water
+	public java.util.List<int[]> route(int ax, int az, int bx, int bz, int spacing, boolean wide, Side side, boolean breaker) {
+		breach = null;
+		java.util.List<int[]> r = search(ax, az, bx, bz, spacing, wide, true, true, side);
+		if (r == null && wide) r = search(ax, az, bx, bz, spacing, false, true, true, side);
+		if (r == null) r = search(ax, az, bx, bz, spacing, false, true, false, side); // only a way through water
+		if (r != null) {
+			int around = searchLength;
+			if (!breaker || around < Math.abs(bx - ax) + Math.abs(bz - az) + DETOUR) return r;
+			java.util.List<int[]> through = search(ax, az, bx, bz, spacing, false, false, true, side);
+			if (through == null || searchBreach == null || searchLength + DETOUR > around) return r;
+			breach = searchBreach;
+			return through;
+		}
 		// walled in: head for the goal anyway; whoever gets stopped by a wall attacks it (Unit.fight)
-		return r == null ? search(ax, az, bx, bz, spacing, false, false, false) : r;
+		r = search(ax, az, bx, bz, spacing, false, false, false, side);
+		if (r != null) breach = searchBreach;
+		return r;
 	}
 
-	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings, boolean aroundWater) {
+	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings, boolean aroundWater, Side side) {
 		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
 		if (start < 0 || goal < 0) return null;
 		int n = size * size;
@@ -314,7 +352,7 @@ public class WalkMap {
 				if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
 				int nb = nx * size + nz;
 				if (routeSeen[nb] == stamp || comp[nb] != mainComp || Math.abs(height[nb] - height[c]) > 1) continue;
-				if (aroundBuildings && built[nb] > 0) continue;
+				if (aroundBuildings && shut(nb, side)) continue;
 				if (aroundWater && deep[nb] && !deep[start]) continue;
 				if (wide && (!open[nb] || nearBuilt[nb] > 0) && Math.abs(nx - start / size) + Math.abs(nz - start % size) > 4
 						&& Math.abs(nx - goal / size) + Math.abs(nz - goal % size) > 4) continue;
@@ -331,6 +369,17 @@ public class WalkMap {
 		java.util.ArrayList<Integer> cells = new java.util.ArrayList<>();
 		for (int c = goal; c != -1; c = routePrev[c]) cells.add(c);
 		java.util.Collections.reverse(cells);
+		searchLength = cells.size();
+		searchBreach = null;
+		if (!aroundBuildings && side != null) {
+			for (int c : cells) {
+				if (!shut(c, side)) continue;
+				Building b = match.buildingAt(match.x0 + c / size, match.z0 + c % size);
+				if (b == null || b.faction.side == side) continue; // our own buildings aren't for breaking
+				searchBreach = new int[]{match.x0 + c / size, match.z0 + c % size};
+				break;
+			}
+		}
 		java.util.List<int[]> points = new java.util.ArrayList<>();
 		for (int i = spacing; i < cells.size() - 1; i += spacing) {
 			int c = cells.get(i);

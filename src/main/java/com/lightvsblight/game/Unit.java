@@ -255,9 +255,13 @@ public class Unit {
 					}
 				} else if (acquireIfFree(type.sight)) {
 					fight();
+				} else if (inTheWay != null || atBreach()) {
+					fight();
 				} else if (arrive(dest, 1.6)) {
 					order = Order.IDLE;
 					anchor = dest;
+				} else {
+					watchWalls(dest);
 				}
 			}
 			case ATTACK -> {
@@ -472,10 +476,10 @@ public class Unit {
 	/** We can't get any closer to our target: attack whatever is in the way, or leave the target alone for a while. */
 	private void blocked() {
 		noPathStreak = 0;
-		Building b = match.nearestEnemyBuilding(faction, pos(), range() + 4, fightBuilding);
+		Building b = Match.WALL_FIXATION ? null : wallAhead(fightPoint());
+		if (b == null) b = match.nearestEnemyBuilding(faction, pos(), range() + 4, fightBuilding);
 		if (b != null) {
-			inTheWay = b;
-			inTheWayUntil = match.tick + 20 * 25;
+			breakThrough(b);
 			return;
 		}
 		if (order == Order.ATTACK) return; // the player's own order stands
@@ -488,12 +492,89 @@ public class Unit {
 		fightBuilding = null;
 	}
 
+	/** Walls: where our walk has to go through (from the route), and how many openings there were when we worked that out. */
+	private Building breach;
+	private boolean routeWalled;
+	private int seenOpenings, inTheWayOpenings;
+	/** An enemy that came within reach while we were at a wall. */
+	private Unit breachFoe;
+	private Vec3 wallFrom;
+	private int wallCheckAt;
+
+	/** Walks round walls or breaks them; everyone else (spiders climb, flyers fly over, harvesters mind their own business) doesn't. */
+	private boolean breaksWalls() {
+		return !Match.WALL_FIXATION && type.damage > 0 && !type.isFlyer() && type != UnitType.SPIDER && type != UnitType.CAVE_SPIDER
+				&& type.role != UnitType.Role.HARVESTER && (order == Order.ATTACK_MOVE || order == Order.ATTACK || order == Order.IDLE);
+	}
+
+	private void breakThrough(Building b) {
+		inTheWay = b;
+		inTheWayUntil = match.tick + 20 * 25;
+		inTheWayOpenings = match.walk == null ? 0 : match.walk.openings;
+		breachFoe = null;
+	}
+
+	/** True once we stand at the wall our route goes through (and starts on it), unless an opening has been made since. */
+	private boolean atBreach() {
+		if (breach == null) return false;
+		if (breach.destroyed || match.walk == null || match.walk.openings != seenOpenings) {
+			breach = null;
+			return false;
+		}
+		if (!breaksWalls() || breach.distanceTo(pos()) > range() + 1.5) return false;
+		breakThrough(breach);
+		breach = null;
+		return true;
+	}
+
+	/** The wall to break when we can't get any closer to {@code to}; null when there's a way in (or no wall here). */
+	private Building wallAhead(Vec3 to) {
+		if (!breaksWalls() || match.walk == null) return null;
+		Building near = match.nearestEnemyWall(faction, pos(), 3.5 + mob.getBbWidth() / 2);
+		if (near == null || !match.walk.takeRouteBudget()) return null;
+		java.util.List<int[]> way = match.walk.route((int) Math.floor(pos().x), (int) Math.floor(pos().z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10,
+				false, faction.side, true);
+		if (way != null && match.walk.breach == null) return wide() ? near : null; // an opening: only the big ones may need it wider
+		if (match.walk.breach != null) {
+			Building at = match.buildingAt(match.walk.breach[0], match.walk.breach[1]);
+			if (at != null && at.distanceTo(pos()) <= range() + 3) return at;
+		}
+		return near;
+	}
+
+	/** Called while walking to a fight: three seconds without getting anywhere, beside an enemy wall, and we break it. */
+	private void watchWalls(Vec3 to) {
+		if (match.tick < wallCheckAt) return;
+		if (wallFrom != null && match.tick - wallCheckAt < 20 && pos().distanceTo(wallFrom) < 1.2) {
+			Building w = wallAhead(to);
+			if (w != null) breakThrough(w);
+		}
+		wallFrom = pos();
+		wallCheckAt = match.tick + 60;
+	}
+
 	private void fight() {
+		if (inTheWay == null) atBreach();
 		if (inTheWay != null) {
-			if (inTheWay.destroyed || match.tick > inTheWayUntil || inTheWay.distanceTo(pos()) > range() + 6) inTheWay = null;
-			else {
-				fightUnit = null;
-				fightBuilding = inTheWay;
+			boolean opened = !Match.WALL_FIXATION && inTheWay.type.isWall() && match.walk != null && match.walk.openings != inTheWayOpenings;
+			if (inTheWay.destroyed || opened || match.tick > inTheWayUntil || inTheWay.distanceTo(pos()) > range() + 6) {
+				// through (or somebody else is): forget the rest of the wall and go on to what we came for
+				if (fightBuilding == inTheWay) fightBuilding = null;
+				if (inTheWay.type.isWall()) {
+					route = null;
+					routeRetryTick = 0;
+					pathGoal = null;
+				}
+				inTheWay = null;
+			} else {
+				if (!Match.WALL_FIXATION && scanTimer == 0 && type.role != UnitType.Role.SAPPER) {
+					scanTimer = 10;
+					breachFoe = match.nearestEnemyUnit(this, range() + 0.5);
+				}
+				// defenders who come within reach are fought first
+				if (breachFoe != null && (!breachFoe.alive() || engageDistance(breachFoe) > range() + 1.5)) breachFoe = null;
+				fightUnit = breachFoe;
+				fightBuilding = breachFoe != null ? null : inTheWay;
 			}
 		}
 		if (fightUnit != null && !canHit(fightUnit)) {
@@ -530,6 +611,7 @@ public class Unit {
 		} else {
 			navigate(fightPoint());
 			if (noPathStreak >= 4 && !type.isFlyer()) blocked();
+			else if (inTheWay == null) watchWalls(fightPoint());
 		}
 	}
 
@@ -1169,20 +1251,30 @@ public class Unit {
 		WalkMap walk = match.walk;
 		if (walk == null || d < 6) {
 			route = null;
+			breach = null;
 			return null;
 		}
 		// keep the route while the goal stays put, or (a moving target) drifts a little for a few seconds
 		double goalShift = route == null ? Double.MAX_VALUE : routeGoal.distanceToSqr(to);
 		boolean keep = goalShift <= 16 || (goalShift <= 144 && match.tick - routeMadeTick < 60);
+		if (routeWalled && walk.openings != seenOpenings) keep = false; // somebody has made an opening since
 		if (!keep) {
 			route = null;
+			breach = null;
+			routeWalled = false;
 			Vec3 probe = to;
 			if (d > 36) probe = here.add(new Vec3(to.x - here.x, 0, to.z - here.z).normalize().scale(36));
-			if (!forceRoute && walk.straightWalk(here.x, here.z, probe.x, probe.z, wide())) return null;
+			if (!forceRoute && walk.straightWalk(here.x, here.z, probe.x, probe.z, wide(), faction.side)) return null;
 			if (match.tick < routeRetryTick || !walk.takeRouteBudget()) return null;
 			forceRoute = false;
 			routeMadeTick = match.tick;
-			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10, wide());
+			route = walk.route((int) Math.floor(here.x), (int) Math.floor(here.z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10, wide(),
+					faction.side, breaksWalls() && order != Order.IDLE);
+			seenOpenings = walk.openings;
+			if (walk.breach != null) {
+				routeWalled = true;
+				if (breaksWalls()) breach = match.buildingAt(walk.breach[0], walk.breach[1]);
+			}
 			routeGoal = to;
 			routeIdx = 0;
 			if (route == null) {
@@ -1199,7 +1291,7 @@ public class Unit {
 		int best = routeIdx;
 		for (int k = routeIdx + 1; k < Math.min(route.size(), routeIdx + 3); k++) {
 			int[] q = route.get(k);
-			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5, wide())) best = k;
+			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5, wide(), faction.side)) best = k;
 			else break;
 		}
 		int[] w = route.get(best);

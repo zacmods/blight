@@ -62,7 +62,7 @@ public enum UnitType {
 			"Hatched by Web Nests. Weak, but its bite poisons."),
 	PHANTOM(Side.BLIGHT, "Phantom", () -> EntityTypes.PHANTOM, null, 175, 10, 26, 6, 3.0, 30, 0.55, 18, BuildingType.COVEN, Role.FIGHTER, 1,
 			"Night flyer. Swoops on targets over walls and water. Can only be summoned at night, and burns away at dawn."),
-	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 40, 650, 26, 3.0, 40, 0.30, 18, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
+	WARDEN(Side.BLIGHT, "Warden", () -> EntityTypes.WARDEN, null, 1500, 60, 650, 26, 3.0, 40, 0.30, 18, BuildingType.DEEP_SHRIEKER, Role.FIGHTER, 6,
 			"Super-unit from the Deep Dark, one at a time. Its fists sweep through crowds, and every 7 seconds its sonic boom tears through units, walls and buildings in a line. Enemy ground doesn't slow it."),
 
 
@@ -71,8 +71,8 @@ public enum UnitType {
 			"Deploy it (G) to raise the Great Portal, the Gilded's construction yard."),
 	EMBER_GLUTTON(Side.NETHER, "Ember Glutton", () -> EntityTypes.MAGMA_CUBE, null, 150, 12, 110, 0, 0, 0, 0.32, 8, BuildingType.GREAT_PORTAL, Role.HARVESTER, 1,
 			"Harvester. A magma cube that swallows 5 Starshard crystals a trip, like a Copper Golem, and hops them home to the Great Portal or a Bastion Vault. Never turns zombified."),
-	STRIDER(Side.NETHER, "Strider", () -> EntityTypes.STRIDER, null, 200, 12, 100, 0, 0, 0, 0.48, 12, BuildingType.HOGLIN_PEN, Role.TRANSPORT, 2,
-			"Transport. Carries 3 infantry (L to load, U to unload; it sets them down by itself where it stops). Piglins riding it never turn zombified. Water hurts it."),
+	STRIDER(Side.NETHER, "Strider", () -> EntityTypes.STRIDER, null, 200, 12, 100, 0, 0, 0, 0.48, 22, BuildingType.HOGLIN_PEN, Role.TRANSPORT, 2,
+			"Scout and transport: the fastest thing on foot, it sees far and opens talks with pillagers. Carries 3 infantry (L to load, U to unload; it sets them down by itself where it stops). Piglins riding it never turn zombified. Set some down in a village to take it. Water hurts it."),
 	PIGLIN(Side.NETHER, "Piglin", () -> EntityTypes.PIGLIN, null, 75, 7, 28, 5f, 2.4, 20, 0.30, 12, BuildingType.BASTION, Role.FIGHTER, 1,
 			"Cheap golden-sword infantry. Turns zombified (and fights for nobody) after a minute off netherrack."),
 	PIGLIN_CROSSBOW(Side.NETHER, "Piglin Crossbow", () -> EntityTypes.PIGLIN, null, 90, 8, 30, 5.5f, 12, 30, 0.29, 14, BuildingType.BASTION, Role.FIGHTER, 1,

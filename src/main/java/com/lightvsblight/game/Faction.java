@@ -118,7 +118,7 @@ public class Faction {
 
 	public int count(BuildingType type) {
 		int n = 0;
-		for (Building b : buildings) if (b.type == type && !b.destroyed) n++;
+		for (Building b : buildings) if (b.type == type && !b.destroyed && !b.testOnly) n++;
 		return n;
 	}
 

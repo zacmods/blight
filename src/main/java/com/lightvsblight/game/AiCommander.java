@@ -898,7 +898,7 @@ public class AiCommander {
 	private void manageDefense() {
 		Building hurt = null;
 		for (Building b : f.buildings) {
-			if (match.tick - b.lastHurtTick < 100) {
+			if (match.tick - b.lastHurtTick < 100 && !b.testOnly) {
 				hurt = b;
 				break;
 			}
@@ -919,7 +919,7 @@ public class AiCommander {
 			for (Unit enemy : f.enemy().units) {
 				if (!enemy.alive()) continue;
 				for (Building b : f.buildings) {
-					if (b.distanceTo(enemy.pos()) < 18) {
+					if (!b.testOnly && b.distanceTo(enemy.pos()) < 18) {
 						threat = enemy.pos();
 						break;
 					}

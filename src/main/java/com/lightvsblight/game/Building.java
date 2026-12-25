@@ -14,6 +14,8 @@ import net.minecraft.world.phys.Vec3;
 public class Building {
 	/** Ticks the visible "rising" animation takes after a structure is placed. */
 	public static final int RISE_TICKS = 80;
+	/** Self-test buildings the AI neither defends nor counts on. */
+	public boolean testOnly;
 	public static final int SUPER_CHARGE_TICKS = 20 * 240;
 
 	public final int id;

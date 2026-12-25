@@ -430,7 +430,8 @@ public class Sites {
 			for (Faction f : match.factions()) {
 				if (f.side == Side.BLIGHT || s.contacted.contains(f.side) || s.provoked.contains(f.side)) continue;
 				for (Unit u : f.units) {
-					if (holds(u) && s.distanceTo(u.pos()) <= CONTACT_RANGE) {
+					// (a Strider can do the talking: it's the Gilded's scout)
+					if ((holds(u) || u.type == UnitType.STRIDER) && u.alive() && s.distanceTo(u.pos()) <= CONTACT_RANGE) {
 						s.contacted.add(f.side);
 						match.announce(f, "The pillagers will sell you their swords: hire a band from the Units tab and pick its target", "block.bell.use");
 						LightVsBlight.LOGGER.info("LVB AI: {} made contact with outpost {}", f.side, s.index);

@@ -87,6 +87,87 @@ public final class MatchManager {
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
 	private static Unit gateTester;
+	private static final java.util.List<Building> testRing = new java.util.ArrayList<>();
+	private static final java.util.List<Unit> testBreakers = new java.util.ArrayList<>();
+	private static Building ringed;
+	private static float ringedHp;
+
+	/**
+	 * Wall check: a building ringed by walls with no way in, far from everything, and a squad sent at it. It must break an
+	 * opening, go through it and hit the building, and leave the rest of the ring alone.
+	 */
+	private static void selftestWalls(Match m) {
+		if (m.playTicks == 20 * 12) {
+			testRing.clear();
+			testBreakers.clear();
+			ringed = null;
+			Faction hearth = m.faction(Side.HEARTH);
+			if (hearth == null || m.walk == null) return;
+			Faction foe = pair(m)[0].side == Side.HEARTH ? pair(m)[1] : pair(m)[0];
+			final int r = 5;
+			int bx = 0, bz = 0;
+			double best = -1;
+			for (int x = m.x0 + 24; x < m.x0 + Match.SIZE - 24; x += 2) {
+				spot:
+				for (int z = m.z0 + 24; z < m.z0 + Match.SIZE - 24; z += 2) {
+					double far = Double.MAX_VALUE;
+					for (Building b : m.buildings) far = Math.min(far, b.distanceTo(new Vec3(x, 80, z)));
+					for (Sites.Site site : m.sites.list) far = Math.min(far, Math.hypot(site.pos().x - x, site.pos().z - z));
+					for (StarshardField field : m.fields) far = Math.min(far, Math.hypot(field.core.getX() - x, field.core.getZ() - z));
+					if (far < 30 || far <= best) continue;
+					int h = m.walk.height(x, z);
+					for (int dx = -r - 9; dx <= r + 9; dx++) {
+						for (int dz = -r - 2; dz <= r + 2; dz++) {
+							if (!m.walk.dryReachable(x + dx, z + dz) || Math.abs(m.walk.height(x + dx, z + dz) - h) > 1) continue spot;
+						}
+					}
+					best = far;
+					bx = x;
+					bz = z;
+				}
+			}
+			if (best < 0) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check skipped, no flat ground on this map");
+				return;
+			}
+			ringed = m.place(hearth, BuildingType.GENERATOR, bx, bz);
+			ringed.testOnly = true;
+			while (!ringed.complete) ringed.tickRise(m.level);
+			for (int dx = -r; dx <= r; dx++) {
+				for (int dz = -r; dz <= r; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+					Building w = m.place(hearth, dx == 0 && dz == r ? BuildingType.GATE : BuildingType.WALL, bx + dx, bz + dz);
+					w.testOnly = true;
+					while (!w.complete) w.tickRise(m.level);
+					testRing.add(w);
+				}
+			}
+			ringedHp = ringed.hp;
+			for (int i = 0; i < 6; i++) {
+				Unit u = m.spawnUnit(foe, basicFighter(foe.side), new Vec3(bx + r + 7.5, m.walk.height(bx + r + 7, bz) + 1, bz - 2.5 + i));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				u.orderMove(ringed.center(), true);
+				testBreakers.add(u);
+			}
+		}
+		if (ringed != null && m.playTicks > 20 * 12 && m.playTicks % 200 == 0) {
+			long down = testRing.stream().filter(b -> b.destroyed).count();
+			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", m.playTicks / 20, down, testRing.size(),
+					Math.round(ringed.hp), Math.round(ringedHp), testBreakers.stream().filter(Unit::alive).map(u -> Math.round(ringed.distanceTo(u.pos())) + "b " + u.order).toList());
+			boolean hit = ringed.hp < ringedHp;
+			if (hit || m.playTicks >= 20 * 72) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {}", hit && down <= 4 ? "passed" : "FAILED");
+				if (!hit) unitProblems.add("a squad didn't get through a ring of walls (" + down + " blocks down)");
+				else if (down > 4) unitProblems.add("a squad broke " + down + " wall blocks to get in");
+				for (Unit u : testBreakers) if (u.alive()) u.mob.discard();
+				for (Building b : testRing) if (!b.destroyed) m.removeQuietly(b);
+				if (!ringed.destroyed) m.removeQuietly(ringed);
+				ringed = null;
+			}
+		}
+	}
+
 	private static final java.util.Map<Side, Float> repairFrom = new java.util.EnumMap<>(Side.class);
 	private static Sites.Site testVillageH, testVillageB, testDen;
 	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
@@ -292,6 +373,7 @@ public final class MatchManager {
 			gateTester.mob.discard();
 			gateTester = null;
 		}
+		selftestWalls(m);
 		// Day/night check: pause the world clock (as in a world with the daylight cycle off), fall into a late night,
 		// and make sure the day still comes back and the world clock is carried along with the match.
 		if (m.playTicks == 20 * 50) {

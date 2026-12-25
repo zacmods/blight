@@ -12,7 +12,7 @@ public enum BuildingType {
 	PYLON(Side.HEARTH, "Copper Pylon", 50, 3, 1, 1, 150, 0, 0, 0, 0, 0, 0, true,
 			"Extends the copper grid and your build area by 18 blocks. Cut it and everything past it goes dark."),
 	WALL(Side.HEARTH, "Wall", 15, 0, 1, 1, 220, 0, 0, 0, 0, 0, 0, true,
-			"Click two points to build a stone wall (15 per block). Stops most Blight units; spiders climb it and creepers blow holes in it."),
+			"Click two points to build a stone wall (15 per block). Enemies go round it if they can and break an opening if they can't; spiders climb it and creepers blow holes in it."),
 	GATE(Side.HEARTH, "Gate", 40, 0, 1, 1, 300, 0, 0, 0, 0, 0, 0, true,
 			"Click two points to build gate blocks (40 each) into a wall line. Open for your units; slams shut when the Blight comes within 9 blocks."),
 	DEPOT(Side.HEARTH, "Depot", 600, 14, 7, 7, 800, -30, 0, 0, 0, 0, 0, true,
@@ -56,7 +56,7 @@ public enum BuildingType {
 	DEEP_SHRIEKER(Side.BLIGHT, "Deep Shrieker", 1200, 20, 5, 5, 900, 0, 0, 0, 0, 0, 0, true,
 			"Calls up a Warden from the Deep Dark (one at a time)."),
 	ECLIPSE_ALTAR(Side.BLIGHT, "Eclipse Altar", 2500, 30, 5, 5, 1200, 0, 0, 0, 0, 0, 0, true,
-			"Superweapon. Forces night over the target: the deep tears at every building there for 20 seconds, and for 90 the lights are out and enemies in the dark are slowed and drained."),
+			"Superweapon. Forces night over the target: the deep tears at every building there for 30 seconds, and for two minutes the lights are out and enemies in the dark are slowed and drained."),
 
 	// ---------------- Nether (v0.16) ----------------
 	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,

@@ -1600,12 +1600,16 @@ public class Match {
 		return nearestEnemyBuilding(f, p, radius, null);
 	}
 
+	/**
+	 * The nearest enemy building worth attacking. Walls and gates aren't targets: units go round them, or break one
+	 * opening when there's no other way (they used to take the nearest wall block, then the next, until none was left).
+	 */
 	public Building nearestEnemyBuilding(Faction f, Vec3 p, double radius, Building except) {
 		if (f.enemy() == null) return null; // neutrals leave buildings alone
 		Building best = null;
 		double bestD = radius;
 		for (Building b : f.enemy().buildings) {
-			if (b.destroyed || b == except) continue;
+			if (b.destroyed || b == except || (b.type.isWall() && !WALL_FIXATION)) continue;
 			double d = b.distanceTo(p);
 			if (d <= bestD) {
 				bestD = d;
@@ -1613,6 +1617,31 @@ public class Match {
 			}
 		}
 		return best;
+	}
+
+	/** Lab knob: 1 = units attack every wall block they see, as before v0.25. */
+	public static final boolean WALL_FIXATION = Tune.f("walls.all", 0f) > 0;
+
+	/** The nearest enemy wall or gate block within reach, or null. */
+	public Building nearestEnemyWall(Faction f, Vec3 p, double radius) {
+		if (f.enemy() == null) return null;
+		Building best = null;
+		double bestD = radius;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed || !b.type.isWall()) continue;
+			double d = b.distanceTo(p);
+			if (d <= bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+
+	/** The building standing on a column, or null. */
+	public Building buildingAt(int x, int z) {
+		for (Building b : buildings) if (!b.destroyed && b.containsColumn(x, z, 0)) return b;
+		return null;
 	}
 
 	public Building nearestDamagedBuilding(Faction f, Vec3 p, double radius) {
@@ -1920,7 +1949,7 @@ public class Match {
 	}
 
 	/** Removes a building without rubble or announcements (a wall block replaced by a gate). */
-	private void removeQuietly(Building b) {
+	void removeQuietly(Building b) {
 		b.destroyed = true;
 		for (Structures.Placement p : b.template) level.setBlock(b.origin.offset(p.dx(), p.dy(), p.dz()), Blocks.AIR.defaultBlockState(), 3);
 		level.setBlock(b.origin, Blocks.STONE_BRICKS.defaultBlockState(), 3);
@@ -2546,7 +2575,9 @@ public class Match {
 
 	/** v0.24: the Eclipse tears at buildings and slows what it catches (before, it only put the lights out). */
 	public static final boolean ECLIPSE_TEARS = Tune.f("eclipse.new", 1f) > 0;
-	public static final int ECLIPSE_PULSES = 10, ECLIPSE_PULSE_TICKS = 40;
+	public static final int ECLIPSE_PULSES = (int) Tune.f("eclipse.pulses", 15f), ECLIPSE_PULSE_TICKS = 40;
+	/** Seconds the dark holds. */
+	public static final int ECLIPSE_DARK = 120;
 	public static final double ECLIPSE_TEAR_RADIUS = Tune.f("eclipse.radius", 11f);
 	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 55f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
 
@@ -2554,7 +2585,7 @@ public class Match {
 
 	private final List<Tearing> tearings = new ArrayList<>();
 
-	/** The deep breaks through under an Eclipse: ten shrieks in 20 seconds, each hurting every enemy building and unit near the middle. */
+	/** The deep breaks through under an Eclipse: fifteen shrieks in 30 seconds, each hurting every enemy building and unit near the middle. */
 	private void tickEclipses() {
 		Iterator<Tearing> it = tearings.iterator();
 		while (it.hasNext()) {
@@ -2594,12 +2625,12 @@ public class Match {
 	private void eclipse(Strike s) {
 		Vec3 at = s.at();
 		setTimeOfDay(14000);
-		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * 90));
+		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * ECLIPSE_DARK));
 		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1));
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
-		announce(s.owner(), "The Eclipse falls. The deep tears at everything under it, and the dark holds for 90 seconds.", "");
+		announce(s.owner(), "The Eclipse falls. The deep tears at everything under it, and the dark holds for two minutes.", "");
 		announce(s.owner().enemy(), "Eclipse! The ground is tearing our buildings apart, and the dark slows and drains our units", "entity.elder_guardian.curse");
 	}
 
