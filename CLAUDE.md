@@ -148,7 +148,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 24 2026)
 
-- **Version v0.25** (Dec 24 2026, from Zac's play of v0.24 plus ~1,300 AI games): walls, Eclipse, Warden, Strider scout, Gilded AI at
+- **Version v0.25** (Dec 24 2026, from Zac's play of v0.24 plus ~2,500 AI games): walls, Eclipse, Warden, Strider scout, Gilded AI at
   villages; see History v0.25. Jar: run 51721463286 (all tests green, `shardfall-0.25.0.jar`).
 - Waiting on Zac: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, and Hearth vs Gilded (the
   Hearth wins ~2 in 3 AI games).
@@ -156,7 +156,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 111 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 113 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
