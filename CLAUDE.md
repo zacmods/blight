@@ -151,12 +151,12 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 - **Version v0.25** (Dec 24 2026, from Zac's play of v0.24 plus ~2,500 AI games): walls, Eclipse, Warden, Strider scout, Gilded AI at
   villages; see History v0.25. Jar: run 51721463286 (all tests green, `shardfall-0.25.0.jar`).
 - Waiting on Zac: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, and Hearth vs Gilded (the
-  Hearth wins ~2 in 3 AI games).
+  Hearth wins ~61% of AI games).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 113 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 114 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -397,7 +397,7 @@ brought down ~1.1 buildings against ~2.1 for the Lance and the Wither, now ~1.7.
 pillager outpost it had already talked to all game, and `recallStragglers` called village squads home at 24 s. Fixed, the
 Gilded went from even to 62-73%, so earlier batches understated them: units cost ~12% more, `HEARTH_YIELD` 1.06. Off-board
 `WalkMap.height` crashed the server (only from the DIAG report). Lab (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), seeds
-141-148, 56-64 a pairing: before tuning 32/50/34, v0.25 43/66/50, v0.25 with the old wall habit 36/61/42. v0.24's Hearth-Blight figure
+141-148, 64 a pairing: before tuning 32/50/34, v0.25 46/61/48, v0.25 with the old wall habit 36/61/42. v0.24's Hearth-Blight figure
 (45%) was luck: ~34% over ~320 games. No clear gain: Hearth buildings +20% health, Hearth units +7% health, Taps -10%.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
