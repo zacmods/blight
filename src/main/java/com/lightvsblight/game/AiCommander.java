@@ -180,6 +180,17 @@ public class AiCommander {
 	/** Squads sent to take a site (self-test reads this). */
 	public int siteSquadsSent;
 
+	/** Lab knob: 0 = the Gilded AI of v0.24, which called its village squads home halfway through the capture. */
+	private static final boolean SITE_SENSE = Tune.f("ai.sites", 1f) > 0;
+
+	/** Can this piglin or hoglin reach the village its squad is taking, and hold it until it is ours, before it turns? */
+	private boolean canTakeVillage(Unit u) {
+		if (siteTarget == null || siteTarget.kind != Sites.Kind.VILLAGE || !siteSquad.contains(u)) return false;
+		double walk = Math.max(0, siteTarget.distanceTo(u.pos()) - siteTarget.kind.radius) / 3.5;
+		double hold = siteTarget.kind.seconds - (siteTarget.capturing == f.side ? siteTarget.progress : 0);
+		return u.zombifyLimit() - u.offRackTicks > 20 * (walk + hold + 3);
+	}
+
 	/** Sends a squad to hold a village, an outpost or (Hearth) a wolf den, then leaves it there on guard. */
 	private void manageSites() {
 		siteSquad.removeIf(u -> !u.alive());
@@ -215,7 +226,8 @@ public class AiCommander {
 			if (s.kind == Sites.Kind.OUTPOST) {
 				// the Hearth walks up to talk (then hires there); the Blight walks in to consume it
 				if (!difficulty.tricks || s.cleared) continue;
-				if (f.side == Side.HEARTH && (s.contacted.contains(f.side) || s.provoked.contains(f.side))) continue;
+				// (the Gilded AI used to come back to talk again all game, and never got to the villages)
+				if ((f.side == Side.HEARTH || SITE_SENSE && f.side == Side.NETHER) && (s.contacted.contains(f.side) || s.provoked.contains(f.side))) continue;
 			}
 			if (s.kind == Sites.Kind.VILLAGE && f.side == Side.HEARTH && s.owner == Side.BLIGHT && freeCleric() == null) continue;
 			double home = s.distanceTo(f.basePos), away = s.distanceTo(f.enemy().basePos);
@@ -227,7 +239,7 @@ public class AiCommander {
 		}
 		if (best == null) return;
 		Sites.Site target = best;
-		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST ? (f.side == Side.HEARTH ? 2 : 4) : 5;
+		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST ? (f.side == Side.HEARTH || SITE_SENSE && f.side == Side.NETHER ? 2 : 4) : 5;
 		if (target.owner != null && target.owner != Side.NEUTRAL) {
 			// taking a site from the enemy is a fight: go in strength, and the Blight goes at night
 			want = 8;
@@ -929,6 +941,7 @@ public class AiCommander {
 		for (Unit u : f.units) {
 			if (!u.alive() || !u.type.zombifies() || u.aiIgnore || u.mob.isPassenger() || u.recalled) continue;
 			if (u.offRackTicks < u.zombifyLimit() * 0.4) continue;
+			if (SITE_SENSE && (match.sites.sheltered(f, u.pos()) || canTakeVillage(u))) continue;
 			// a unit that has reached the enemy fights on instead of walking out of the battle
 			if (Tune.f("ai.recall", 1f) > 0 && attackers.contains(u) && enemyWithin(u.pos(), 20)) continue;
 			Building near = nearestNetherBuilding(u.pos());

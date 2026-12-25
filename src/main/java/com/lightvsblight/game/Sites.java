@@ -512,6 +512,7 @@ public class Sites {
 		s.capturing = null;
 		s.progress = 0;
 		captures++;
+		match.event(side + " took a " + s.kind + (before != null ? " from " + before : ""));
 		Faction f = match.faction(side), enemy = f.enemy();
 		ServerLevel level = match.level;
 		Fx.burst(level, ParticleTypes.HAPPY_VILLAGER, s.pos().add(0, 1.5, 0), 20, 2.5, 0.05);
