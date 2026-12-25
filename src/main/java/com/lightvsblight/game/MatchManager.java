@@ -151,7 +151,7 @@ public final class MatchManager {
 				testBreakers.add(u);
 			}
 		}
-		if (ringed != null && m.playTicks > 20 * 12 && m.playTicks % 200 == 0) {
+		if (ringed != null && m.playTicks > 20 * 12 && m.playTicks % 100 == 0) {
 			long down = testRing.stream().filter(b -> b.destroyed).count();
 			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", m.playTicks / 20, down, testRing.size(),
 					Math.round(ringed.hp), Math.round(ringedHp), testBreakers.stream().filter(Unit::alive).map(u -> Math.round(ringed.distanceTo(u.pos())) + "b " + u.order).toList());

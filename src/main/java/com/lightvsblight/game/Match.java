@@ -1638,6 +1638,16 @@ public class Match {
 		return best;
 	}
 
+	/** The most battered wall block close to this one (or itself), so a squad opens one gap instead of scratching at five. */
+	public Building weakestWallNear(Faction f, Building wall, double radius) {
+		if (!wall.type.isWall() || f.enemy() == null) return wall;
+		Building best = wall;
+		for (Building b : f.enemy().buildings) {
+			if (!b.destroyed && b.type.isWall() && b.hp < best.hp && b.distanceTo(wall.center()) <= radius) best = b;
+		}
+		return best;
+	}
+
 	/** The building standing on a column, or null. */
 	public Building buildingAt(int x, int z) {
 		for (Building b : buildings) if (!b.destroyed && b.containsColumn(x, z, 0)) return b;

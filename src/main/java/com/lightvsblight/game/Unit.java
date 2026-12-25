@@ -522,7 +522,7 @@ public class Unit {
 			return false;
 		}
 		if (!breaksWalls() || breach.distanceTo(pos()) > range() + 1.5) return false;
-		breakThrough(breach);
+		breakThrough(match.weakestWallNear(faction, breach, 4)); // everyone on the same block
 		breach = null;
 		return true;
 	}
