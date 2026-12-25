@@ -130,7 +130,9 @@ public class WalkMap {
 		return true;
 	}
 
+	/** Ground height as surveyed; a column off the board counts as a bottomless drop (asking about one used to crash the server). */
 	public int height(int x, int z) {
+		if (!match.inArena(x, z)) return Integer.MIN_VALUE / 4;
 		return height[idx(x, z)];
 	}
 
