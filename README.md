@@ -1,4 +1,4 @@
-# Shardfall (v0.25)
+# Shardfall (v0.26)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -308,6 +308,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.26**: fairer maps: both home Starshard fields are now the same distance from their bases (one side's could be 25 blocks nearer, which decided games), and villages stand on open, level ground. Creepers are proper siege units: 40 health (was 20), twice the blast against buildings (320), and on an attack-move they go for buildings instead of the nearest soldier. The computer player builds its first Depot or Bastion Vault on the crystals' side of its base. The Gilded get their own opening instructions.
 - **v0.25**: units no longer knock down a whole wall: they go round it, or break one opening and go through. The Eclipse tears at buildings for 30 seconds (was 20) and its dark holds for two minutes (was 90 seconds); the Warden takes 60 seconds to raise (was 40). The Strider is the Gilded's scout: it sees much further and can talk to pillagers. The Gilded AI takes villages (it kept walking back to a pillager outpost, and called its village squads home halfway through). Gilded units cost about 12% more (Piglin 85, Piglin Crossbow 100, Brute 280, Hoglin 225, Magma Cube 135, Wither Skeleton 335, Blaze 250, Ghast 730, Ember Glutton 170; the Strider stays at 200), and the Hearth gets 6% more Starshard from each crystal.
 - **v0.24**: new names: the game is **Shardfall**, and the Nether faction is **the Gilded**. Every faction can repair buildings for Starshard (only the Hearth could). The Warden is far stronger and gets its sonic boom; the Eclipse now tears at buildings and slows whoever is caught in it. Clicking Fire the moment a superweapon was charged could sell it, because the Sell button slid under the mouse: Sell now has its own place and needs two clicks. Gilded units hit about 8% softer and Ember Gluttons carry 5 crystals, not 6. The AI repairs its buildings.
 - **v0.23**: Starshard has its own look: golden crystals instead of amethyst, a Meteor Core of dark rock with glowing cracks, and outlined diamonds for the fields on the minimap. The game speed slider works during a match (any drag used to come out as 2x), with - and + buttons beside it and the - and = keys. Copper Golems and Ember Gluttons that get wedged now free themselves, as fighters already did, and stuck units can hop out of pits and off vines. Ember Gluttons carry 6 crystals a trip, not 8, because they no longer lose trips to getting stuck. The Hearth AI saves up to rebuild a lost Depot.
