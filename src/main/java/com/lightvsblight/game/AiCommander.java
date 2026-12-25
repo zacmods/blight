@@ -441,6 +441,11 @@ public class AiCommander {
 			int[] spot = findSpot(f.readyToPlace);
 			if (spot != null) {
 				if (f.readyToPlace == BuildingType.PYLON) needPylon = false;
+				if (f.count(f.readyToPlace) == 0 && (f.readyToPlace == BuildingType.DEPOT || f.readyToPlace == BuildingType.BASTION_VAULT)) {
+					double toField = Double.MAX_VALUE;
+					for (StarshardField fl : match.fields) toField = Math.min(toField, Math.hypot(fl.core.getX() - spot[0], fl.core.getZ() - spot[1]));
+					match.event(f.side + " builds its first depot " + (int) toField + " blocks from the nearest field");
+				}
 				if (com.lightvsblight.game.MatchManager.DIAG && (f.readyToPlace == BuildingType.HEART_NODE || f.readyToPlace == BuildingType.TAP)) {
 					StarshardField tf = freeFieldForTap();
 					com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} placing {} at {} {}; target field {} core {} {} is {} blocks away, creep reaches it: {}",
@@ -626,6 +631,8 @@ public class AiCommander {
 	}
 
 	/** Searches around a goal point for a legal spot. */
+	private static final boolean DEPOT_SIDE = Tune.f("ai.depot", 1f) > 0;
+
 	private int[] findSpot(BuildingType type) {
 		Vec3 goal = f.basePos;
 		double maxR = 42;
@@ -648,6 +655,14 @@ public class AiCommander {
 		}
 		Building yard = f.constructionYard();
 		Vec3 home = yard != null ? yard.center() : f.basePos;
+		// the first Depot or Vault goes on the crystals' side of the yard (it used to land anywhere round it, and the
+		// harvesters walked round the base all game)
+		StarshardField homeField = null;
+		if (DEPOT_SIDE && f.count(type) == 0 && (type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT)) {
+			for (StarshardField fl : match.fields) {
+				if (homeField == null || fl.distanceTo(home) < homeField.distanceTo(home)) homeField = fl;
+			}
+		}
 		List<double[]> candidates = new ArrayList<>();
 		for (int dx = -(int) maxR; dx <= maxR; dx += 2) {
 			for (int dz = -(int) maxR; dz <= maxR; dz += 2) {
@@ -655,6 +670,7 @@ public class AiCommander {
 				double toGoal = Math.hypot(cx - goal.x, cz - goal.z);
 				double toHome = Math.hypot(cx - home.x, cz - home.z);
 				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
+				if (homeField != null) score += Math.hypot(cx - homeField.core.getX(), cz - homeField.core.getZ()) * 0.5;
 				if (type == BuildingType.PYLON) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
 				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
 				if (type == BuildingType.HEART_NODE && homeNode) score = Math.abs(toHome - 15) + random.nextDouble() * 4; // on the edge of the home creep

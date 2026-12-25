@@ -399,7 +399,10 @@ public class Match {
 		int[][] villages = {{-40, -80}, {40, 80}}, outposts = {{-12, 92}, {12, -92}}, dens = {{-62, 86}, {62, -86}};
 		List<Sites.Site> villageSites = new ArrayList<>();
 		for (int[] o : villages) {
-			int[] p = spotFor(cx + o[0], cz + o[1], 13);
+			// a village needs open, level ground for its houses and for whoever comes to hold it (one ended up on a riverbank)
+			int[] p = walk.goodFieldSpot(cx + o[0], cz + o[1], java.util.Set.of(), (x, z) -> clearOfTaken(x, z, 13) && walk.reachableShare(x, z, 11) >= 0.85);
+			if (clearOfTaken(p[0], p[1], 13) && walk.reachableShare(p[0], p[1], 11) >= 0.85) taken.add(new double[]{p[0], p[1], 13});
+			else p = spotFor(cx + o[0], cz + o[1], 13);
 			villageSites.add(sites.add(Sites.Kind.VILLAGE, p[0], p[1]));
 		}
 		for (int[] o : outposts) {
