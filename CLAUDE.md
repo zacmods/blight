@@ -148,14 +148,15 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 24 2026)
 
-- **Version v0.24** (Dec 24 2026, from Zac's play of v0.23 as the Blight against the Gilded): names, repairs, Warden, Eclipse,
-  Sell fix; see History v0.24. Jar: run 51681700920 (all tests green, `shardfall-0.24.0.jar`; `mod_version` is now kept in step).
-- Waiting on Zac: whether the Warden and Eclipse feel right, and Hearth vs Gilded (the Hearth wins ~64% in AI games).
+- **Version v0.25** (Dec 24 2026, from Zac's play of v0.24 plus ~1,300 AI games): walls, Eclipse, Warden, Strider scout, Gilded AI at
+  villages; see History v0.25. Jar: run 51721463286 (all tests green, `shardfall-0.25.0.jar`).
+- Waiting on Zac: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, and Hearth vs Gilded (the
+  Hearth wins ~2 in 3 AI games).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 110 after v0.24; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 111 after v0.25; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -385,6 +386,19 @@ Final check, 8 new seeds, 48 games a pairing (Hearth beats Blight / Hearth beats
 v0.24 45/65/50 (with the round that picked it, 84 a pairing: 47/64/50). Tried and dropped: undead not slowed by enemy ground
 (`horde.noslow`) and +50% building damage (`BLIGHT.siege`) did nothing against the Gilded; +30% Blight building health neither.
 Why the horde never got in: at minute 4 the Gilded have earned 67% more, at minute 10 their army is worth 2.5 times the Blight's.
+
+v0.25 (Dec 24 2026). Zac: mobs keep breaking walls after the breach; Eclipse still weak, maybe longer; Warden 50% longer to make; flyers
+can't claim villages and the Gilded have no scout off netherrack (raised, not asked for). (1) Walls: `Match.nearestEnemyBuilding` skips walls
+and gates (`walls.all` = old way); `WalkMap.route(..., side, breaker)` treats other sides' gates as shut and reports `breach`, the first
+enemy block on a walk that has no way round (or one over `DETOUR` 50 longer); `Unit.atBreach/breakThrough/watchWalls/wallAhead`; a fallen wall
+bumps `WalkMap.openings`, which makes everybody drop their wall and re-route; a squad shares the weakest block. `selftestWalls` (verdict
+`wall check`; skipped without flat ground): 1 of 40 blocks broken every time. Walls lost a game 14.6 -> 5.8. (2) Eclipse: 15 pulses; a cast
+brought down ~1.1 buildings against ~2.1 for the Lance and the Wither, now ~1.7. (3) Gilded AI (`ai.sites`): it re-sent a squad to a
+pillager outpost it had already talked to all game, and `recallStragglers` called village squads home at 24 s. Fixed, the
+Gilded went from even to 62-73%, so earlier batches understated them: units cost ~12% more, `HEARTH_YIELD` 1.06. Off-board
+`WalkMap.height` crashed the server (only from the DIAG report). Lab (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), seeds
+141-148, 56-64 a pairing: before tuning 32/50/34, v0.25 43/66/50, v0.25 with the old wall habit 36/61/42. v0.24's Hearth-Blight figure
+(45%) was luck: ~34% over ~320 games. No clear gain: Hearth buildings +20% health, Hearth units +7% health, Taps -10%.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
