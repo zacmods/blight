@@ -174,6 +174,19 @@ public final class MatchManager {
 			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {} at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", RING_SQUADS[ringStage], (m.playTicks - ringUp) / 20, down, testRing.size(),
 					Math.round(ringed.hp), Math.round(ringedHp), testBreakers.stream().filter(Unit::alive).map(u -> Math.round(ringed.distanceTo(u.pos())) + "b " + u.order).toList());
 			boolean hit = ringed.hp < ringedHp;
+			if (!hit && down > 0 && (m.playTicks - ringUp) % 200 == 0) {
+				// an opening, and still nobody at the building: what does the gap look like, and what are they doing?
+				for (Building b : testRing) {
+					if (!b.destroyed) continue;
+					StringBuilder ground = new StringBuilder();
+					for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+						int x = b.minX() + dx, z = b.minZ() + dz;
+						ground.append(' ').append(m.walk.height(x, z)).append(m.walk.free(x, z) ? "" : "x").append(m.groundBlockY(x, z) != m.walk.height(x, z) ? "(now " + m.groundBlockY(x, z) + ")" : "");
+					}
+					LightVsBlight.LOGGER.info("LVB SELFTEST: wall check gap at {},{}: heights around it{} (x: not walkable)", b.minX(), b.minZ(), ground);
+				}
+				for (Unit u : testBreakers) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: wall check unit {}", u.stallDiag());
+			}
 			boolean done = ringStage == 2 ? ringed.destroyed || ringed.hp <= 0 : hit;
 			int most = ringStage == 0 ? 4 : 10;
 			if (done || m.playTicks - ringUp >= 20 * 60) {

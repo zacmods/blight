@@ -421,7 +421,7 @@ public class Unit {
 
 	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
 	/** Lab knobs: 0 = creepers go for the nearest soldier (before v0.26); share of an Iron Golem's hit on those beside its target. */
-	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 1f) > 0;
+	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 0f) > 0;
 	private static final float GOLEM_SWEEP = Tune.f("golem.sweep", 0f);
 
 	private boolean acquireIfFree(double radius) {
@@ -822,6 +822,9 @@ public class Unit {
 		pathGoal = null;
 	}
 
+	/** Damage a creeper does to each building in its blast (a charged one twice that). */
+	private static final float CREEPER_BLAST = Tune.f("creeper.blast", 160f);
+
 	private void startFuse() {
 		if (fuse < 0) {
 			fuse = 30;
@@ -834,8 +837,8 @@ public class Unit {
 		fuse--;
 		Fx.burst(level(), ParticleTypes.SMOKE, pos().add(0, 1.4, 0), 2, 0.2, 0.01);
 		if (fuse <= 0) {
-			if (charged) match.explode(this, pos(), 6.0f, type.damage * 1.5f * match.damageMultiplier(this), 320f);
-			else match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), 160f);
+			if (charged) match.explode(this, pos(), 6.0f, type.damage * 1.5f * match.damageMultiplier(this), CREEPER_BLAST * 2);
+			else match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), CREEPER_BLAST);
 			mob.discard();
 		}
 	}
