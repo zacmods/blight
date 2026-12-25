@@ -329,6 +329,11 @@ public class WalkMap {
 		return r;
 	}
 
+	/** Columns walked from a to b on dry ground (sideways steps, so a straight diagonal counts both ways); -1 = no way. */
+	public int walkLength(int ax, int az, int bx, int bz) {
+		return search(ax, az, bx, bz, 10, false, true, true, null) == null ? -1 : searchLength;
+	}
+
 	private java.util.List<int[]> search(int ax, int az, int bx, int bz, int spacing, boolean wide, boolean aroundBuildings, boolean aroundWater, Side side) {
 		int start = nearestReachable(ax, az, 4), goal = nearestReachable(bx, bz, 6);
 		if (start < 0 || goal < 0) return null;

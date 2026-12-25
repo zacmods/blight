@@ -430,7 +430,8 @@ public class Match {
 			java.util.Set<Long> tried = new java.util.HashSet<>();
 			StarshardField field = null;
 			for (int attempt = 0; attempt < 5; attempt++) {
-				int[] spot = walk.goodFieldSpot((int) plan[0], (int) plan[1], tried, (x, z) -> clearOfTaken(x, z, 9));
+				int[] spot = i < 2 && FAIR_FIELDS ? homeFieldSpot(i == 0 ? hearthBase : blightBase, i == 0 ? 1 : -1, tried) : null;
+				if (spot == null) spot = walk.goodFieldSpot((int) plan[0], (int) plan[1], tried, (x, z) -> clearOfTaken(x, z, 9));
 				int fx = spot[0], fz = spot[1];
 				tried.add(((long) fx << 32) | (fz & 0xFFFFFFFFL));
 				if (field != null) field.clear(level); // the last try came up short: take it back
@@ -494,6 +495,42 @@ public class Match {
 		if (!inArena(x - (int) r - 4, z - (int) r - 4) || !inArena(x + (int) r + 4, z + (int) r + 4)) return false;
 		for (double[] t : taken) if (Math.hypot(x - t[0], z - t[1]) < t[2] + r) return false;
 		return true;
+	}
+
+	/** Lab knob: 0 = home fields placed from the middle of the map (before v0.26), up to 25 blocks nearer one base. */
+	private static final boolean FAIR_FIELDS = Tune.f("map.fair", 1f) > 0;
+	/** How far each base is from its home field. */
+	private static final int HOME_FIELD = 42;
+
+	/**
+	 * A spot for a side's home field, the same distance from both bases. They used to be placed from the middle of the
+	 * map: a base that had to move for flat ground could end up 60 blocks from its first crystals and its enemy 32
+	 * (1,700 AI games: a side 10+ blocks farther than its enemy won 39%). {@code dir}: 1 for the west base, -1 for the
+	 * east one (mirrored). Prefers a direct walk. Null when nothing fits: then the old way.
+	 */
+	private int[] homeFieldSpot(Vec3 base, int dir, java.util.Set<Long> avoid) {
+		double want = Math.atan2(34 * dir, 26 * dir);
+		for (int pass = 0; pass < 4; pass++) {
+			int slack = pass < 2 ? 2 : 5;
+			double need = pass % 2 == 0 ? 0.85 : 0.7;
+			for (int turn = 0; turn <= 18; turn++) {
+				for (int sign = 1; sign >= (turn == 0 ? 1 : -1); sign -= 2) {
+					double ang = want + Math.toRadians(turn * 5 * sign);
+					for (int k = 0; k <= slack * 2; k++) {
+						int d = HOME_FIELD + (k % 2 == 0 ? k / 2 : -(k + 1) / 2);
+						int x = (int) Math.round(base.x + Math.cos(ang) * d), z = (int) Math.round(base.z + Math.sin(ang) * d);
+						if (!inArena(x - 10, z - 10) || !inArena(x + 10, z + 10)) continue;
+						if (!walk.dryReachable(x, z) || avoid.contains(((long) x << 32) | (z & 0xFFFFFFFFL)) || !clearOfTaken(x, z, 9)) continue;
+						if (walk.reachableShare(x, z, 6) < need) continue;
+						int steps = walk.walkLength((int) base.x, (int) base.z, x, z);
+						if (steps < 0 || steps > (Math.abs(x - base.x) + Math.abs(z - base.z)) * 1.25 + 4) continue;
+						return new int[]{x, z};
+					}
+				}
+			}
+		}
+		LightVsBlight.LOGGER.info("LVB AI: no home field spot {} blocks from the {} base with a direct walk", HOME_FIELD, dir > 0 ? "west" : "east");
+		return null;
 	}
 
 	/** A reachable spot near the nominal one, clear of everything already placed; it's then taken too. */
