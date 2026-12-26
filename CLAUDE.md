@@ -146,17 +146,17 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 25 2026)
+## Start here (current state, Dec 26 2026)
 
-- **Version v0.26** (Dec 25 2026, from ~2,800 AI games while Zac couldn't play): fair home fields, siege creepers, AI depot side; see
-  History v0.26. Jar: run 51766894018 (all self-tests green, `shardfall-0.26.0.jar`).
-- Waiting on Zac's play of v0.25 and v0.26: do units behave at walls, the longer Eclipse, whether the Strider is scout enough, how
-  creepers feel. The Blight against the Gilded is the weakest pairing (39%).
+- **Version v0.27** (Dec 26 2026, from Zac's and his son's play plus ~5,000 AI games): Portal Breach reined in, the Gilded's income curve;
+  see History v0.27. Jar: run 52026423469 (`shardfall-0.27.0.jar`).
+- Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
+  confirmed: big units at walls are fine, the Eclipse is strong enough. The Blight against the Gilded is still the weakest pairing (39%).
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 116 after v0.26; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 119 after v0.27; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -412,6 +412,19 @@ west (Hearth always west, Gilded always east), so every earlier win rate carried
 reachable): known flakes. Lab (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), seeds 201-208, 64 a pairing: v0.25 rules 32/52/31,
 v0.26 57/53/38; v0.26 rules pooled over three batches, 244 a pairing: 48/58/39 (+-6). The 48% for Blight-Gilded reported for v0.25 was luck.
 No gain: `golem.sweep`, `zombify.creep` (as many piglins turn), `BRAZIER.dmg=0.75`, creeper hp x2.5 and blast 480.
+
+v0.27 (Dec 26 2026). Zac: the Gilded are almost too tough, a portal at your base is like a superpower; a Strider scout at the start; his son as the
+Gilded was broke and got stomped at minute 6, and they see the Gilded as weak early and strong late. (1) **Breach** (`Tech.BREACH_*`,
+`Match.clearOfEnemy`, `onBreachGround`, `Building.nextStepAt`): 18 blocks clear of enemy buildings, 8 s warning + `focusHint`, one unit per 15 ticks,
+no home bonus, no buildings on its ground, every 360 s, first 120 s after the Fortress. The AI carries nearly every wave with a breach, so only the
+cooldown moved AI results. Gilded wins ending within 3 minutes of a breach: 80% -> ~43%. Self-test `breach check`. (2) **Income curve**: the
+Gilded earned ~25% less than the Hearth in minutes 4-6. Second Glutton, cheaper early units (undoes v0.25's +12% on them), `GILDED_RISE` 0.5 of
+the Blight's gain per level, the Great Portal shoots (`GREAT_PORTAL.dmg`). With the breach reined in and none of this, the Gilded won 40% of games
+under 25 minutes against the Hearth and 77% of 45+; now 65% and 31% of 35+. (3) Pair levers for Blight-Gilded: `undead.kin` (the clear one: 27 -> 45% in a
+half batch, 29 -> 36% in full), `blight.day` 0.88 with `blight.lit` 0.6, `snow.bonus` 1. (4) `StarshardField.dropUnreachable` for "field N is not
+fully reachable". (5) `lab.yml` has a `pairs` input. Numbers (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), same maps: v0.26 56/47/27,
+v0.27 45/57/39 (120-192 games each, both starts). `gilded.rise` is touchy: 1.0 gives Hearth-Gilded ~40, 0.4 ~67. No effect:
+`zombify.join`, `fire.fades`, `taps.in=1.12`. /home/claude/tools: `curve.py` (income a minute, wins by length), `breach.py`, `kv.py`.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
