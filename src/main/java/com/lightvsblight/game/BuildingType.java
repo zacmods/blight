@@ -59,8 +59,8 @@ public enum BuildingType {
 			"Superweapon. Forces night over the target: the deep tears at every building there for 30 seconds, and for two minutes the lights are out and enemies in the dark are slowed and drained."),
 
 	// ---------------- Nether (v0.16) ----------------
-	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
-			"Construction yard. Spreads netherrack and sends out Ember Gluttons; they can deliver Starshard here."),
+	GREAT_PORTAL(Side.NETHER, "Great Portal", 0, 0, 7, 7, 1500, 0, 0, 16, 10, 15, 20, false,
+			"Construction yard. Spreads netherrack and sends out Ember Gluttons; they can deliver Starshard here. Hurls fire at enemies within 15 blocks."),
 	PORTAL_FRAME(Side.NETHER, "Portal Frame", 0, 0, 3, 3, 200, 0, 0, 0, 0, 0, 0, false,
 			"What's left of a fallen portal. Select it to relight it (125 Starshard, 15 seconds), or the enemy can smash it for good."),
 	PORTAL(Side.NETHER, "Portal", 250, 8, 3, 3, 350, 0, 0, 11, 0, 0, 0, true,
