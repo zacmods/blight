@@ -1,4 +1,4 @@
-# Shardfall (v0.26)
+# Shardfall (v0.27)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -146,11 +146,12 @@ and every Gilded building must stand on netherrack. Gilded units heal and speed 
 - **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 5 a trip like a golem) bring Starshard home
   to the Great Portal or a Bastion Vault. They never turn zombified. Gilded units walk around water rather than
   through it.
-- **Striders** (Hoglin Pen) are the Gilded's scout and transport: the fastest thing on foot, they see 22 blocks and can
+- **Striders** (you start with one; more from the Hoglin Pen) are the Gilded's scout and transport: the fastest thing on foot, they see 22 blocks and can
   open talks with pillagers. Off netherrack, they are how you take a village: select one and press L to load three infantry, send it off,
   and it sets them down where it stops (or when enemies come close). Riders never turn zombified. Water hurts Striders.
 - **Turning zombified:** Piglins, Piglin Crossbows, Piglin Brutes and Hoglins off netherrack for a minute become
-  Zombified Piglins and Zoglins that fight anyone, for nobody (they shake from 30 seconds on). Getting back on
+  Zombified Piglins and Zoglins that fight the living, for nobody (they shake from 30 seconds on). They leave the Blight
+  alone: they're undead too. Getting back on
   netherrack winds the clock back, and a village the Gilded hold keeps them safe. Wither Skeletons, Blazes, Ghasts,
   Magma Cubes and Striders never turn.
 - **Portal network:** a Gilded unit walking far goes through whichever portal saves it at least a quarter of the walk.
@@ -160,9 +161,10 @@ and every Gilded building must stand on netherrack. Gilded units heal and speed 
   select it and **Relight** it (125 Starshard, 15 seconds). The enemy can smash the frame too.
 - **Water burns it:** water, Hearth Wells and the Rainstorm hurt Gilded units every second. Day and night don't matter.
 - **Portal Breach** (v0.20, at the Great Portal, Fortress level): tear a portal open anywhere you can see. After a
-  4-second warning (the enemy hears it too) it stands for 45 seconds: it joins the portal network, so your army steps
-  straight through, and it spreads netherrack around itself, so piglins there stop turning. Then it closes and leaves
-  no frame. The enemy can smash it first. Every 4 minutes.
+  8-second warning (the enemy gets it too: Backspace jumps their view to the spot) it stands for 45 seconds. It joins the
+  portal network, and your army steps out one unit at a time. Piglins near it stop turning, but its netherrack gives no
+  home-ground bonus and holds no buildings. It has to be 18 blocks or more from enemy buildings (walls don't count). The
+  enemy can smash it. The first is ready 2 minutes after you reach the Fortress, then one every 6 minutes.
 - **Levels** at the Great Portal: Wastes, Fortress (800, needs a Bastion: Blazes, Wither Skeletons, Brutes), Soul Valley
   (1800, needs a Nether Fortress: Ghasts, the Wither Altar).
 - **Superweapon:** the Wither Altar calls the Wither down on a target: 20 seconds of withering skulls over a wide circle.
@@ -175,13 +177,13 @@ and every Gilded building must stand on netherrack. Gilded units heal and speed 
 | Ghast Roost | Ghast (air artillery) |
 | Blaze Brazier | Defense that hurls fire; its flames burn back the Blight's creep |
 
-**The Hearth against the Gilded:** Snow Golems do 2.5 times the damage to Gilded units (and melt on netherrack);
+**The Hearth against the Gilded:** Snow Golems do 25% more damage to Gilded units (and melt on netherrack);
 the **Well** (Stone level) holds back netherrack and puts out burning within 12 blocks; the **Rainstorm** (Redstone
 level, at the Town Hall) rains on a circle for 30 seconds every 4 minutes. A wooden (Wood level) Hearth base takes 50%
 more damage from Gilded attacks: fire takes hold.
 
 **The Rainstorm against the Blight** (v0.20): rain counts as light for the Blight. It washes the creep back, the
-Blight fights at 70% strength under it, and its units get no creep healing there.
+Blight fights at 60% strength under it, and its units get no creep healing there.
 
 **The Blight against the Gilded:** neither creep nor netherrack spreads over the other; braziers burn creep back; the
 Eclipse snuffs braziers, takes their home ground away and drains Gilded units too.
@@ -308,6 +310,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.27**: Portal Breach can be defended against: it opens at least 18 blocks from enemy buildings, after 8 seconds (was 4), lets one unit out at a time, gives no home-ground bonus, holds no buildings, and comes every 6 minutes (was 4), the first 2 minutes after the Fortress. The Gilded's income starts faster and their strength grows less: a second Ember Glutton at the start, cheaper early units (Ember Glutton 150, Piglin 75, Piglin Crossbow 90, Hoglin 200), and each level now gives their units 9% health and 6% damage (was 22% and 15%). They also start with a Strider to scout. Turned piglins leave the Blight alone. The Blight's undead lose less by day (12%, was 25%) and its units lose more under Hearth light (40%, was 30%). Snow Golems do 25% more damage to the Gilded (was 150% more). Crystals nobody can walk to are gone from the start.
 - **v0.26**: fairer maps: both home Starshard fields are now the same distance from their bases (one side's could be 25 blocks nearer, which decided games), and villages stand on open, level ground. Creepers are proper siege units: 40 health (was 20), twice the blast against buildings (320), and on an attack-move they go for buildings instead of the nearest soldier. The computer player builds its first Depot or Bastion Vault on the crystals' side of its base. The Gilded get their own opening instructions.
 - **v0.25**: units no longer knock down a whole wall: they go round it, or break one opening and go through. The Eclipse tears at buildings for 30 seconds (was 20) and its dark holds for two minutes (was 90 seconds); the Warden takes 60 seconds to raise (was 40). The Strider is the Gilded's scout: it sees much further and can talk to pillagers. The Gilded AI takes villages (it kept walking back to a pillager outpost, and called its village squads home halfway through). Gilded units cost about 12% more (Piglin 85, Piglin Crossbow 100, Brute 280, Hoglin 225, Magma Cube 135, Wither Skeleton 335, Blaze 250, Ghast 730, Ember Glutton 170; the Strider stays at 200), and the Hearth gets 6% more Starshard from each crystal.
 - **v0.24**: new names: the game is **Shardfall**, and the Nether faction is **the Gilded**. Every faction can repair buildings for Starshard (only the Hearth could). The Warden is far stronger and gets its sonic boom; the Eclipse now tears at buildings and slows whoever is caught in it. Clicking Fire the moment a superweapon was charged could sell it, because the Sell button slid under the mouse: Sell now has its own place and needs two clicks. Gilded units hit about 8% softer and Ember Gluttons carry 5 crystals, not 6. The AI repairs its buildings.
