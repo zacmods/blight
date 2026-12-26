@@ -422,6 +422,8 @@ public class Unit {
 	/** Keeps the current fight target if still valid, otherwise looks for a new one. */
 	/** Lab knobs: 0 = creepers go for the nearest soldier (before v0.26); share of an Iron Golem's hit on those beside its target. */
 	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 1f) > 0;
+	/** A Snow Golem's snowballs against the Gilded (2.5 until v0.27). */
+	public static final float SNOW_VS_FIRE = Tune.f("snow.bonus", 2.5f);
 	private static final float GOLEM_SWEEP = Tune.f("golem.sweep", 0f);
 
 	private boolean acquireIfFree(double radius) {
@@ -757,7 +759,7 @@ public class Unit {
 		}
 		if (fightUnit != null) {
 			// snowballs against fire mobs: the Hearth's Snow Golems are its answer to the Nether
-			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= 2.5f;
+			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= SNOW_VS_FIRE;
 			float sweep = type == UnitType.WARDEN && BOOM ? SWEEP_SHARE : type == UnitType.IRON_GOLEM ? GOLEM_SWEEP : 0;
 			if (sweep > 0) {
 				// its arms sweep: whoever crowds round the target is hit too
