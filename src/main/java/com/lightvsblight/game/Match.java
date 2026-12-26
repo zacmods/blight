@@ -1180,8 +1180,8 @@ public class Match {
 	public int zombified;
 
 	/** A piglin or hoglin stayed too long off netherrack: it turns zombified and fights for nobody. */
-	/** Lab knob: 0 = a piglin turned on creep fights for nobody (before v0.27). */
-	private static final boolean JOIN_BLIGHT = Tune.f("zombify.join", 1f) > 0;
+	/** Lab option, off: a piglin turned on creep joins the Blight (one or two a game, no effect on who wins). */
+	private static final boolean JOIN_BLIGHT = Tune.f("zombify.join", 0f) > 0;
 	public int joinedBlight;
 
 	public void zombify(Unit u) {
@@ -2018,14 +2018,16 @@ public class Match {
 		return n;
 	}
 
+	private static final boolean FIRE_FADES = Tune.f("fire.fades", 1f) > 0;
+
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
 		amount *= Tune.f("siege", 1f); // experiment: how fast buildings fall
 		if (attacker != null) amount *= Tune.f(attacker.side.name() + ".siege", 1f);
-		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level == 0 && !b.type.isWall()
+		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level < (FIRE_FADES ? 3 : 1) && !b.type.isWall()
 				&& !territory.isWet(b.centerX(), b.centerZ())) {
-			// fire takes hold of a wooden village
-			amount *= 1.5f;
+			// fire takes hold of a wooden village; stone and iron burn less (v0.27: +50%, +35%, +20%; it used to stop at stone)
+			amount *= 1.5f - 0.15f * b.faction.level;
 			if (random.nextInt(3) == 0) Fx.burst(level, ParticleTypes.FLAME, b.center().add(0, 2, 0), 8, b.type.sizeX / 3.0, 0.03);
 		}
 		b.hp -= amount;
