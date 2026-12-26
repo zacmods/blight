@@ -1888,16 +1888,19 @@ public class Match {
 		};
 	}
 
+	/** Blight damage under Hearth light, and of its undead off the creep by day. */
+	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.7f), BLIGHT_DAY = Tune.f("blight.day", 0.75f);
+
 	public float damageMultiplier(Unit u) {
 		float m = u.faction.damageMult();
 		Vec3 p = u.pos();
 		if (onHomeGround(u)) m *= HOME_DAMAGE;
 		if (u.faction.side == Side.BLIGHT) {
-			if (territory.isLit(p.x, p.z)) m *= 0.7f;
+			if (territory.isLit(p.x, p.z)) m *= BLIGHT_LIT;
 			if (territory.isDarkened(p.x, p.z)) m *= 1.3f;
 			boolean onCreep = level.getBlockState(u.mob.blockPosition().below()).is(Blocks.SCULK);
 			if (!night && !onCreep) {
-				if (u.type.isUndead() && !u.faction.research.contains(Research.IRON_HELMS)) m *= 0.75f;
+				if (u.type.isUndead() && !u.faction.research.contains(Research.IRON_HELMS)) m *= BLIGHT_DAY;
 				if (u.type == UnitType.SPIDER) m *= 0.8f;
 			}
 		}
