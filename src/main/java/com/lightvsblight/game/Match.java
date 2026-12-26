@@ -609,7 +609,7 @@ public class Match {
 			spawnUnit(f, UnitType.PIGLIN_CROSSBOW, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.HOGLIN, e.add(4, 0, 2));
 			spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 2));
-			if (Tune.f("gilded.glutton2", 0f) > 0) spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 0));
+			if (Tune.f("gilded.glutton2", 1f) > 0) spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 0));
 			spawnUnit(f, UnitType.STRIDER, e.add(-1, 0, 0)); // a scout from the start (Zac, v0.27)
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
@@ -1889,7 +1889,7 @@ public class Match {
 	}
 
 	/** Blight damage under Hearth light, and of its undead off the creep by day. */
-	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.7f), BLIGHT_DAY = Tune.f("blight.day", 0.75f);
+	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.6f), BLIGHT_DAY = Tune.f("blight.day", 0.88f);
 
 	public float damageMultiplier(Unit u) {
 		float m = u.faction.damageMult();

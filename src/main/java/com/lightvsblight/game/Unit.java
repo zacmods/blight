@@ -423,7 +423,7 @@ public class Unit {
 	/** Lab knobs: 0 = creepers go for the nearest soldier (before v0.26); share of an Iron Golem's hit on those beside its target. */
 	private static final boolean SAPPERS_FOR_BUILDINGS = Tune.f("creeper.smart", 1f) > 0;
 	/** A Snow Golem's snowballs against the Gilded (2.5 until v0.27). */
-	public static final float SNOW_VS_FIRE = Tune.f("snow.bonus", 1.5f);
+	public static final float SNOW_VS_FIRE = Tune.f("snow.bonus", 1.25f);
 	private static final float GOLEM_SWEEP = Tune.f("golem.sweep", 0f);
 
 	private boolean acquireIfFree(double radius) {
