@@ -173,8 +173,16 @@ public final class Tech {
 	public static final int BREACH_LEVEL = 1;
 	public static final int BREACH_SECONDS = 45;
 	public static final int BREACH_COOLDOWN_SECONDS = 240;
-	/** Warning time before the portal opens (both sides see it coming). */
-	public static final int BREACH_OPEN_TICKS = 80;
+	/** Warning time before the portal opens (both sides see it coming). 4 seconds until v0.27. */
+	public static final int BREACH_OPEN_TICKS = (int) (20 * Tune.f("breach.warn", 8f));
+	/** v0.27: it opens at least this far from any enemy building (walls aside), so an army has to cross ground to the base. */
+	public static final int BREACH_CLEAR = (int) Tune.f("breach.clear", 18f);
+	/** v0.27: ticks between two units stepping through a breach: an army arrives in a line, not all at once. */
+	public static final int BREACH_FLOW = (int) Tune.f("breach.flow", 15f);
+	/** v0.27: how long after reaching the Fortress level the first breach is ready. */
+	public static final int BREACH_FIRST_SECONDS = (int) Tune.f("breach.first", 0f);
+	/** v0.27: whether a breach's netherrack gives the home-ground bonus (it still stops piglins turning). */
+	public static final boolean BREACH_HOME = Tune.f("breach.home", 1f) > 0;
 
 	// ------------------------------------------------------------ the Nether
 

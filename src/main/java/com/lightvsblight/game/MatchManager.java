@@ -87,6 +87,26 @@ public final class MatchManager {
 	private static final java.util.List<String> unitProblems = new java.util.ArrayList<>();
 	private static boolean gatePlaced;
 	private static Unit gateTester;
+	private static Match breachChecked;
+
+	/** The Gilded start with a Strider, and a Portal Breach can't open on top of the enemy's base. */
+	private static void selftestBreach(Match m) {
+		Faction n = m.faction(Side.NETHER);
+		if (n == null) return;
+		if (m.playTicks == 20) {
+			boolean scout = n.units.stream().anyMatch(u -> u.alive() && u.type == UnitType.STRIDER);
+			LightVsBlight.LOGGER.info("LVB SELFTEST: breach check, starting Strider {}", scout ? "present" : "MISSING");
+			if (!scout) unitProblems.add("the Gilded started without their Strider");
+		}
+		Building yard = n.enemy().constructionYard();
+		if (breachChecked == m || yard == null || n.level < Tech.BREACH_LEVEL || m.tick < n.breachReadyAt || m.playTicks % 5 != 0) return;
+		breachChecked = m;
+		String err = m.portalBreach(n, yard.center(), true);
+		boolean ok = err != null && err.startsWith("Too close");
+		LightVsBlight.LOGGER.info("LVB SELFTEST: breach check, on the enemy's yard: {} ({})", err, ok ? "passed" : "FAILED");
+		if (!ok) unitProblems.add("a Portal Breach could open on the enemy's base");
+	}
+
 	private static final java.util.List<Building> testRing = new java.util.ArrayList<>();
 	private static final java.util.List<Unit> testBreakers = new java.util.ArrayList<>();
 	private static Building ringed;
@@ -410,6 +430,7 @@ public final class MatchManager {
 			gateTester = null;
 		}
 		selftestWalls(m);
+		selftestBreach(m);
 		// Day/night check: pause the world clock (as in a world with the daylight cycle off), fall into a late night,
 		// and make sure the day still comes back and the world clock is carried along with the match.
 		if (m.playTicks == 20 * 50) {

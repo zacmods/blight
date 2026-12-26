@@ -496,7 +496,7 @@ public class CommanderScreen extends Screen {
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			case STORM -> "Storm Call: click among your creepers";
 			case RAIN -> "Rainstorm: click where the rain should fall";
-			case BREACH -> "Portal Breach: click where the portal should open (somewhere you can see)";
+			case BREACH -> "Portal Breach: click where the portal should open (somewhere you can see, " + Tech.BREACH_CLEAR + "+ blocks from enemy buildings)";
 			case HIRE -> "Pick the band's target: an enemy building or position (Esc cancels)";
 			default -> "";
 		};
@@ -1244,7 +1244,8 @@ public class CommanderScreen extends Screen {
 					boolean ready = view.breachSeconds == 0;
 					labels.add(ready ? "Portal Breach" : "Breach " + view.breachSeconds / 60 + ":" + String.format("%02d", view.breachSeconds % 60));
 					tips.add("Tear a portal open anywhere you can see: after " + Tech.BREACH_OPEN_TICKS / 20 + " s it stands for " + Tech.BREACH_SECONDS
-							+ " s, joins your portal network and spreads netherrack around it (piglins there stop turning). The enemy sees it coming and can smash it. Every "
+							+ " s and joins your portal network: your army steps through one unit at a time, and piglins near it stop turning. It has to be "
+							+ Tech.BREACH_CLEAR + " blocks or more from enemy buildings. The enemy sees it coming and can smash it. Every "
 							+ Tech.BREACH_COOLDOWN_SECONDS / 60 + " minutes.");
 					actions.add(() -> {
 						if (ready) mode = Mode.BREACH;

@@ -30,6 +30,8 @@ public class Building {
 	public int relightAt = -1;
 	/** Portal Breach (Nether power): match tick when this temporary portal closes; -1 for an ordinary building. */
 	public int breachUntil = -1;
+	/** A breach lets one unit through at a time: the next may step out at this tick. */
+	public int nextStepAt;
 	public final int height;
 	public int placed;
 	public float hp;

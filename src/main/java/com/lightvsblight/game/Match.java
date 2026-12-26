@@ -600,6 +600,7 @@ public class Match {
 			spawnUnit(f, UnitType.PIGLIN_CROSSBOW, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.HOGLIN, e.add(4, 0, 2));
 			spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 2));
+			spawnUnit(f, UnitType.STRIDER, e.add(-1, 0, 0)); // a scout from the start (Zac, v0.27)
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
 			spawnUnit(f, UnitType.ZOMBIE, e.add(2, 0, 0));
@@ -1100,6 +1101,7 @@ public class Match {
 		f.levelling = false;
 		f.levelProgress = 0;
 		f.levelReachedAt[f.level] = playTicks;
+		if (f.side == Side.NETHER && f.level == Tech.BREACH_LEVEL) f.breachReadyAt = tick + Tech.BREACH_FIRST_SECONDS * 20;
 		event(f.side + " reached level " + f.level + " (" + Tech.name(f.side, f.level) + ")");
 		for (Unit u : f.units) if (u.alive() && u.type.role != UnitType.Role.DEPLOYER) equipForLevel(u);
 		for (Building b : f.buildings) {
@@ -1282,6 +1284,11 @@ public class Match {
 		if (in == null) return null;
 		Vec3 door = in.door();
 		if (Math.hypot(door.x - p.x, door.z - p.z) > 2.5) return door;
+		Building breach = out.breachUntil >= 0 ? out : in.breachUntil >= 0 ? in : null;
+		if (breach != null && Tech.BREACH_FLOW > 0) {
+			if (tick < breach.nextStepAt) return door; // wait your turn
+			breach.nextStepAt = tick + Tech.BREACH_FLOW;
+		}
 		Vec3 exit = out.door().add((random.nextDouble() - 0.5) * 2, 0, 0.5 + random.nextDouble());
 		Fx.burst(level, ParticleTypes.PORTAL, p.add(0, 1, 0), 30, 0.5, 0.5);
 		u.mob.teleportTo(exit.x, surfaceY((int) Math.floor(exit.x), (int) Math.floor(exit.z)), exit.z);
@@ -1348,28 +1355,50 @@ public class Match {
 		if (f.side != Side.NETHER || f.level < Tech.BREACH_LEVEL) return "Portal Breach needs the Fortress level";
 		if (tick < f.breachReadyAt) return "Portal Breach is gathering: " + (f.breachReadyAt - tick) / 20 + " s";
 		if (!ignoreFog && settings.fog() && !vision.canSee(f.side, at.x, at.z)) return "You can only tear a portal open where you can see";
-		int[] spot = breachSpot((int) Math.floor(at.x), (int) Math.floor(at.z));
-		if (spot == null) return "No room for a portal there";
+		int[] spot = breachSpot(f, (int) Math.floor(at.x), (int) Math.floor(at.z));
+		if (spot == null) return !clearOfEnemy(f, at.x, at.z) ? "Too close to an enemy building: a breach opens at least " + Tech.BREACH_CLEAR + " blocks away"
+				: "No room for a portal there";
 		breaches.add(new Breach(f, spot[0], spot[1], tick + Tech.BREACH_OPEN_TICKS));
 		event(f.side + " opened a Portal Breach near " + whatIsAt(f.enemy(), new Vec3(spot[0], 0, spot[1])));
 		f.breachReadyAt = tick + Tech.BREACH_COOLDOWN_SECONDS * 20;
 		Vec3 p = new Vec3(spot[0] + 0.5, surfaceY(spot[0], spot[1]), spot[1] + 0.5);
 		Fx.sound(level, p, SoundEvents.PORTAL_TRIGGER, 6f, 0.7f);
-		announce(f, "Portal Breach: the portal opens in 4 seconds", "");
+		announce(f, "Portal Breach: the portal opens in " + Tech.BREACH_OPEN_TICKS / 20 + " seconds", "");
 		Faction foe = f.enemy();
-		if (foe != null) announce(foe, "A Gilded portal is tearing open!", "block.portal.trigger");
+		if (foe != null) {
+			announce(foe, "A Gilded portal is tearing open! It opens in " + Tech.BREACH_OPEN_TICKS / 20 + " seconds: smash it to cut the army off", "block.portal.trigger");
+			focusHint(foe, p);
+		}
 		return null;
 	}
 
 	/** A spot for a breach portal at or near the point: open, fairly flat, dry ground with room around it. */
-	private int[] breachSpot(int cx, int cz) {
+	private int[] breachSpot(Faction owner, int cx, int cz) {
 		for (int r = 0; r <= 8; r += 2) {
 			for (int a = 0; a < (r == 0 ? 1 : 8); a++) {
 				int x = cx + (int) Math.round(Math.cos(a * Math.PI / 4) * r), z = cz + (int) Math.round(Math.sin(a * Math.PI / 4) * r);
-				if (breachOk(x, z)) return new int[]{x, z};
+				if (breachOk(x, z) && (owner == null || clearOfEnemy(owner, x + 0.5, z + 0.5))) return new int[]{x, z};
 			}
 		}
 		return null;
+	}
+
+	/** Far enough from every enemy building (walls aside) for a breach. */
+	public boolean clearOfEnemy(Faction f, double x, double z) {
+		if (f.enemy() == null) return true;
+		Vec3 p = new Vec3(x, 0, z);
+		for (Building b : f.enemy().buildings) if (!b.destroyed && !b.type.isWall() && b.distanceTo(p) < Tech.BREACH_CLEAR) return false;
+		return true;
+	}
+
+	/** Ground a breach has made netherrack of, and until when it counts as such: no building on it, and (lab) no home bonus. */
+	private record BreachGround(double x, double z, int until) {}
+
+	private final List<BreachGround> breachGrounds = new ArrayList<>();
+
+	public boolean onBreachGround(double x, double z) {
+		for (BreachGround g : breachGrounds) if (tick < g.until() && Math.hypot(g.x() - x, g.z() - z) <= 15) return true;
+		return false;
 	}
 
 	private boolean breachOk(int cx, int cz) {
@@ -1409,7 +1438,7 @@ public class Match {
 			}
 			it.remove();
 			if (!breachOk(br.x(), br.z())) {
-				int[] spot = breachSpot(br.x(), br.z());
+				int[] spot = breachSpot(null, br.x(), br.z());
 				if (spot == null) {
 					announce(br.owner(), "The breach collapsed: something stood in the way", "");
 					continue;
@@ -1421,6 +1450,8 @@ public class Match {
 			while (!b.complete) b.tickRise(level);
 			b.breachUntil = tick + Tech.BREACH_SECONDS * 20;
 			breachesOpened++;
+			breachGrounds.removeIf(g -> tick >= g.until());
+			breachGrounds.add(new BreachGround(br.x() + 0.5, br.z() + 0.5, b.breachUntil + 20 * 60));
 			Fx.burst(level, ParticleTypes.EXPLOSION, p.add(0, 1, 0), 3, 1.0, 0);
 			Fx.burst(level, ParticleTypes.LAVA, p.add(0, 1, 0), 20, 2.0, 0.1);
 			Fx.sound(level, p, SoundEvents.PORTAL_TRAVEL, 3f, 0.8f);
@@ -1842,7 +1873,7 @@ public class Match {
 		return switch (u.faction.side) {
 			case HEARTH -> territory.isHearthLit(p.x, p.z);
 			case BLIGHT -> !territory.isLit(p.x, p.z) && level.getBlockState(u.mob.blockPosition().below()).is(Blocks.SCULK);
-			case NETHER -> !territory.isWet(p.x, p.z) && level.getBlockState(u.mob.blockPosition().below()).is(Blocks.NETHERRACK);
+			case NETHER -> !territory.isWet(p.x, p.z) && (Tech.BREACH_HOME || !onBreachGround(p.x, p.z)) && level.getBlockState(u.mob.blockPosition().below()).is(Blocks.NETHERRACK);
 			default -> false;
 		};
 	}
@@ -2024,6 +2055,7 @@ public class Match {
 		if (walk != null) walk.removeBuilding(b);
 		tapFields.remove(b);
 		if (b.type == BuildingType.REDSTONE_ENGINE) engineBlast(b);
+		if (b.breachUntil >= 0) event(b.faction.side + " lost its breach, " + (b.breachUntil - tick) / 20 + " s before it closed");
 		if (b.type == BuildingType.PORTAL && b.breachUntil < 0) {
 			// a fallen portal leaves its obsidian frame: the Nether can relight it (or the enemy can smash that too)
 			Building frame = place(b.faction, BuildingType.PORTAL_FRAME, b.minX() + b.type.sizeX / 2, b.minZ() + b.type.sizeZ / 2);
@@ -2109,6 +2141,7 @@ public class Match {
 			} else if (type != BuildingType.TOWN_HALL && !nearGrid(f, cx + 0.5, cz + 0.5)) return "Must be within " + GRID_RADIUS + " blocks of the Town Hall or a powered Copper Pylon";
 		} else if (f.side == Side.NETHER) {
 			if (territory.isWet(cx + 0.5, cz + 0.5)) return "Water here puts the fire out";
+			if (Tech.BREACH_CLEAR > 0 && onBreachGround(cx + 0.5, cz + 0.5)) return "A breach's netherrack won't hold a building";
 			switch (type) {
 				case GREAT_PORTAL -> {}
 				case PORTAL -> {
