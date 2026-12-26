@@ -134,10 +134,13 @@ public class Match {
 		return factions.containsKey(side);
 	}
 
+	/** Lab knob: 0 = turned piglins attack the Blight too (before v0.27). */
+	private static final boolean UNDEAD_KIN = Tune.f("undead.kin", 1f) > 0;
+
 	/**
 	 * Whether units {@code a} and {@code b} are foes (it works both ways). The two sides always fight; outpost guards
 	 * fight only sides that attacked their outpost; wild wolves and the Blight fight (wolves hunt the undead, as in vanilla), but wild wolves and the
-	 * Hearth leave each other alone unless one attacks the other (then it hits back on its own).
+	 * Hearth leave each other alone unless one attacks the other (then it hits back on its own). Turned piglins and the Blight are both undead: no fight.
 	 */
 	public boolean hostile(Unit a, Unit b) {
 		if (a.faction == b.faction) return false;
@@ -145,6 +148,8 @@ public class Match {
 		if (wild == null) return true;
 		Unit other = wild == a ? b : a;
 		if (wild.type == UnitType.WOLF) return other.faction.side == Side.BLIGHT;
+		// a piglin that has turned is undead: the Blight's own kind, whatever it was sent here to do
+		if (UNDEAD_KIN && other.faction.side == Side.BLIGHT && (wild.type == UnitType.ZOMBIFIED_PIGLIN || wild.type == UnitType.ZOGLIN)) return false;
 		if (wild.guardOf != null) return wild.guardOf.provoked.contains(other.faction.side); // outposts keep the peace until attacked
 		return true;
 	}

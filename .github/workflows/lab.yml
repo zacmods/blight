@@ -15,6 +15,9 @@ on:
       games:
         description: Games per pairing in each job
         default: '6'
+      pairs:
+        description: Pairings to play (fewer = faster)
+        default: 'hearth:blight hearth:nether nether:blight'
       minutes:
         description: Time limit in game minutes
         default: '120'
@@ -46,11 +49,12 @@ jobs:
           SEED: ${{ matrix.seed }}
           GAMES: ${{ inputs.games }}
           MINUTES: ${{ inputs.minutes }}
+          PAIRS: ${{ inputs.pairs }}
         run: |
           chmod +x gradlew
           ./gradlew classes --console=plain --no-daemon > build.log 2>&1 || { tail -40 build.log; exit 1; }
           n=0
-          for pair in hearth:blight hearth:nether nether:blight; do
+          for pair in $PAIRS; do
             n=$((n+1))
             rsync -a --exclude 'w[0-9]' --exclude .git ./ w$n/
             mkdir -p w$n/run-full
@@ -61,9 +65,9 @@ jobs:
             sleep 5
           done
           wait
-          for n in 1 2 3; do
+          for n in $(seq 1 $n); do
             echo "=== errors $n"; grep -E "ERROR|Exception" full$n.log | head -10
             echo "=== game $n"
             grep -E "LVB IDLE|LVB FULL|LVB EVENT|LVB AI: \w+ wave|LVB AI: (base sites|no good)|battlefield is walkable|LVB PERF" full$n.log | cut -c1-1500
           done
-          grep -q "LVB FULL DONE" full1.log && grep -q "LVB FULL DONE" full2.log && grep -q "LVB FULL DONE" full3.log
+          for f in full[0-9].log; do grep -q "LVB FULL DONE" $f || exit 1; done
