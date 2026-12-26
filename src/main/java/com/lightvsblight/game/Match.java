@@ -2018,7 +2018,7 @@ public class Match {
 		return n;
 	}
 
-	private static final boolean FIRE_FADES = Tune.f("fire.fades", 1f) > 0;
+	private static final boolean FIRE_FADES = Tune.f("fire.fades", 0f) > 0;
 
 	public void damageBuilding(Building b, float amount, Faction attacker) {
 		if (b.destroyed || attacker == b.faction) return;
@@ -2026,7 +2026,7 @@ public class Match {
 		if (attacker != null) amount *= Tune.f(attacker.side.name() + ".siege", 1f);
 		if (attacker != null && attacker.side == Side.NETHER && b.faction.side == Side.HEARTH && b.faction.level < (FIRE_FADES ? 3 : 1) && !b.type.isWall()
 				&& !territory.isWet(b.centerX(), b.centerZ())) {
-			// fire takes hold of a wooden village; stone and iron burn less (v0.27: +50%, +35%, +20%; it used to stop at stone)
+			// fire takes hold of a wooden village; lab option fire.fades: stone and iron burn a little too (no effect)
 			amount *= 1.5f - 0.15f * b.faction.level;
 			if (random.nextInt(3) == 0) Fx.burst(level, ParticleTypes.FLAME, b.center().add(0, 2, 0), 8, b.type.sizeX / 3.0, 0.03);
 		}

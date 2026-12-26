@@ -140,7 +140,7 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 
 ### The Gilded (v0.16, first pass)
 
-The third side. Its Ember Core deploys into the **Great Portal**; **netherrack** spreads from it and from **Portals**,
+The third side. Its Ember Core deploys into the **Great Portal**, which hurls fire at enemies within 15 blocks; **netherrack** spreads from it and from **Portals**,
 and every Gilded building must stand on netherrack. Gilded units heal and speed up on it, and enemies are slowed on it.
 
 - **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 5 a trip like a golem) bring Starshard home
@@ -177,7 +177,7 @@ and every Gilded building must stand on netherrack. Gilded units heal and speed 
 | Ghast Roost | Ghast (air artillery) |
 | Blaze Brazier | Defense that hurls fire; its flames burn back the Blight's creep |
 
-**The Hearth against the Gilded:** Snow Golems do 25% more damage to Gilded units (and melt on netherrack);
+**The Hearth against the Gilded:** Snow Golems melt on netherrack;
 the **Well** (Stone level) holds back netherrack and puts out burning within 12 blocks; the **Rainstorm** (Redstone
 level, at the Town Hall) rains on a circle for 30 seconds every 4 minutes. A wooden (Wood level) Hearth base takes 50%
 more damage from Gilded attacks: fire takes hold.
@@ -310,7 +310,7 @@ changes the music.
 
 ## Changelog
 
-- **v0.27**: Portal Breach can be defended against: it opens at least 18 blocks from enemy buildings, after 8 seconds (was 4), lets one unit out at a time, gives no home-ground bonus, holds no buildings, and comes every 6 minutes (was 4), the first 2 minutes after the Fortress. The Gilded's income starts faster and their strength grows less: a second Ember Glutton at the start, cheaper early units (Ember Glutton 150, Piglin 75, Piglin Crossbow 90, Hoglin 200), and each level now gives their units 9% health and 6% damage (was 22% and 15%). They also start with a Strider to scout. Turned piglins leave the Blight alone. The Blight's undead lose less by day (12%, was 25%) and its units lose more under Hearth light (40%, was 30%). Snow Golems do 25% more damage to the Gilded (was 150% more). Crystals nobody can walk to are gone from the start.
+- **v0.27**: Portal Breach can be defended against: it opens at least 18 blocks from enemy buildings, after 8 seconds (was 4), lets one unit out at a time, gives no home-ground bonus, holds no buildings, and comes every 6 minutes (was 4), the first 2 minutes after the Fortress. The Gilded's income starts faster and their strength grows less: a second Ember Glutton at the start, cheaper early units (Ember Glutton 150, Piglin 75, Piglin Crossbow 90, Hoglin 200), and each level now gives their units 11% health and 7.5% damage (was 22% and 15%), and the Great Portal hurls fire at attackers within 15 blocks. They also start with a Strider to scout. Turned piglins leave the Blight alone. The Blight's undead lose less by day (12%, was 25%) and its units lose more under Hearth light (40%, was 30%). Snow Golems no longer do extra damage to the Gilded (it was 2.5 times). Crystals nobody can walk to are gone from the start.
 - **v0.26**: fairer maps: both home Starshard fields are now the same distance from their bases (one side's could be 25 blocks nearer, which decided games), and villages stand on open, level ground. Creepers are proper siege units: 40 health (was 20), twice the blast against buildings (320), and on an attack-move they go for buildings instead of the nearest soldier. The computer player builds its first Depot or Bastion Vault on the crystals' side of its base. The Gilded get their own opening instructions.
 - **v0.25**: units no longer knock down a whole wall: they go round it, or break one opening and go through. The Eclipse tears at buildings for 30 seconds (was 20) and its dark holds for two minutes (was 90 seconds); the Warden takes 60 seconds to raise (was 40). The Strider is the Gilded's scout: it sees much further and can talk to pillagers. The Gilded AI takes villages (it kept walking back to a pillager outpost, and called its village squads home halfway through). Gilded units cost about 12% more (Piglin 85, Piglin Crossbow 100, Brute 280, Hoglin 225, Magma Cube 135, Wither Skeleton 335, Blaze 250, Ghast 730, Ember Glutton 170; the Strider stays at 200), and the Hearth gets 6% more Starshard from each crystal.
 - **v0.24**: new names: the game is **Shardfall**, and the Nether faction is **the Gilded**. Every faction can repair buildings for Starshard (only the Hearth could). The Warden is far stronger and gets its sonic boom; the Eclipse now tears at buildings and slows whoever is caught in it. Clicking Fire the moment a superweapon was charged could sell it, because the Sell button slid under the mouse: Sell now has its own place and needs two clicks. Gilded units hit about 8% softer and Ember Gluttons carry 5 crystals, not 6. The AI repairs its buildings.

@@ -41,8 +41,8 @@ of a kit, not a person's.
 | `eclipse.new/bld/unit/radius`, `warden.boom/boomwait/boomdmg/boombld/sweep` | the v0.24 Eclipse and Warden |
 | `ai.sites`, `walls.all`, `eclipse.pulses`, `hearth.yield` | 0 = the Gilded AI of v0.24 at villages; 1 = units attack every wall block (v0.24); Eclipse pulses (15, two seconds apart); Starshard per crystal for the Hearth (1.06) |
 | `breach.clear/warn/flow/first/home/cool` | Portal Breach: blocks from enemy buildings (18), warning (8 s), ticks between units (15), first one after the Fortress (120 s), home bonus (0), cooldown (360 s) |
-| `gilded.glutton2`, `gilded.rise` | second starting Glutton (1); share of the Blight's per-level gain (0.4) |
-| `undead.kin`, `blight.day`, `blight.lit`, `snow.bonus` | turned piglins leave the Blight alone (1); Blight damage by day (0.88) and under Hearth light (0.6); Snow Golem against the Gilded (1.25) |
+| `gilded.glutton2`, `gilded.rise` | second starting Glutton (1); share of the Blight's per-level gain (0.5) |
+| `undead.kin`, `blight.day`, `blight.lit`, `snow.bonus` | turned piglins leave the Blight alone (1); Blight damage by day (0.88) and under Hearth light (0.6); Snow Golem against the Gilded (1); `zombify.join`, `fire.fades`: off, no effect |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
 | `creeper.smart`, `creeper.blast`, `golem.sweep`, `zombify.creep` | 0 = creepers go for soldiers (v0.25); building damage (320); share of an Iron Golem's hit on those beside its target (0, no gain); how much faster piglins turn on creep (1, no effect) |
 | `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
