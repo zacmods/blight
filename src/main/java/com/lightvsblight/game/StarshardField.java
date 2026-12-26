@@ -194,6 +194,29 @@ public class StarshardField {
 		return Math.sqrt(Vec3.atCenterOf(core).distanceToSqr(p.x, core.getY() + 0.5, p.z));
 	}
 
+	/** Takes away crystals no harvester can walk to (called once, before the match starts). Returns how many. */
+	public int dropUnreachable(Match match) {
+		if (match.walk == null) return 0;
+		List<BlockPos> keep = new ArrayList<>();
+		List<Integer> stages = new ArrayList<>();
+		for (int i = 0; i < crystals.size(); i++) {
+			BlockPos c = crystals.get(i);
+			if (match.walk.reachable(c.getX(), c.getZ())) {
+				keep.add(c);
+				stages.add(stage[i]);
+			} else match.level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+		}
+		int gone = crystals.size() - keep.size();
+		if (gone == 0) return 0;
+		crystals.clear();
+		crystals.addAll(keep);
+		stage = new int[keep.size()];
+		for (int i = 0; i < stage.length; i++) stage[i] = stages.get(i);
+		drain = new int[keep.size()];
+		reservedBy = new Unit[keep.size()];
+		return gone;
+	}
+
 	public void clear(ServerLevel level) {
 		for (BlockPos c : crystals) {
 			if (!level.getBlockState(c).isAir()) level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);

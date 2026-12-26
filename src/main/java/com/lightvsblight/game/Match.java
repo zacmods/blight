@@ -457,6 +457,10 @@ public class Match {
 			for (StarshardField fl : fields) felled += Forestry.clearAround(this, fl.core.getX(), fl.core.getZ(), 11);
 			walk.build();
 		}
+		// a field can cut its own crystals off (its core and rocks are in the way on a slope): harvesters would stand and stare
+		int cutOff = 0;
+		for (StarshardField fl : fields) cutOff += fl.dropUnreachable(this);
+		if (cutOff > 0) LightVsBlight.LOGGER.info("LVB AI: {} crystals nobody could reach were taken away", cutOff);
 		LightVsBlight.LOGGER.info("Shardfall: {} trees felled and {} low leaves cleared ({} forests); {}% of the battlefield is walkable",
 				felled, pruned, settings.forests().label, Math.round(walk.coverage() * 100));
 		sites.populate();
@@ -605,6 +609,7 @@ public class Match {
 			spawnUnit(f, UnitType.PIGLIN_CROSSBOW, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.HOGLIN, e.add(4, 0, 2));
 			spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 2));
+			if (Tune.f("gilded.glutton2", 0f) > 0) spawnUnit(f, UnitType.EMBER_GLUTTON, e.add(-4, 0, 0));
 			spawnUnit(f, UnitType.STRIDER, e.add(-1, 0, 0)); // a scout from the start (Zac, v0.27)
 		} else {
 			spawnUnit(f, UnitType.RIFT_SEED, b);
