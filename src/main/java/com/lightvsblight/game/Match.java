@@ -1180,6 +1180,10 @@ public class Match {
 	public int zombified;
 
 	/** A piglin or hoglin stayed too long off netherrack: it turns zombified and fights for nobody. */
+	/** Lab knob: 0 = a piglin turned on creep fights for nobody (before v0.27). */
+	private static final boolean JOIN_BLIGHT = Tune.f("zombify.join", 1f) > 0;
+	public int joinedBlight;
+
 	public void zombify(Unit u) {
 		if (!u.alive()) return;
 		UnitType to = u.type == UnitType.HOGLIN ? UnitType.ZOGLIN : UnitType.ZOMBIFIED_PIGLIN;
@@ -1189,7 +1193,16 @@ public class Match {
 		owner.zombified++;
 		owner.diedWhere.merge(u.inWave ? "zombified-attacking" : "zombified-home", 1, Integer::sum);
 		u.mob.discard();
-		Unit z = spawnUnit(neutral, to, p);
+		// on the Blight's creep the turned one rises for the Blight, as a fallen villager does
+		Faction blight = faction(Side.BLIGHT);
+		boolean joins = JOIN_BLIGHT && blight != null && territory.isCreep((int) Math.floor(p.x), (int) Math.floor(p.z));
+		Unit z = spawnUnit(joins ? blight : neutral, to, p);
+		if (z != null && joins) {
+			joinedBlight++;
+			Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, 0.5, 0), 12, 0.5, 0.05);
+			announce(blight, "A " + u.type.displayName + " turned on your creep and joins the Blight", "");
+			event("BLIGHT gained a turned " + u.type);
+		}
 		if (z != null) {
 			z.mob.setHealth(Math.max(1f, z.mob.getMaxHealth() * share));
 			z.anchor = p;
