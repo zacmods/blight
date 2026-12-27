@@ -1007,6 +1007,17 @@ public class AiCommander {
 		return best;
 	}
 
+	/** Lab knobs: minutes without an attack before a clearly stronger army goes anyway (0 = never, before v0.28), and how much stronger. */
+	private static final float PRESS_MINUTES = Tune.f("ai.press", 4f), PRESS_EDGE = Tune.f("ai.pressEdge", 1.2f);
+	private int lastWaveAt;
+
+	/** Starshard the fighting units in a list are worth. */
+	private int worth(List<Unit> units) {
+		int sum = 0;
+		for (Unit u : units) if (isArmy(u)) sum += u.type.cost;
+		return sum;
+	}
+
 	private void manageAttacks() {
 		attackers.removeIf(u -> !u.alive());
 		if (match.playTicks < nextWaveCheck) return;
@@ -1015,6 +1026,12 @@ public class AiCommander {
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
+		if (!go && goodTime && PRESS_MINUTES > 0 && wave >= 2 && home.size() >= 6 && match.playTicks - lastWaveAt >= 1200 * PRESS_MINUTES) {
+			// clearly the stronger army and no attack for minutes: go now. (The head count above grows with every wave while
+			// the AI saves for buildings from 8 units up: in lab games the Hearth sat at home from minute 7 to 20 with twice
+			// the Blight's army.)
+			go = worth(home) >= PRESS_EDGE * worth(f.enemy().units);
+		}
 		if (!go) return;
 		Vec3 target = pickTarget();
 		if (target == null) return;
@@ -1060,6 +1077,7 @@ public class AiCommander {
 				match.playTicks / 20, match.night ? "night" : "day", home.size() - keep, mix, keep, Math.round(target.distanceTo(f.basePos)),
 				f.enemy().units.stream().filter(e -> e.alive() && e.type.damage > 0 && e.type.role != UnitType.Role.HARVESTER).count());
 		wave++;
+		lastWaveAt = match.playTicks;
 		nextWaveCheck = match.playTicks + 20 * difficulty.waveGapSeconds;
 		match.announce(f.enemy(), f.side == Side.HEARTH ? "Hearth forces are marching on you" : f.side == Side.NETHER ? "The Gilded are coming"
 				: "The Blight is coming", "");
