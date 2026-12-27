@@ -2027,6 +2027,7 @@ public class Match {
 				+ " speed=" + String.format("%.3f", u.mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED))
 				+ " navDone=" + u.mob.getNavigation().isDone() + " noAi=" + u.mob.isNoAi() + " effects=" + u.mob.getActiveEffects().size();
 		LightVsBlight.LOGGER.info("LVB STUCK-PATH {} {}: {} | {}", u.faction.side, u.type, body, pathTry);
+		LightVsBlight.LOGGER.info("LVB STUCK-TRACE {} {} now {}: {}", u.faction.side, u.type, tick % 10000, u.walkTrace());
 		LightVsBlight.LOGGER.info("LVB STUCK {} {} at {},{},{} order={} goal={} wide={} rider={} inBuilding={} walkable={} blocks={} |{}",
 				u.faction.side, u.type, feet.getX() - x0, feet.getY(), feet.getZ() - z0, u.order, u.pathDiag(), u.mob.getBbWidth() > 1.1f,
 				u.mob.isVehicle(), inside == null ? "-" : inside.type, walk == null || walk.reachable(feet.getX(), feet.getZ()), around, near);

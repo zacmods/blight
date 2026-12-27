@@ -1205,7 +1205,10 @@ public class Unit {
 		// twice each half second slowed the server to a crawl), unless the goal has really moved
 		if (noPathStreak > 0) {
 			if (noPathFrom.distanceTo(pos()) > 3) noPathStreak = 0;
-			else if (match.tick < noPathUntil && noPathGoal.distanceToSqr(to) < 64) return;
+			else if (match.tick < noPathUntil && noPathGoal.distanceToSqr(to) < 64) {
+				walkWaits++;
+				return;
+			}
 		}
 		boolean idle = mob.getNavigation().isDone();
 		boolean goalMoved = pathGoal == null || pathGoal.distanceToSqr(to) > 4;
@@ -1228,7 +1231,9 @@ public class Unit {
 			leg = new Vec3(lx, match.surfaceY((int) Math.floor(lx), (int) Math.floor(lz)), lz);
 		}
 		lastLeg = leg;
-		if (!mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0)) {
+		boolean found = mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0);
+		if (MatchManager.DIAG) traceWalk(here, leg, found);
+		if (!found) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
 			if (noPathStreak > 2 || !mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
@@ -1252,6 +1257,23 @@ public class Unit {
 	/** Lab knob walk.air: 0 = searches in mid-air count as failures (before v0.29). */
 	private static final boolean WALK_AIR = Tune.f("walk.air", 1f) > 0;
 	private int airTicks;
+	private int walkWaits;
+	/** Diagnostics: the last walking decisions (where from, which leg, what the pathfinder made of it), printed when stuck. */
+	private final java.util.ArrayDeque<String> walkTrace = new java.util.ArrayDeque<>();
+
+	private void traceWalk(Vec3 here, Vec3 leg, boolean found) {
+		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
+		String end = way == null || way.getEndNode() == null ? "-" : (way.getEndNode().x - match.x0) + "," + way.getEndNode().y + "," + (way.getEndNode().z - match.z0);
+		walkTrace.add(match.tick % 10000 + ": " + String.format("%.1f,%.1f,%.1f", here.x - match.x0, here.y, here.z - match.z0) + (mob.onGround() ? "" : "^") + ">"
+				+ (int) (leg.x - match.x0) + "," + (int) leg.y + "," + (int) (leg.z - match.z0) + " r" + (route == null ? "-" : routeIdx + "/" + route.size()) + (found ? " ok" : " FAIL")
+				+ (way == null ? "" : " n" + way.getNodeCount() + (way.canReach() ? "" : "!") + " end " + end) + " w" + walkWaits);
+		walkWaits = 0;
+		while (walkTrace.size() > 10) walkTrace.poll();
+	}
+
+	public String walkTrace() {
+		return String.join(" | ", walkTrace);
+	}
 	/** Times navigate() waited for the unit to land (diagnostics). */
 	public int airSkips;
 
