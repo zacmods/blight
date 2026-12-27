@@ -32,6 +32,17 @@ public class Unit {
 	public static final double SIEGE_MIN_RANGE = 5;
 	/** Militia spears do this much more damage to cavalry and big beasts. */
 	public static final float SPEAR_BONUS = 1.5f;
+	/** Smite: how much harder these hit the undead (Zombies, Skeletons, Skeleton Horsemen). */
+	public static final float SMITE_MILITIA = Tune.f("smite.militia", 1f), SMITE_GOLEM = Tune.f("smite.golem", 1f), SMITE_BOLT = Tune.f("smite.bolt", 1f);
+
+	private float smite() {
+		return switch (type) {
+			case MILITIA -> SMITE_MILITIA;
+			case IRON_GOLEM -> SMITE_GOLEM;
+			case CROSSBOWMAN -> SMITE_BOLT;
+			default -> 1f;
+		};
+	}
 
 	public Mob mob;
 	public final UnitType type;
@@ -683,6 +694,7 @@ public class Unit {
 		}
 		// spears against riders and beasts
 		if (type == UnitType.MILITIA && fightUnit != null && fightUnit.type.isCavalry()) dmg *= SPEAR_BONUS;
+		else if (fightUnit != null && fightUnit.type.isUndead()) dmg *= smite();
 		if (type.splash() > 0) {
 			// visuals handled with the splash below
 		} else if (type.isRanged() || type == UnitType.WITCH) {
