@@ -148,15 +148,15 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 26 2026)
 
-- **Version v0.27** (Dec 26 2026, from Zac's and his son's play plus ~5,000 AI games): Portal Breach reined in, the Gilded's income curve;
-  see History v0.27. Jar: run 52026423469 (`shardfall-0.27.0.jar`).
+- **Version v0.28** (Dec 27 2026; Zac: Blight against the Gilded far from 50%, anything open for change; ~5,850 AI games): Tap roots, Smite;
+  see History v0.28. Jar: run 52073949160 (`shardfall-0.28.0.jar`). All three pairings within 7 points of even (44/47/52).
 - Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
-  confirmed: big units at walls are fine, the Eclipse is strong enough. The Blight against the Gilded is still the weakest pairing (39%).
+  confirmed: big units at walls are fine, the Eclipse is strong enough. He hasn't played v0.27 or v0.28 yet; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 119 after v0.27; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 125 after v0.28; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -425,6 +425,17 @@ half batch, 29 -> 36% in full), `blight.day` 0.88 with `blight.lit` 0.6, `snow.b
 fully reachable". (5) `lab.yml` has a `pairs` input. Numbers (Hearth beats Blight / Hearth beats Gilded / Blight beats Gilded), same maps: v0.26 56/47/27,
 v0.27 45/57/39 (120-192 games each, both starts). `gilded.rise` is touchy: 1.0 gives Hearth-Gilded ~40, 0.4 ~67. No effect:
 `zombify.join`, `fire.fades`, `taps.in=1.12`. /home/claude/tools: `curve.py` (income a minute, wins by length), `breach.py`, `kv.py`.
+
+v0.28 (Dec 27 2026, AI games only). (1) **Tap roots**, the cause of the weak Blight: a Tap is paid only for crystals on creep, its circle is 8 blocks
+round the Tap, and the AI places it up to 12 blocks from the core, so it reached ~42% of the field (`LVB FULL t=` lines now end in `taps reached/all`).
+`Territory.rootOf`/`tap.roots`: half its creep comes up round the core, ~90% reached. Alone that took Blight-Gilded from 39 to 88%, so `TAP_PAY` 0.6.
+(2) **Smite** (`Unit.SMITE` 1.5): the pairings form a loop (Hearth > Gilded > Blight > Hearth), so income and flat buffs only push it round; it takes
+a rule that touches one pair. Hearth-Blight 30 -> 42%. (3) `gilded.rise` 0.6, `GILDED_YIELD` 1.02, `HEARTH_YIELD` 1.07. (4) AI: first Tap before 700 of
+research (`needsFirstTap`), `ai.press` (hardly moves win rates). (5) Villagers turning followed the world's difficulty; now `turn.chance`. No effect on
+Hearth-Blight, tried and dropped or left at the old value: `blight.lit` 0.45, Zombies +20% cost, `turn.chance` 0 to 0.5, `blight.helms` 0.8, and an
+"Eclipse hurts lantern-lit buildings less" rule (reverted: it halved the damage and won no games; the Eclipse finishes games already won).
+`Research.IRON_HELMS` comes within minutes, so `blight.day` hardly matters. Final check, seeds 401-408, 128 a pairing, both starts (Hearth beats
+Blight / Hearth beats Gilded / Blight beats Gilded): v0.27 43/54/38, v0.28 44/47/52. Seeds used so far: up to 408.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
