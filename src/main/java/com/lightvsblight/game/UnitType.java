@@ -19,9 +19,9 @@ public enum UnitType {
 	COPPER_GOLEM(Side.HEARTH, "Copper Golem", () -> EntityTypes.COPPER_GOLEM, null, 150, 12, 70, 0, 0, 0, 0.30, 8, BuildingType.TOWN_HALL, Role.HARVESTER, 1,
 			"Harvester. Picks ripe Starshard and carries it to a Depot."),
 	MILITIA(Side.HEARTH, "Militia", () -> EntityTypes.VILLAGER, VillagerProfession.WEAPONSMITH, 100, 8, 45, 5, 2.4, 20, 0.30, 12, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
-			"Spear infantry. Cheap and sturdy."),
+			"Spear infantry. Cheap and sturdy. Hits the undead and cavalry 50% harder."),
 	CROSSBOWMAN(Side.HEARTH, "Crossbowman", () -> EntityTypes.VILLAGER, VillagerProfession.FLETCHER, 110, 9, 35, 5, 12, 30, 0.29, 14, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
-			"Ranged infantry."),
+			"Ranged infantry. Its bolts hit the undead 50% harder."),
 	CLERIC(Side.HEARTH, "Cleric", () -> EntityTypes.VILLAGER, VillagerProfession.CLERIC, 150, 10, 30, 0, 8, 40, 0.29, 12, BuildingType.MILITIA_HALL, Role.HEALER, 1,
 			"Medic. Heals the most hurt living ally nearby every second, a little to those beside it. Can't heal golems. Right-click one of your units to keep it healed."),
 	ENGINEER(Side.HEARTH, "Engineer", () -> EntityTypes.VILLAGER, VillagerProfession.MASON, 200, 10, 30, 0, 4, 20, 0.29, 12, BuildingType.MILITIA_HALL, Role.REPAIRER, 1,
@@ -39,7 +39,7 @@ public enum UnitType {
 	AIRSHIP(Side.HEARTH, "Ghast Airship", () -> EntityTypes.HAPPY_GHAST, null, 600, 20, 200, 0, 0, 0, 0.32, 16, BuildingType.GHAST_DOCK, Role.TRANSPORT, 3,
 			"Air transport. Select it and press L to load up to 4 nearby units, fly anywhere, press U to unload."),
 	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
-			"The Hearth's tank."),
+			"The Hearth's tank. Hits the undead 50% harder."),
 
 	// ---------------- Blight ----------------
 	RIFT_SEED(Side.BLIGHT, "Rift Seed", () -> EntityTypes.ENDERMITE, null, 0, 0, 120, 0, 0, 0, 0.28, 8, null, Role.DEPLOYER, 0,
