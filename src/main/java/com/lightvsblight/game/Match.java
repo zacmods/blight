@@ -2710,11 +2710,7 @@ public class Match {
 	public static final double ECLIPSE_TEAR_RADIUS = Tune.f("eclipse.radius", 11f);
 	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 55f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
 
-	/** Share of the Eclipse's damage that reaches a building which stood in Hearth light when it fell (1 = all, before v0.28). */
-	public static final float ECLIPSE_WARD = Tune.f("eclipse.ward", 0.6f);
-
-	/** warded: enemy buildings that stood in Hearth light when the Eclipse fell. */
-	private record Tearing(Faction owner, Vec3 at, int start, java.util.Set<Building> warded) {}
+	private record Tearing(Faction owner, Vec3 at, int start) {}
 
 	private final List<Tearing> tearings = new ArrayList<>();
 
@@ -2749,10 +2745,6 @@ public class Match {
 				double d = b.distanceTo(t.at());
 				if (d > ECLIPSE_TEAR_RADIUS) continue;
 				float dmg = ECLIPSE_BUILDING_DAMAGE * (float) (1 - 0.5 * d / ECLIPSE_TEAR_RADIUS);
-				if (t.warded().contains(b)) {
-					dmg *= ECLIPSE_WARD;
-					Fx.burst(level, ParticleTypes.END_ROD, b.center().add(0, b.height + 0.5, 0), 6, 0.8, 0.02);
-				}
 				damageBuilding(b, dmg, t.owner());
 				t.owner().razed.merge("ECLIPSE", dmg, Float::sum);
 			}
@@ -2762,19 +2754,8 @@ public class Match {
 	private void eclipse(Strike s) {
 		Vec3 at = s.at();
 		setTimeOfDay(14000);
-		// what the Hearth's lights covered before the dark put them out holds up better
-		java.util.Set<Building> warded = new java.util.HashSet<>();
-		int near = 0;
-		if (s.owner().enemy() != null) {
-			for (Building b : s.owner().enemy().buildings) {
-				if (b.destroyed || b.distanceTo(at) > ECLIPSE_TEAR_RADIUS) continue;
-				near++;
-				if (territory.isHearthLit(b.centerX(), b.centerZ())) warded.add(b);
-			}
-		}
-		event("Eclipse over " + near + " buildings, " + warded.size() + " in Hearth light");
 		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * ECLIPSE_DARK));
-		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1, warded));
+		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1));
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
