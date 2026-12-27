@@ -80,6 +80,12 @@ public class Match {
 	private final Map<Integer, Unit> unitsByEntity = new HashMap<>();
 	private final Map<Building, StarshardField> tapFields = new HashMap<>();
 
+	/**
+	 * What a Tap gets for a crystal, as a share of what a harvester brings home for it. Its roots reach nearly the whole
+	 * field since v0.28 (they used to reach about two fifths of it, at full pay).
+	 */
+	public static final float TAP_PAY = Tune.f("taps.pay", 0.6f);
+
 	/** The field a Tap is rooted in, or null. */
 	public StarshardField tapField(Building b) {
 		return tapFields.get(b);
@@ -755,7 +761,7 @@ public class Match {
 			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
-				tap.faction.earn(e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)), "taps");
+				tap.faction.earn(TAP_PAY * e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)), "taps");
 			}
 		}
 		if (tick % 20 == 0) {

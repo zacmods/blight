@@ -156,7 +156,7 @@ public final class Tech {
 	// ------------------------------------------------------------ Storm Call (Blight, Caves and up)
 
 	/** Share of the Blight's per-level gain that the Gilded get: they start stronger and rise less (v0.27). */
-	private static final float GILDED_RISE = Tune.f("gilded.rise", 0.5f);
+	private static final float GILDED_RISE = Tune.f("gilded.rise", 0.6f);
 
 	/** Most creepers one Storm Call charges, and most charged creepers alive at once. */
 	public static final int STORM_MAX = 3;

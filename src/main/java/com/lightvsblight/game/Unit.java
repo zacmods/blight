@@ -32,16 +32,11 @@ public class Unit {
 	public static final double SIEGE_MIN_RANGE = 5;
 	/** Militia spears do this much more damage to cavalry and big beasts. */
 	public static final float SPEAR_BONUS = 1.5f;
-	/** Smite: how much harder these hit the undead (Zombies, Skeletons, Skeleton Horsemen). */
-	public static final float SMITE_MILITIA = Tune.f("smite.militia", 1f), SMITE_GOLEM = Tune.f("smite.golem", 1f), SMITE_BOLT = Tune.f("smite.bolt", 1f);
+	/** Smite: Militia, Crossbowmen and Iron Golems hit the undead (Zombies, Skeletons, Skeleton Horsemen) this much harder. */
+	public static final float SMITE = Tune.f("smite", 1.5f);
 
 	private float smite() {
-		return switch (type) {
-			case MILITIA -> SMITE_MILITIA;
-			case IRON_GOLEM -> SMITE_GOLEM;
-			case CROSSBOWMAN -> SMITE_BOLT;
-			default -> 1f;
-		};
+		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN || type == UnitType.IRON_GOLEM ? SMITE : 1f;
 	}
 
 	public Mob mob;
@@ -1097,7 +1092,7 @@ public class Unit {
 		}
 		resetStuck();
 		unstickAttempts = 0;
-		int gained = Math.round(carry * StarshardField.VALUE * (faction.side == Side.HEARTH ? HEARTH_YIELD : 1f));
+		int gained = Math.round(carry * StarshardField.VALUE * (faction.side == Side.HEARTH ? HEARTH_YIELD : GILDED_YIELD));
 		faction.earn(gained, "harvest");
 		faction.deliveries++;
 		if (lastDeliveryTick >= 0) {
@@ -1114,7 +1109,7 @@ public class Unit {
 	// ------------------------------------------------------------ movement
 
 	/** The Hearth's smiths waste less: this much more Starshard out of every crystal (v0.25). */
-	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.06f);
+	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.06f), GILDED_YIELD = Tune.f("gilded.yield", 1.04f);
 
 	/** Lab option, off (no measurable effect over 288 games): a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
 	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;
