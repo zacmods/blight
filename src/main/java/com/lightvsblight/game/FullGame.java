@@ -40,7 +40,11 @@ public final class FullGame {
 			dd = MatchSettings.Difficulty.valueOf(diff.toUpperCase(java.util.Locale.ROOT));
 		} catch (IllegalArgumentException ignored) {
 		}
-		return new MatchSettings(a, dd, d.dayLength(), d.startShards(), d.fog(), d.forests(), 1f, b);
+		// lab knobs: the other choices of the skirmish screen, by number (set.difficulty 0-2, set.day 0-2, set.forests 0-2, set.shards)
+		dd = MatchSettings.Difficulty.values()[(int) Tune.f("set.difficulty", dd.ordinal())];
+		MatchSettings.DayLength day = MatchSettings.DayLength.values()[(int) Tune.f("set.day", d.dayLength().ordinal())];
+		MatchSettings.Forests forests = MatchSettings.Forests.values()[(int) Tune.f("set.forests", d.forests().ordinal())];
+		return new MatchSettings(a, dd, day, (int) Tune.f("set.shards", d.startShards()), d.fog(), forests, 1f, b);
 	}
 
 	/** The random source that picks game n's land. */

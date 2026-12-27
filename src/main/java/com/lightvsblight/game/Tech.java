@@ -107,7 +107,7 @@ public final class Tech {
 	/** Unit health multiplier at a level. The Blight has fewer, bigger steps; both end near +45%. */
 	public static float hpMult(Side s, int level) { // GILDED_RISE below: how much of the Blight's step the Gilded get
 		if (s == Side.HEARTH) return 1f + 0.15f * level;
-		if (s == Side.NETHER) return 1f + 0.22f * GILDED_RISE * level;
+		if (s == Side.NETHER) return 1f + 0.22f * gildedSteps(level);
 		if (s == Side.BLIGHT) return 1f + 0.22f * level;
 		return 1f;
 	}
@@ -115,7 +115,7 @@ public final class Tech {
 	/** Unit damage multiplier at a level; both end at +30%. */
 	public static float damageMult(Side s, int level) {
 		if (s == Side.HEARTH) return 1f + 0.10f * level;
-		if (s == Side.NETHER) return 1f + 0.15f * GILDED_RISE * level;
+		if (s == Side.NETHER) return 1f + 0.15f * gildedSteps(level);
 		if (s == Side.BLIGHT) return 1f + 0.15f * level;
 		return 1f;
 	}
@@ -157,6 +157,12 @@ public final class Tech {
 
 	/** Share of the Blight's per-level gain that the Gilded get: they start stronger and rise less (v0.27). */
 	private static final float GILDED_RISE = Tune.f("gilded.rise", 0.6f);
+	/** Lab knob: the extra the Gilded get at their last level (Soul Valley), as a share of the Blight's gain for one level. */
+	private static final float GILDED_LAST = Tune.f("gilded.last", 0f);
+
+	private static float gildedSteps(int level) {
+		return GILDED_RISE * level + (level >= 2 ? GILDED_LAST : 0f);
+	}
 
 	/** Most creepers one Storm Call charges, and most charged creepers alive at once. */
 	public static final int STORM_MAX = 3;
