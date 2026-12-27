@@ -436,6 +436,7 @@ Hearth-Blight, tried and dropped or left at the old value: `blight.lit` 0.45, Zo
 "Eclipse hurts lantern-lit buildings less" rule (reverted: it halved the damage and won no games; the Eclipse finishes games already won).
 `Research.IRON_HELMS` comes within minutes, so `blight.day` hardly matters. Final check, seeds 401-408, 128 a pairing, both starts (Hearth beats
 Blight / Hearth beats Gilded / Blight beats Gilded): v0.27 43/54/38, v0.28 44/47/52. Seeds used so far: up to 408.
+`Building.demolish` left a cobblestone lump in 1 fallen wall of 4; two in one gap kept Hoglins out (self-test seed 7, snow). Walls leave none now.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

@@ -178,7 +178,7 @@ public class Building {
 			BlockPos pos = origin.offset(p.dx(), p.dy(), p.dz());
 			if (p.dy() == 0) {
 				level.setBlock(pos, (level.getRandom().nextBoolean() ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState(), 3);
-			} else if (p.dy() == 1 && level.getRandom().nextInt(4) == 0) {
+			} else if (p.dy() == 1 && !type.isWall() && level.getRandom().nextInt(4) == 0) { // a lump in a breach stops big units
 				level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
 			} else {
 				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
