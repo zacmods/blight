@@ -1192,6 +1192,15 @@ public class Unit {
 		}
 		// a bouncing cube can only plan a path from the ground (vanilla refuses mid-air): keep the old plan until it lands
 		if (type.isSlime() && !mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.01) return;
+		// nor can anyone else: a search in mid-jump comes back empty, which used to count as "no way there" and made
+		// units on hilly ground stand and wait on their own waypoint (v0.29). Land first, but don't wait forever.
+		if (WALK_AIR && !type.isSlime()) {
+			if (mob.onGround() || mob.isInWater() || mob.isPassenger()) airTicks = 0;
+			else if (++airTicks < 20) {
+				airSkips++;
+				return;
+			}
+		}
 		// the last searches found no way any closer: wait longer each time before asking again (a stuck group searching
 		// twice each half second slowed the server to a crawl), unless the goal has really moved
 		if (noPathStreak > 0) {
@@ -1232,9 +1241,19 @@ public class Unit {
 				Vec3 step = here.add(new Vec3(leg.x - here.x, 0, leg.z - here.z).normalize().scale(4));
 				mob.getMoveControl().setWantedPosition(step.x, match.surfaceY((int) Math.floor(step.x), (int) Math.floor(step.z)), step.z, 1.0);
 				repathTimer = 10;
+				return;
 			}
 		}
+		// a way that leads somewhere: the count of failed searches starts again
+		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
+		if (WALK_AIR && noPathStreak > 0 && way != null && way.getNodeCount() > 2) noPathStreak = 0;
 	}
+
+	/** Lab knob walk.air: 0 = searches in mid-air count as failures (before v0.29). */
+	private static final boolean WALK_AIR = Tune.f("walk.air", 1f) > 0;
+	private int airTicks;
+	/** Times navigate() waited for the unit to land (diagnostics). */
+	public int airSkips;
 
 	/** Searches in a row that found no way closer, from where, toward what, and when to try again. */
 	private int noPathStreak, noPathUntil;

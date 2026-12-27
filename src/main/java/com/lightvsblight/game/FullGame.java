@@ -241,6 +241,7 @@ public final class FullGame {
 		String winner = over && m.winner != null ? m.winner.name() : "none (time limit)";
 		LightVsBlight.LOGGER.info("LVB FULL RESULT {} vs {}: winner {} after {} minutes ({} s of real time); score {} {} ratio {}", sides[0], sides[1], winner,
 				m.playTicks / 1200, Math.round((System.nanoTime() - wallStart) / 1e9), sa, sb, String.format("%.2f", sa / (double) Math.max(1, sb)));
+		LightVsBlight.LOGGER.info("LVB FULL STUCK {}", m.stuckCounts);
 		LightVsBlight.LOGGER.info("LVB FULL TURNED {} villagers rose as zombies", m.turnedVillagers);
 		for (Faction f : fs) {
 			if (f == null) continue;
