@@ -1612,6 +1612,9 @@ public class Match {
 
 	/** Villagers turned into zombies this match (verdict), and when the Hearth was last told. */
 	public int turnedVillagers;
+
+	/** How often a villager killed by a zombie joins the Blight, on Normal and Hard worlds alike (vanilla: half and always). */
+	private static final float TURN_CHANCE = Tune.f("turn.chance", 0.5f);
 	/** Treatments by Clerics/Witches and golem repairs by Engineers (verdict). */
 	public int heals, golemRepairs;
 	private long lastTurnedNotice = -100000;
@@ -1624,6 +1627,8 @@ public class Match {
 		if (old.faction.side == Side.HEARTH) {
 			converted.discard();
 			Faction blight = faction(Side.BLIGHT);
+			float vanilla = level.getDifficulty() == net.minecraft.world.Difficulty.HARD ? 1f : 0.5f;
+			if (random.nextFloat() * vanilla >= TURN_CHANCE) return; // stays dead
 			if (blight == null) return; // no Blight here (a zombified piglin's victim): the villager just dies
 			Vec3 at = converted.position();
 			Unit z = spawnUnit(blight, UnitType.ZOMBIE, at);
@@ -1916,7 +1921,8 @@ public class Match {
 	}
 
 	/** Blight damage under Hearth light, and of its undead off the creep by day. */
-	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.6f), BLIGHT_DAY = Tune.f("blight.day", 0.88f);
+	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.6f), BLIGHT_DAY = Tune.f("blight.day", 0.88f),
+			BLIGHT_DAY_HELMS = Tune.f("blight.helms", 1f);
 
 	public float damageMultiplier(Unit u) {
 		float m = u.faction.damageMult();
@@ -1927,7 +1933,7 @@ public class Match {
 			if (territory.isDarkened(p.x, p.z)) m *= 1.3f;
 			boolean onCreep = level.getBlockState(u.mob.blockPosition().below()).is(Blocks.SCULK);
 			if (!night && !onCreep) {
-				if (u.type.isUndead() && !u.faction.research.contains(Research.IRON_HELMS)) m *= BLIGHT_DAY;
+				if (u.type.isUndead()) m *= u.faction.research.contains(Research.IRON_HELMS) ? BLIGHT_DAY_HELMS : BLIGHT_DAY;
 				if (u.type == UnitType.SPIDER) m *= 0.8f;
 			}
 		}
