@@ -17,6 +17,12 @@ public class AiCommander {
 	private final MatchSettings.Difficulty difficulty;
 	private int wave;
 	private int nextWaveCheck;
+	/** Lab knob SIDE.rush: attack from this second on with everything there is, as a person might, and no research for the first 10 minutes (0 = off). */
+	private final int rush;
+
+	private boolean rushing() {
+		return rush > 0 && match.playTicks < 20 * 600;
+	}
 	private final List<Unit> attackers = new ArrayList<>();
 	/** Building types that recently couldn't be placed, and when we may try them again. */
 	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
@@ -49,7 +55,8 @@ public class AiCommander {
 		this.match = match;
 		this.f = f;
 		this.difficulty = match.settings.difficulty();
-		this.nextWaveCheck = 20 * difficulty.firstWaveSeconds;
+		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
+		this.nextWaveCheck = 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
 	}
 
 	public void deployAtStart() {
@@ -772,7 +779,7 @@ public class AiCommander {
 
 	/** The cheapest research one of our idle buildings could start now, or null. */
 	private Research nextResearch() {
-		if (needsFirstTap()) return null;
+		if (needsFirstTap() || rushing()) return null;
 		Research best = null;
 		for (Building b : f.buildings) {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
@@ -809,6 +816,7 @@ public class AiCommander {
 		int reserve = 0;
 		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
 		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f(f.side.name() + ".ai.army", Tune.f("ai.army", 0f)) * match.playTicks / 1200f));
+		if (rushing() && f.buildings.size() >= 5) wantArmy = 30;
 		if (f.building == null && f.readyToPlace == null && army >= wantArmy) {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
@@ -1026,6 +1034,7 @@ public class AiCommander {
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
+		if (rushing()) go = home.size() >= 6;
 		if (!go && goodTime && PRESS_MINUTES > 0 && wave >= 2 && home.size() >= 6 && match.playTicks - lastWaveAt >= 1200 * PRESS_MINUTES) {
 			// clearly the stronger army and no attack for minutes: go now. (The head count above grows with every wave while
 			// the AI saves for buildings from 8 units up: in lab games the Hearth sat at home from minute 7 to 20 with twice
