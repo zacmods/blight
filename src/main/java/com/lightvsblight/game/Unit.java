@@ -1309,6 +1309,8 @@ public class Unit {
 	private java.util.List<int[]> route;
 	private Vec3 routeGoal;
 	private int routeIdx;
+	/** Lab knob route.skip: 0 = the old way of counting waypoints. */
+	private static final boolean ROUTE_SKIP = Tune.f("route.skip", 1f) > 0;
 	private int routeRetryTick;
 	private int routeMadeTick;
 
@@ -1349,6 +1351,17 @@ public class Unit {
 			if (route == null) {
 				routeRetryTick = match.tick + 100;
 				return null;
+			}
+		}
+		// Standing at a waypoint further on than the one we count from: we cut the corner to it (see below), so the ones
+		// before it are done. Without this the unit was sent to where it already stood, called that a failed search and
+		// waited: ~1,000 stops a game, for every kind of unit (since v0.10, found in v0.29).
+		if (ROUTE_SKIP) {
+			for (int k = Math.min(route.size() - 1, routeIdx + 2); k > routeIdx; k--) {
+				if (distXZ(here, route.get(k)) < 3) {
+					routeIdx = k;
+					break;
+				}
 			}
 		}
 		while (routeIdx < route.size() - 1 && distXZ(here, route.get(routeIdx)) < 4) routeIdx++;
