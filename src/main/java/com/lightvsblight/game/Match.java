@@ -79,6 +79,20 @@ public class Match {
 	public final List<StarshardField> fields = new ArrayList<>();
 	private final Map<Integer, Unit> unitsByEntity = new HashMap<>();
 	private final Map<Building, StarshardField> tapFields = new HashMap<>();
+
+	/** The field a Tap is rooted in, or null. */
+	public StarshardField tapField(Building b) {
+		return tapFields.get(b);
+	}
+
+	/** How many of a Tap's crystals its creep has reached (only those pay). */
+	public int tapReach(Building tap) {
+		StarshardField field = tapFields.get(tap);
+		int n = 0;
+		if (field != null) for (BlockPos c : field.crystals) if (territory.isCreep(c.getX(), c.getZ())) n++;
+		return n;
+	}
+
 	private final EnumMap<Side, Faction> factions = new EnumMap<>(Side.class);
 	public final Map<UUID, Side> commanders = new HashMap<>();
 	private final List<Strike> strikes = new ArrayList<>();

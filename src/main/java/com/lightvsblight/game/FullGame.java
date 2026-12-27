@@ -213,10 +213,20 @@ public final class FullGame {
 				else buildings++;
 				if (b.type.isSuperweapon()) superState = b.complete ? Math.min(100, b.charge * 100 / Building.SUPER_CHARGE_TICKS) + "%" : "building";
 			}
-			LightVsBlight.LOGGER.info("LVB FULL t={}m {} level {} ({}) shards {} earned {} | army {} worth {} {} | harvesters {} | buildings {} walls {} | research {} | super {} | pop {} | lost {} units {} walls | score {} | {}x real time",
+			LightVsBlight.LOGGER.info("LVB FULL t={}m {} level {} ({}) shards {} earned {} | army {} worth {} {} | harvesters {} | buildings {} walls {} | research {} | super {} | pop {} | lost {} units {} walls | score {} | {}x real time | taps {}",
 					m.playTicks / 1200, side, f.level, Tech.name(side, f.level), f.shards, f.earned, army, value, mix, harvesters, buildings, walls,
-					f.research.size(), superState, f.pop(), f.unitsLost, f.wallsLost, MatchManager.score(f), String.format("%.1f", m.playTicks / 20.0 / Math.max(1, wall)));
+					f.research.size(), superState, f.pop(), f.unitsLost, f.wallsLost, MatchManager.score(f), String.format("%.1f", m.playTicks / 20.0 / Math.max(1, wall)), taps(m, f));
 		}
+	}
+
+	/** Crystals each working Tap reaches out of its field's, e.g. "9/14 18/18". */
+	private static String taps(Match m, Faction f) {
+		StringBuilder out = new StringBuilder();
+		for (Building b : f.buildings) {
+			if (b.type != BuildingType.TAP || b.destroyed || !b.complete || m.tapField(b) == null) continue;
+			out.append(m.tapReach(b)).append('/').append(m.tapField(b).crystals.size()).append(b.active ? " " : "(cut off) ");
+		}
+		return out.toString();
 	}
 
 	private static void report(Match m, boolean over) {

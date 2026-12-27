@@ -513,6 +513,11 @@ public class AiCommander {
 			int lanterns = 0;
 			for (int i = 0; i < order.length; i++) if (order[i] == BuildingType.LANTERN_TOWER && lanterns++ % 2 == 0) order[i] = BuildingType.WELL;
 		}
+		if (TAP_FIRST == 2 && f.side == Side.BLIGHT) {
+			order = order.clone();
+			order[0] = BuildingType.TAP;
+			order[2] = BuildingType.GRAVEYARD;
+		}
 		int[] seen = new int[BuildingType.values().length];
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
@@ -755,8 +760,19 @@ public class AiCommander {
 		}
 	}
 
+	/** Lab knob: 0 = the Blight AI buys 700 of research before its first Tap (before v0.28); 2 = the Tap even before the Graveyard. */
+	private static final int TAP_FIRST = (int) Tune.f("ai.tapfirst", 1f);
+
+	/** The Blight without a working Tap has next to no income: everything else waits for it (for the first 10 minutes). */
+	private boolean needsFirstTap() {
+		if (TAP_FIRST == 0 || f.side != Side.BLIGHT || match.playTicks > 20 * 600) return false;
+		for (Building b : f.buildings) if (b.type == BuildingType.TAP && !b.destroyed && b.complete) return false;
+		return true;
+	}
+
 	/** The cheapest research one of our idle buildings could start now, or null. */
 	private Research nextResearch() {
+		if (needsFirstTap()) return null;
 		Research best = null;
 		for (Building b : f.buildings) {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
@@ -806,6 +822,7 @@ public class AiCommander {
 			if (r != null) reserve = Math.max(reserve, r.cost);
 		}
 		// no Depot, no income: save for a new one (full games: the Hearth AI spent its last trickle on Militia for 20 minutes)
+		if (needsFirstTap() && army >= 5 && f.building != BuildingType.TAP) reserve = Math.max(reserve, BuildingType.TAP.cost);
 		if (depotLost() && army >= 3) reserve = Math.max(reserve, BuildingType.DEPOT.cost);
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();

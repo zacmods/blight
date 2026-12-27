@@ -236,9 +236,11 @@ public class Territory {
 			Side side = s.building.faction.side;
 			for (int i = 0; i < 10; i++) {
 				double ang = random.nextDouble() * Math.PI * 2;
-				double r = Math.sqrt(random.nextDouble()) * s.radius;
-				int x = (int) Math.floor(s.building.centerX() + Math.cos(ang) * r);
-				int z = (int) Math.floor(s.building.centerZ() + Math.sin(ang) * r);
+				// half of a Tap's creep comes up round the Meteor Core: its roots run into the field, wherever it stands
+				net.minecraft.core.BlockPos root = i % 2 == 0 ? rootOf(s) : null;
+				double r = Math.sqrt(random.nextDouble()) * (root != null ? Math.min(s.radius, ROOT_RADIUS) : s.radius);
+				int x = (int) Math.floor((root != null ? root.getX() + 0.5 : s.building.centerX()) + Math.cos(ang) * r);
+				int z = (int) Math.floor((root != null ? root.getZ() + 0.5 : s.building.centerZ()) + Math.sin(ang) * r);
 				tryCreep(level, x, z, side);
 			}
 		}
@@ -260,6 +262,14 @@ public class Territory {
 					covered = true;
 					break;
 				}
+				net.minecraft.core.BlockPos root = rootOf(s);
+				if (root != null) {
+					double rx = x - root.getX(), rz = z - root.getZ(), rr = Math.min(s.radius, ROOT_RADIUS);
+					if (rx * rx + rz * rz <= rr * rr) {
+						covered = true;
+						break;
+					}
+				}
 			}
 			boolean held = cell.owner() == Side.NETHER ? isWet(x + 0.5, z + 0.5) : isLit(x + 0.5, z + 0.5);
 			if (!covered || held || isSuppressed(x + 0.5, z + 0.5)) {
@@ -279,6 +289,15 @@ public class Territory {
 				}
 			}
 		}
+	}
+
+	/** A Tap roots this far round its Meteor Core (lab knob tap.roots: 0 = only round the Tap itself, before v0.28). */
+	private static final double ROOT_RADIUS = Tune.f("tap.roots", 8f);
+
+	private net.minecraft.core.BlockPos rootOf(CreepSource s) {
+		if (ROOT_RADIUS <= 0 || s.building.type != BuildingType.TAP) return null;
+		StarshardField field = match.tapField(s.building);
+		return field == null ? null : field.core;
 	}
 
 	private void tryCreep(ServerLevel level, int x, int z, Side side) {
