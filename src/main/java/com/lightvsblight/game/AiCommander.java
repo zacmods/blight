@@ -23,6 +23,18 @@ public class AiCommander {
 	private boolean rushing() {
 		return rush > 0 && match.playTicks < 20 * 600;
 	}
+	/**
+	 * Lab knob SIDE.zac=1: Zac's opening for the Hearth, as people play it. Windmill, Depot, golems, Copper Carts, a Depot beside
+	 * the Starshard, then the shortest way to Iron Golems and one after the other at the enemy's yard.
+	 */
+	private final boolean zac;
+	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
+	private final boolean eco, tech, mix, fight;
+
+	private boolean habit(String name, float shipped) {
+		return difficulty != MatchSettings.Difficulty.EASY && Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
+	}
+
 	private final List<Unit> attackers = new ArrayList<>();
 	/** Building types that recently couldn't be placed, and when we may try them again. */
 	private final java.util.EnumMap<BuildingType, Integer> blockedUntil = new java.util.EnumMap<>(BuildingType.class);
@@ -51,12 +63,33 @@ public class AiCommander {
 			BuildingType.PORTAL, BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
 			BuildingType.PORTAL};
 
+	private static final BuildingType[] ZAC_ORDER = {
+			BuildingType.GENERATOR, BuildingType.DEPOT, BuildingType.MILITIA_HALL, BuildingType.GENERATOR, BuildingType.GOLEM_FORGE,
+			BuildingType.GENERATOR, BuildingType.GOLEM_FORGE, BuildingType.LANTERN_TOWER, BuildingType.GENERATOR, BuildingType.STABLES, BuildingType.LANTERN_TOWER,
+			BuildingType.GHAST_DOCK, BuildingType.BEACON_LANCE};
+
+	/** With the eco habit: reach the home field first, and more Taps. */
+	private static final BuildingType[] NETHER_ECO = {
+			BuildingType.PORTAL, BuildingType.BASTION_VAULT, BuildingType.BASTION, BuildingType.HOGLIN_PEN, BuildingType.PORTAL, BuildingType.BASTION_VAULT,
+			BuildingType.BRAZIER, BuildingType.FORTRESS, BuildingType.PORTAL, BuildingType.BASTION_VAULT, BuildingType.BRAZIER, BuildingType.BASTION,
+			BuildingType.PORTAL, BuildingType.GHAST_ROOST, BuildingType.WITHER_ALTAR, BuildingType.BRAZIER, BuildingType.PORTAL, BuildingType.HOGLIN_PEN,
+			BuildingType.PORTAL};
+	private static final BuildingType[] BLIGHT_ECO = {
+			BuildingType.GRAVEYARD, BuildingType.HEART_NODE, BuildingType.TAP, BuildingType.BROOD_NEST, BuildingType.TAP, BuildingType.GRAVEYARD,
+			BuildingType.BONE_SPIRE, BuildingType.TAP, BuildingType.COVEN, BuildingType.WEB_NEST, BuildingType.BONE_SPIRE, BuildingType.DEEP_SHRIEKER,
+			BuildingType.SHRIEKER, BuildingType.ECLIPSE_ALTAR, BuildingType.TAP, BuildingType.BONE_SPIRE, BuildingType.HEART_NODE, BuildingType.BROOD_NEST};
+
 	public AiCommander(Match match, Faction f) {
 		this.match = match;
 		this.f = f;
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
-		this.nextWaveCheck = 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
+		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
+		this.eco = habit("eco", 0f) || zac;
+		this.tech = habit("tech", 0f) || zac;
+		this.mix = habit("mix", 0f);
+		this.fight = habit("fight", 0f);
+		this.nextWaveCheck = zac ? 20 * 60 : 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
 	}
 
 	public void deployAtStart() {
@@ -126,7 +159,7 @@ public class AiCommander {
 
 	/** Earliest match second the AI climbs to each Hearth level (the Blight's two levels use the 1st and 2nd). */
 	private int levelTime(int to) {
-		int[] t = switch (difficulty) {
+		int[] t = tech ? new int[]{0, 100, 240, 420} : switch (difficulty) {
 			case EASY -> new int[]{0, 260, 640, 1000};
 			case HARD -> new int[]{0, 110, 330, 600};
 			default -> new int[]{0, 160, 440, 760};
@@ -152,6 +185,12 @@ public class AiCommander {
 	private void manageLevel() {
 		if (depotLost()) return;
 		if (!levelDue()) return;
+		if (tech && !zac) {
+			// not at the price of an army the enemy walks over
+			int army = 0;
+			for (Unit u : f.units) if (isArmy(u)) army++;
+			if (army < 6 || army < enemyArmy() * 0.5) return;
+		}
 		if (f.shards >= Tech.cost(f.side, f.level + 1) + 100) match.startLevelUp(f);
 	}
 
@@ -447,7 +486,10 @@ public class AiCommander {
 		if (f.readyToPlace != null) {
 			int[] spot = findSpot(f.readyToPlace);
 			if (spot != null) {
-				if (f.readyToPlace == BuildingType.PYLON) needPylon = false;
+				if (f.readyToPlace == BuildingType.PYLON) {
+					needPylon = false;
+					fieldPylons++;
+				}
 				if (f.count(f.readyToPlace) == 0 && (f.readyToPlace == BuildingType.DEPOT || f.readyToPlace == BuildingType.BASTION_VAULT)) {
 					double toField = Double.MAX_VALUE;
 					for (StarshardField fl : match.fields) toField = Math.min(toField, Math.hypot(fl.core.getX() - spot[0], fl.core.getZ() - spot[1]));
@@ -505,7 +547,9 @@ public class AiCommander {
 		}
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
 		if (homeNode && f.side == Side.BLIGHT && f.count(BuildingType.HEART_NODE) < 18 && !match.territory.stillSpreading(f)) return BuildingType.HEART_NODE;
-		BuildingType[] order = f.side == Side.HEARTH ? HEARTH_ORDER : f.side == Side.NETHER ? NETHER_ORDER : BLIGHT_ORDER;
+		BuildingType out = fieldDepotStep();
+		if (out != null) return out;
+		BuildingType[] order = f.side == Side.HEARTH ? zac ? ZAC_ORDER : HEARTH_ORDER : f.side == Side.NETHER ? eco ? NETHER_ECO : NETHER_ORDER : eco ? BLIGHT_ECO : BLIGHT_ORDER;
 		// the superweapon comes as soon as the top level allows it (full games: it used to wait behind a dozen
 		// towers and generators and arrived at 30-45 minutes, or never)
 		if (difficulty.superweapon) {
@@ -573,6 +617,71 @@ public class AiCommander {
 			if (f.canBuild(extra) && f.shards > 1500) return extra;
 		}
 		return null;
+	}
+
+	// ------------------------------------------------------------ a Depot beside the Starshard (the eco habit)
+
+	/** A Depot or Vault standing within reach of a field: its harvesters hardly walk. */
+	private int fieldDepots() {
+		int n = 0;
+		for (Building b : f.buildings) {
+			if (b.destroyed || b.type != BuildingType.DEPOT && b.type != BuildingType.BASTION_VAULT) continue;
+			for (StarshardField fl : match.fields) {
+				if (fl.distanceTo(b.center()) < 20) {
+					n++;
+					break;
+				}
+			}
+		}
+		return n;
+	}
+
+	/** The nearest field on our half of the map without a Depot of ours beside it. */
+	private StarshardField openField() {
+		StarshardField best = null;
+		Vec3 foe = f.enemy() == null ? null : f.enemy().basePos;
+		for (StarshardField fl : match.fields) {
+			if (fieldBlockedUntil.getOrDefault(fl, 0) > match.playTicks) continue;
+			if (foe != null && fl.distanceTo(foe) < fl.distanceTo(f.basePos) * 0.9) continue;
+			boolean served = false;
+			for (Building b : f.buildings) {
+				if (!b.destroyed && (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT) && fl.distanceTo(b.center()) < 20) served = true;
+			}
+			if (!served && (best == null || fl.distanceTo(f.basePos) < best.distanceTo(f.basePos))) best = fl;
+		}
+		return best;
+	}
+
+	/** The spot 9 blocks short of a field, on our side of it. */
+	private Vec3 shortOf(StarshardField fl) {
+		Vec3 c = Vec3.atCenterOf(fl.core);
+		Vec3 d = new Vec3(f.basePos.x - c.x, 0, f.basePos.z - c.z);
+		return c.add(d.normalize().scale(Math.min(9, d.length())));
+	}
+
+	private int fieldPylons;
+	private StarshardField pylonField;
+
+	/** Hearth: Copper Pylons out to the next field, then a Depot beside it. Null = nothing to do now. */
+	private BuildingType fieldDepotStep() {
+		if (!eco || f.side != Side.HEARTH || f.count(BuildingType.GENERATOR) == 0) return null;
+		if (zac && (f.count(BuildingType.DEPOT) == 0 || f.countUnits(UnitType.COPPER_GOLEM) < 2)) return null;
+		int have = fieldDepots(), golems = f.countUnits(UnitType.COPPER_GOLEM);
+		int want = have == 0 ? 1 : have == 1 ? golems >= 5 && match.playTicks > 20 * 200 ? 2 : 1 : match.playTicks > 20 * 540 && golems >= 8 ? 3 : 2;
+		if (have >= want || !f.canBuild(BuildingType.DEPOT) || blockedUntil.getOrDefault(BuildingType.DEPOT, 0) > match.playTicks) return null;
+		StarshardField fl = openField();
+		if (fl == null) return null;
+		if (fl != pylonField) {
+			pylonField = fl;
+			fieldPylons = 0;
+		}
+		Vec3 at = shortOf(fl);
+		if (match.nearGrid(f, at.x, at.z)) return BuildingType.DEPOT;
+		if (fieldPylons >= 6 || blockedUntil.getOrDefault(BuildingType.PYLON, 0) > match.playTicks) {
+			fieldBlockedUntil.put(fl, match.playTicks + 20 * 180); // cliffs or water in the way
+			return null;
+		}
+		return BuildingType.PYLON;
 	}
 
 	private int nodeBudget = 5;
@@ -648,7 +757,12 @@ public class AiCommander {
 	private int[] findSpot(BuildingType type) {
 		Vec3 goal = f.basePos;
 		double maxR = 42;
-		if (type == BuildingType.PORTAL && f.enemy() != null && f.enemy().basePos != null) {
+		boolean toOpenField = false;
+		if (eco && !needPylon && f.side == Side.HEARTH && (type == BuildingType.PYLON || type == BuildingType.DEPOT && !(zac && f.count(type) == 0)) && openField() != null) {
+			goal = shortOf(openField());
+			maxR = 75;
+			toOpenField = true;
+		} else if (type == BuildingType.PORTAL && f.enemy() != null && f.enemy().basePos != null) {
 			// portals reach out: every other one toward a field, the rest toward the enemy (forward posts for the network)
 			StarshardField fieldGoal = nearestUnclaimedField();
 			Vec3 e = f.enemy().basePos;
@@ -658,10 +772,10 @@ public class AiCommander {
 		} else if (type == BuildingType.HEART_NODE && homeNode) {
 			maxR = 30; // a node at home widens the creep for production buildings
 		} else if (type == BuildingType.TAP || type == BuildingType.HEART_NODE
-				|| ((type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT) && f.count(type) >= 1) // every depot after the first goes out by a field
+				|| ((type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT) && f.count(type) >= (eco && f.side == Side.NETHER ? 0 : 1)) // every depot after the first goes out by a field
 				|| (type == BuildingType.PYLON)) {
 			StarshardField target = (type == BuildingType.TAP || type == BuildingType.HEART_NODE) && freeFieldForTap() != null
-					? freeFieldForTap() : nearestUnclaimedField();
+					? freeFieldForTap() : eco && type == BuildingType.BASTION_VAULT && openField() != null ? openField() : nearestUnclaimedField();
 			if (target != null) goal = Vec3.atCenterOf(target.core);
 			maxR = 60;
 		}
@@ -670,7 +784,7 @@ public class AiCommander {
 		// the first Depot or Vault goes on the crystals' side of the yard (it used to land anywhere round it, and the
 		// harvesters walked round the base all game)
 		StarshardField homeField = null;
-		if (DEPOT_SIDE && f.count(type) == 0 && (type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT)) {
+		if (DEPOT_SIDE && !toOpenField && f.count(type) == 0 && (type == BuildingType.DEPOT || type == BuildingType.BASTION_VAULT)) {
 			for (StarshardField fl : match.fields) {
 				if (homeField == null || fl.distanceTo(home) < homeField.distanceTo(home)) homeField = fl;
 			}
@@ -683,7 +797,7 @@ public class AiCommander {
 				double toHome = Math.hypot(cx - home.x, cz - home.z);
 				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
 				if (homeField != null) score += Math.hypot(cx - homeField.core.getX(), cz - homeField.core.getZ()) * 0.5;
-				if (type == BuildingType.PYLON) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
+				if (type == BuildingType.PYLON && !toOpenField) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
 				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
 				if (type == BuildingType.HEART_NODE && homeNode) score = Math.abs(toHome - 15) + random.nextDouble() * 4; // on the edge of the home creep
 				candidates.add(new double[]{score, cx, cz});
@@ -754,7 +868,8 @@ public class AiCommander {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
 			for (Research r : Research.at(b.type)) {
 				if (f.research.contains(r) || f.level < r.level || f.shards < r.cost + 50) continue;
-				if (levelDue() && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
+				if (zac && r != Research.COPPER_CARTS && match.playTicks < 20 * 600) continue;
+				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
 				if (busy) continue;
@@ -799,7 +914,9 @@ public class AiCommander {
 			int depots = f.count(BuildingType.DEPOT);
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
 			// three golems a depot (up to 8): with two a depot the Hearth ran its whole game on 3-4 and earned least
-			if (depots > 0 && golems < Math.min(8, depots * 3 + 1)) queue(UnitType.COPPER_GOLEM);
+			int fieldSide = eco ? fieldDepots() : 0;
+			int most = eco ? Math.min(13, fieldSide * 4 + (depots - fieldSide) * 2 + 2) : Math.min(8, depots * 3 + 1);
+			if (depots > 0 && golems < most) queue(UnitType.COPPER_GOLEM);
 			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		if (f.side == Side.NETHER) {
@@ -809,7 +926,7 @@ public class AiCommander {
 			}
 			if (f.countUnits(UnitType.STRIDER) < 2 && f.canTrain(UnitType.STRIDER) && f.shards > 600) queue(UnitType.STRIDER);
 			int vaults = f.count(BuildingType.BASTION_VAULT);
-			if (f.countUnits(UnitType.EMBER_GLUTTON) < Math.min(7, vaults * 2 + 3)) queue(UnitType.EMBER_GLUTTON);
+			if (f.countUnits(UnitType.EMBER_GLUTTON) < (eco ? Math.min(12, vaults * 3 + 3) : Math.min(7, vaults * 2 + 3))) queue(UnitType.EMBER_GLUTTON);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
@@ -817,6 +934,16 @@ public class AiCommander {
 		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
 		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f(f.side.name() + ".ai.army", Tune.f("ai.army", 0f)) * match.playTicks / 1200f));
 		if (rushing() && f.buildings.size() >= 5) wantArmy = 30;
+		if (zac && match.playTicks < 20 * 900) {
+			// five soldiers to hold the door, everything else goes into the way to Iron Golems, and then into those
+			int guard = 0, iron = f.countUnits(UnitType.IRON_GOLEM);
+			for (Unit u : f.units) if (isArmy(u) && u.type != UnitType.IRON_GOLEM) guard++;
+			BuildingType next = f.building == null && f.readyToPlace == null ? nextBuilding() : null;
+			boolean forge = f.canTrain(UnitType.IRON_GOLEM);
+			if (guard < 5 && f.canTrain(UnitType.MILITIA) && f.shards > 150) queue(UnitType.MILITIA);
+			if (forge && (iron < 4 || next == null || f.shards > next.cost + 500)) queue(UnitType.IRON_GOLEM);
+			return;
+		}
 		if (f.building == null && f.readyToPlace == null && army >= wantArmy) {
 			BuildingType next = nextBuilding();
 			if (next != null) reserve = next.cost;
@@ -852,6 +979,8 @@ public class AiCommander {
 				case WARDEN -> Tune.f("ai.warden", 1f) > 0 ? 12 : 2; // the Deep Shrieker is built for it
 				default -> 1;
 			};
+			if (mix) weight = smartWeight(t, weight);
+			if (weight <= 0) continue;
 			if (t == UnitType.SNOW_GOLEM) {
 				// snowballs are for fire: against the others they lose almost every fight (duels), so only a few
 				if (f.enemy() != null && f.enemy().side == Side.NETHER) weight += 3;
@@ -871,6 +1000,28 @@ public class AiCommander {
 		for (int tries = 0; tries < 2; tries++) {
 			queue(options.get(random.nextInt(options.size())));
 		}
+	}
+
+	/** Which units earn their price (lab: Starshard killed per Starshard lost; duels). The strong ones first, the weak ones as filler. */
+	private int smartWeight(UnitType t, int weight) {
+		boolean undead = f.enemy() != null && f.enemy().side == Side.BLIGHT, gilded = f.enemy() != null && f.enemy().side == Side.NETHER;
+		return switch (t) {
+			case WOLF -> 0;
+			case SPIDER, MAGMA_CUBE -> 1;
+			case IRON_GOLEM -> undead ? 9 : 6;
+			case SIEGE_GOLEM -> 5;
+			case LANCER -> 2;
+			case CROSSBOWMAN -> 6;
+			case CLERIC, WITCH -> 2;
+			case SKELETON -> 8;
+			case SKELETON_HORSEMAN, ENDERMAN -> 3;
+			case WARDEN -> 14;
+			case PIGLIN_CROSSBOW -> 7;
+			case PIGLIN_BRUTE, WITHER_SKELETON -> 6;
+			case GHAST -> 5;
+			case SNOW_GOLEM -> gilded ? 4 : 1;
+			default -> weight;
+		};
 	}
 
 	/** The unit the AI has picked and is saving for, and when it gives up on it. */
@@ -1026,15 +1177,85 @@ public class AiCommander {
 		return sum;
 	}
 
+	/** What the enemy has within reach of a point, in Starshard: soldiers by their health, and towers that shoot. */
+	private double strengthAt(Faction side, Vec3 p, double r) {
+		double sum = 0;
+		for (Unit u : side.units) {
+			if (!u.alive() || u.type.role == UnitType.Role.HARVESTER || u.type.role == UnitType.Role.DEPLOYER || u.type.role == UnitType.Role.TRANSPORT) continue;
+			if (u.pos().distanceTo(p) <= r) sum += Math.max(30, u.type.cost) * u.mob.getHealth() / u.mob.getMaxHealth();
+		}
+		for (Building b : side.buildings) if (!b.destroyed && b.complete && b.type.attackDamage > 0 && b.distanceTo(p) <= r) sum += 350;
+		return sum;
+	}
+
+	/** Waves pulled out of a fight they were losing (full games log it). */
+	public int retreats;
+
+	/** A wave that meets something much stronger turns round while it still can, and comes back with the next one. */
+	private void manageRetreat() {
+		if (attackers.size() < 3 || f.basePos == null) return;
+		double x = 0, z = 0;
+		int n = 0;
+		for (Unit u : attackers) {
+			if (!u.inWave || siteSquad.contains(u)) continue;
+			x += u.pos().x;
+			z += u.pos().z;
+			n++;
+		}
+		if (n < 3) return;
+		Unit mid = null;
+		Vec3 c = new Vec3(x / n, 0, z / n);
+		for (Unit u : attackers) {
+			if (!u.inWave || siteSquad.contains(u)) continue;
+			if (mid == null || Math.hypot(u.pos().x - c.x, u.pos().z - c.z) < Math.hypot(mid.pos().x - c.x, mid.pos().z - c.z)) mid = u;
+		}
+		Vec3 at = mid.pos();
+		if (at.distanceTo(f.basePos) < 45) return;
+		double theirs = strengthAt(f.enemy(), at, 26);
+		if (theirs < 300 || theirs < strengthAt(f, at, 26) * Tune.f("smart.flee", 1.8f)) return;
+		for (Unit u : new ArrayList<>(attackers)) {
+			if (!u.inWave || siteSquad.contains(u)) continue;
+			u.orderMove(f.basePos.add((random.nextDouble() - 0.5) * 14, 0, (random.nextDouble() - 0.5) * 14), false);
+			attackers.remove(u);
+		}
+		retreats++;
+		nextWaveCheck = Math.max(nextWaveCheck, match.playTicks + 20 * 30);
+		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} pulls {} units back from {} worth of enemies", f.side, n, Math.round(theirs));
+	}
+
 	private void manageAttacks() {
 		attackers.removeIf(u -> !u.alive());
+		if (fight) manageRetreat();
 		if (match.playTicks < nextWaveCheck) return;
+		if (zac) {
+			// every time three Iron Golems stand ready they go for the yard, and so does everyone still out there
+			List<Unit> iron = new ArrayList<>();
+			for (Unit u : f.units) if (u.alive() && u.type == UnitType.IRON_GOLEM && !attackers.contains(u)) iron.add(u);
+			Building yard = f.enemy().constructionYard();
+			if (yard != null) for (Unit u : attackers) if (u.order == Unit.Order.IDLE) u.orderMove(yard.center(), true);
+			if (iron.size() >= (int) Tune.f("zac.golems", 2f) && yard != null) {
+				for (Unit u : iron) {
+					u.orderMove(yard.center(), true);
+					u.inWave = true;
+					attackers.add(u);
+				}
+				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} wave {} at {}s (day): {} Iron Golems, enemy army {}", f.side, ++wave, match.playTicks / 20, iron.size(), enemyArmy());
+			}
+			return;
+		}
 		List<Unit> home = new ArrayList<>();
 		for (Unit u : f.units) if (isArmy(u) && !attackers.contains(u) && !u.recalled) home.add(u);
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
 		if (rushing()) go = home.size() >= (int) Tune.f("rush.size", 6f);
+		if (fight && home.size() >= 6 && f.enemy().basePos != null) {
+			// weigh the armies, not just count heads: go when what waits at the target is weaker, stay when it's much stronger
+			Vec3 t = pickTarget();
+			double mine = worth(home), foe = t == null ? 0 : strengthAt(f.enemy(), t, 40);
+			if (goodTime && mine > 700 && mine > foe * 1.3) go = true;
+			else if (go && mine < foe * 0.7 && worth(home) < 4000) go = false;
+		}
 		if (!go && goodTime && PRESS_MINUTES > 0 && wave >= 2 && home.size() >= 6 && match.playTicks - lastWaveAt >= 1200 * PRESS_MINUTES) {
 			// clearly the stronger army and no attack for minutes: go now. (The head count above grows with every wave while
 			// the AI saves for buildings from 8 units up: in lab games the Hearth sat at home from minute 7 to 20 with twice
