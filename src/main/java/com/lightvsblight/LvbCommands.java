@@ -30,6 +30,7 @@ public final class LvbCommands {
 								.then(Commands.literal("blight").executes(ctx -> skirmish(ctx, Side.BLIGHT)))
 								.then(Commands.literal("gilded").executes(ctx -> skirmish(ctx, Side.NETHER)))
 								.then(Commands.literal("nether").executes(ctx -> skirmish(ctx, Side.NETHER))))
+						.then(Commands.literal("versus").executes(LvbCommands::versus))
 						.then(Commands.literal("leave").executes(ctx -> {
 							ServerPlayer p = ctx.getSource().getPlayerOrException();
 							MatchManager.leave(p);
@@ -45,7 +46,7 @@ public final class LvbCommands {
 								.then(Commands.argument("amount", IntegerArgumentType.integer(0, 1_000_000)).executes(ctx -> {
 									Match m = MatchManager.current();
 									ServerPlayer p = ctx.getSource().getPlayerOrException();
-									if (m == null || !m.commanders.containsKey(p.getUUID())) return 0;
+									if (m == null || !m.commanders.containsKey(p.getUUID()) || m.versus) return 0; // no gifts against a person
 									Faction f = m.faction(m.commanders.get(p.getUUID()));
 									f.shards += IntegerArgumentType.getInteger(ctx, "amount");
 									return Command.SINGLE_SUCCESS;
@@ -58,7 +59,8 @@ public final class LvbCommands {
 				"Shardfall",
 				"/lvb skirmish - open the skirmish setup (side, AI difficulty, day length, ...); K does the same",
 				"/lvb skirmish hearth|blight|gilded - start a match against a Normal AI right away",
-				"/lvb leave - end the match and go home",
+				"/lvb versus - open a lobby for a one-on-one match; the other player presses K to join",
+				"/lvb leave - end the match and go home (against another player: give up)",
 				"/lvb fog on|off - fog of war for the next match (on by default)",
 				"/lvb time day|night - (testing) change the time of day",
 				"/lvb shards <n> - (testing) give yourself Starshard",
@@ -87,6 +89,11 @@ public final class LvbCommands {
 		return Command.SINGLE_SUCCESS;
 	}
 
+	private static int versus(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		Net.send(ctx.getSource().getPlayerOrException(), new Net.EventPayload("versus", "", "", 0, 0));
+		return Command.SINGLE_SUCCESS;
+	}
+
 	private static int fog(CommandContext<CommandSourceStack> ctx, boolean on) {
 		MatchManager.fogOfWar = on;
 		ctx.getSource().sendSystemMessage(Component.literal("Fog of war is " + (on ? "on" : "off") + " for the next match."));
@@ -95,7 +102,7 @@ public final class LvbCommands {
 
 	private static int time(CommandContext<CommandSourceStack> ctx, int t) {
 		Match m = MatchManager.current();
-		if (m == null) return 0;
+		if (m == null || m.versus) return 0;
 		m.setTimeOfDay(t);
 		return Command.SINGLE_SUCCESS;
 	}

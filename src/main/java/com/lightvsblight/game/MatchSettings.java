@@ -184,6 +184,12 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		return new MatchSettings(side, diff, day, shards, fog, forests, speed, enemy);
 	}
 
+	/** The settings of the battlefield alone (a match between two players has no AI). */
+	public String mapSummary() {
+		return dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog " + (fog ? "on" : "off") + ", "
+				+ forests.label.toLowerCase(java.util.Locale.ROOT) + " forests, speed " + speed + "x";
+	}
+
 	/** One line for logs and the start announcement. */
 	public String summary() {
 		return side.displayName + " vs " + opponent().displayName + ", " + difficulty.label + " AI, " + dayLength.label.toLowerCase(java.util.Locale.ROOT) + " days, " + startShards + " Starshard, fog "

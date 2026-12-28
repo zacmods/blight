@@ -283,8 +283,25 @@ public class Match {
 	}
 
 	public void setPaused(boolean p) {
+		setPaused(p, "");
+	}
+
+	/** A match between two players: nobody gets an AI, and pausing and the like are told to both. */
+	public boolean versus;
+	/** The players' names by side (versus). */
+	public final EnumMap<Side, String> names = new EnumMap<>(Side.class);
+	private String pauseNote = "";
+
+	/** What both players read under "Paused". */
+	public void setPauseNote(String note) {
+		pauseNote = note;
+		sendViews();
+	}
+
+	public void setPaused(boolean p, String note) {
 		if (paused == p) return;
 		paused = p;
+		pauseNote = p ? note : "";
 		command(p ? "tick freeze" : "tick unfreeze");
 		sendViews(); // the match stops sending views while paused: show the pause now
 	}
@@ -522,8 +539,11 @@ public class Match {
 		if (restoreDifficulty != null) {
 			for (Side s : commanders.values()) announce(faction(s), "Minecraft's difficulty is on Easy during the match (mobs can't exist in Peaceful); it goes back afterwards", "");
 		}
-		LightVsBlight.LOGGER.info("Shardfall: skirmish settings: {}", settings.summary());
-		for (Side s : commanders.values()) announce(faction(s), "Skirmish: " + settings.summary(), "");
+		LightVsBlight.LOGGER.info("Shardfall: skirmish settings: {}{}", settings.summary(), versus ? " (two players: " + names + ")" : "");
+		for (Side s : commanders.values()) {
+			Side o = opponent(faction(s)).side;
+			announce(faction(s), versus ? "You against " + names.get(o) + ", who plays " + o.the() + ": " + settings.mapSummary() : "Skirmish: " + settings.summary(), "");
+		}
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
 			Faction f = faction(e.getValue());
 			announce(f, f.side == Side.HEARTH
@@ -3006,7 +3026,7 @@ public class Match {
 		if (p != null) Net.send(p, new Net.EventPayload("alert", "", "", where.x, where.z));
 	}
 
-	private void sendViews() {
+	void sendViews() {
 		for (Map.Entry<UUID, Side> e : commanders.entrySet()) {
 			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
 			if (p == null) continue;
@@ -3094,6 +3114,9 @@ public class Match {
 		v.mercs = sites.canHire(f);
 		v.speed = speed;
 		v.paused = paused;
+		v.pauseNote = pauseNote;
+		v.waiting = MatchManager.waitingForPlayer();
+		v.enemyName = versus && f.enemy() != null ? names.getOrDefault(f.enemy().side, "") : "";
 		for (Territory.DarkZone d : territory.darkZones) {
 			v.darkZones.add(new MatchView.DarkZoneEntry((float) d.x(), (float) d.z(), (float) d.radius(), Math.max(0, (d.untilTick() - tick) / 20)));
 		}
@@ -3381,14 +3404,18 @@ public class Match {
 					destroyBuilding(b);
 				}
 			}
-			case "surrender" -> beginEnding(opponent(f).side);
 			case "speed" -> {
 				try {
 					setSpeed(Float.parseFloat(a.arg()));
+					if (versus) announce(f.enemy(), names.get(f.side) + " set the game speed to " + speed + "x", "");
 				} catch (NumberFormatException ignored) {
 				}
 			}
-			case "pause" -> setPaused(!paused);
+			case "pause" -> {
+				if (MatchManager.waitingForPlayer()) return; // the pause ends when they're back
+				if (versus && paused) announce(f.enemy(), names.get(f.side) + " resumed the game", "");
+				setPaused(!paused, versus ? names.get(f.side) + " paused the game" : "");
+			}
 			case "hire" -> {
 				Sites.Band band = null;
 				for (Sites.Band x : Sites.Band.values()) if (x.name().equals(a.arg())) band = x;

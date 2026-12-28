@@ -48,6 +48,8 @@ public final class ClientFog {
 
 	/** An enemy unit in the fog: the server left it out of our view, so don't draw it either. */
 	public static boolean hidden(Entity e) {
+		// the other commander hangs over the field as a spectator, and spectators can see each other
+		if (ClientMatch.active && e instanceof net.minecraft.world.entity.player.Player && e != net.minecraft.client.Minecraft.getInstance().player) return true;
 		if (!active() || !(e instanceof Mob)) return false;
 		MatchView v = ClientMatch.view;
 		refresh(v);

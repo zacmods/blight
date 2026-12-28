@@ -63,6 +63,12 @@ public class MatchView {
 	/** Cells of the side's own ground (creep or netherrack). */
 	public int groundCells;
 	public boolean paused;
+	/** Who paused it, or who everybody is waiting for ("" = nothing to say). */
+	public String pauseNote = "";
+	/** The match stands still for a player who lost connection: nobody can resume it by hand. */
+	public boolean waiting;
+	/** The other player's name in a one-on-one match; "" against the AI. */
+	public String enemyName = "";
 	/** You hold a pillager outpost: mercenaries can be hired. */
 	public boolean mercs;
 	/** Eclipse circles: where the Hearth's lights are out (and the dark drains its units), and for how long. */
@@ -218,6 +224,9 @@ public class MatchView {
 		buf.writeVarInt(groundCells);
 		buf.writeVarInt(fogCells);
 		buf.writeByteArray(fog);
+		buf.writeUtf(pauseNote);
+		buf.writeUtf(enemyName);
+		buf.writeBoolean(waiting);
 	}
 
 	public static MatchView read(RegistryFriendlyByteBuf buf) {
@@ -284,6 +293,9 @@ public class MatchView {
 		v.groundCells = buf.readVarInt();
 		v.fogCells = buf.readVarInt();
 		v.fog = buf.readByteArray();
+		v.pauseNote = buf.readUtf();
+		v.enemyName = buf.readUtf();
+		v.waiting = buf.readBoolean();
 		return v;
 	}
 

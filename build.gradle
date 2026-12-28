@@ -59,6 +59,26 @@ loom {
 			programArgs "--quickPlayMultiplayer", "localhost:25565", "--width", "1600", "--height", "900"
 			runDir "run-shots-client"
 		}
+		// two players against each other (versus.yml): a server and two clients
+		versusserver {
+			server()
+			name = "Versus Server"
+			runDir "run-vs-server"
+		}
+		versushost {
+			client()
+			name = "Versus Host"
+			vmArg "-Dlvb.vstest=host"
+			programArgs "--username", "HostPlayer", "--quickPlayMultiplayer", "localhost:25565", "--width", "1100", "--height", "700"
+			runDir "run-vs-host"
+		}
+		versusguest {
+			client()
+			name = "Versus Guest"
+			vmArg "-Dlvb.vstest=${project.findProperty('lvb.vstest') ?: 'guest'}"
+			programArgs "--username", "GuestPlayer", "--quickPlayMultiplayer", "localhost:25565", "--width", "1100", "--height", "700"
+			runDir "run-vs-guest"
+		}
 		speedtest {
 			client()
 			name = "Speed Test"

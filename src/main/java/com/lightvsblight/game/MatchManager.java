@@ -287,6 +287,9 @@ public final class MatchManager {
 				String err = start(shotsPlayer, ms);
 				LightVsBlight.LOGGER.info("LVB SHOTS: skirmish started {}", err == null ? "ok" : err);
 			}
+			Lobby.tick(server);
+			if (current == null) return;
+			tickMissing(server);
 			if (current == null) return;
 			if (!SHOTS.isEmpty() && current.phase == Match.Phase.PLAYING) {
 				if (current.playTicks == 20 * 200) current.setTimeOfDay(14000);
@@ -314,12 +317,14 @@ public final class MatchManager {
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (current != null) finish(server);
+			Lobby.clear();
 		});
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer player = handler.getPlayer();
 			boolean inMatch = current != null && current.commanders.containsKey(player.getUUID());
 			if (!inMatch) restore(server, player);
+			Lobby.onJoin(player);
 			if (!SHOTS.isEmpty() && current == null && shotsDelay < 0) {
 				shotsPlayer = player;
 				shotsDelay = 60;
@@ -327,8 +332,13 @@ public final class MatchManager {
 		});
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			if (current == null) return;
 			ServerPlayer player = handler.getPlayer();
+			Lobby.leave(server, player.getUUID(), true);
+			if (current == null) return;
+			if (current.versus && current.commanders.containsKey(player.getUUID()) && current.phase != Match.Phase.ENDING && current.phase != Match.Phase.DONE) {
+				lostPlayer(server, player);
+				return;
+			}
 			if (current.commanders.containsKey(player.getUUID())) {
 				// Their return trip is saved on disk; they'll be sent home when they log back in.
 				current.commanders.remove(player.getUUID());
@@ -1144,9 +1154,19 @@ public final class MatchManager {
 	}
 
 	public static String start(ServerPlayer player, MatchSettings settings) {
+		return start(player, null, settings);
+	}
+
+	/** One player against another: the host plays settings.side(), the guest settings.opponent(). */
+	static String startVersus(ServerPlayer host, ServerPlayer guest, MatchSettings settings) {
+		if (guest.level().dimension().equals(ARENA)) return guest.getName().getString() + " is still in the arena.";
+		return start(host, guest, settings);
+	}
+
+	private static String start(ServerPlayer player, ServerPlayer guest, MatchSettings settings) {
 		Side side = settings.side();
 		MinecraftServer server = player.level().getServer();
-		if (current != null) return "A match is already running. Use /lvb leave to end it.";
+		if (current != null) return guest != null ? "A match is already running." : "A match is already running. Use /lvb leave to end it.";
 		ServerLevel arena = server.getLevel(ARENA);
 		if (arena == null) return "The arena dimension is missing. Is the mod's data pack enabled?";
 		if (player.level().dimension().equals(ARENA)) return "You're already in the arena. Use /lvb leave first.";
@@ -1155,13 +1175,157 @@ public final class MatchManager {
 		Match match = new Match(server, arena, origin[0], origin[1], settings);
 		match.commanders.put(player.getUUID(), side);
 		match.faction(side).commander = player.getUUID();
+		if (guest != null) {
+			Side other = settings.opponent();
+			match.versus = true;
+			match.commanders.put(guest.getUUID(), other);
+			match.faction(other).commander = guest.getUUID();
+			match.names.put(side, player.getName().getString());
+			match.names.put(other, guest.getName().getString());
+			saveRestore(server, guest);
+			LightVsBlight.LOGGER.info("LVB VERSUS: {} against {}", match.names, settings.mapSummary());
+		}
 		current = match;
+		forgetMissing();
 
 		saveRestore(server, player);
 		match.beginPreparing();
 		// The player stays where they are while the battlefield is generated and shaped; enterArena moves them over.
 		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Shardfall: preparing the battlefield..."), true);
 		return null;
+	}
+
+	// ------------------------------------------------------------ a player who lost connection (one-on-one)
+
+	/** How long the match stands still for a player who lost connection, before the other one wins. */
+	private static final long WAIT_MS = 5 * 60_000;
+	private static UUID missing;
+	private static String missingName = "";
+	private static long missingSince, rejoinAt, resumeAt;
+	/** The match was already paused when they went: it stays paused when they're back. */
+	private static boolean pausedBefore;
+	private static int missingTicks;
+
+	/** The match stands still for somebody who isn't there (or has only just come back). */
+	static boolean waitingForPlayer() {
+		return missing != null || resumeAt > 0;
+	}
+
+	private static void forgetMissing() {
+		missing = null;
+		rejoinAt = resumeAt = 0;
+	}
+
+	/** One of the two lost connection (or quit the game) mid-match: hold the match for them. */
+	private static void lostPlayer(MinecraftServer server, ServerPlayer player) {
+		Match m = current;
+		UUID id = player.getUUID();
+		String name = player.getName().getString();
+		if (m.phase != Match.Phase.PLAYING) {
+			// the battlefield isn't even ready: call it off (their return trip is on disk, for when they log back in)
+			m.commanders.remove(id);
+			for (UUID o : m.commanders.keySet()) {
+				ServerPlayer p = server.getPlayerList().getPlayer(o);
+				if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal(name + " lost connection: the match is off."));
+			}
+			finish(server);
+			return;
+		}
+		if (missing != null && !missing.equals(id)) {
+			// nobody left
+			LightVsBlight.LOGGER.info("LVB VERSUS: both players are gone, the match is over");
+			m.commanders.clear();
+			finish(server);
+			return;
+		}
+		if (resumeAt == 0) pausedBefore = m.paused;
+		missing = id;
+		missingName = name;
+		missingSince = System.currentTimeMillis();
+		rejoinAt = resumeAt = 0;
+		missingTicks = 0;
+		LightVsBlight.LOGGER.info("LVB VERSUS: {} lost connection, holding the match", name);
+		m.setPaused(true, "");
+		m.setPauseNote(waitNote(WAIT_MS));
+	}
+
+	private static String waitNote(long left) {
+		long s = Math.max(0, left / 1000);
+		return missingName + " lost connection. Waiting for them: " + s / 60 + ":" + String.format("%02d", s % 60) + "\nIf you leave now, you win.";
+	}
+
+	/** Runs while the match stands still too, so it goes by the clock on the wall. */
+	private static void tickMissing(MinecraftServer server) {
+		Match m = current;
+		long now = System.currentTimeMillis();
+		if (m.phase != Match.Phase.PLAYING) {
+			forgetMissing();
+			return;
+		}
+		if (resumeAt > 0 && now >= resumeAt) {
+			resumeAt = 0;
+			m.setPaused(false);
+			return;
+		}
+		if (missing == null) return;
+		ServerPlayer back = server.getPlayerList().getPlayer(missing);
+		if (back != null) {
+			// a moment for their game to load before the commander view opens
+			if (rejoinAt == 0) rejoinAt = now + 2000;
+			if (now < rejoinAt) return;
+			Side side = m.commanders.get(missing);
+			LightVsBlight.LOGGER.info("LVB VERSUS: {} is back as {}", missingName, side);
+			Building yard = m.faction(side).constructionYard();
+			enterArena(m, back, side, yard != null ? yard.center() : m.faction(side).basePos);
+			forgetMissing();
+			if (pausedBefore) {
+				m.setPauseNote(missingName + " is back. The game was paused before.");
+			} else {
+				resumeAt = now + 5000;
+				m.setPauseNote(missingName + " is back. Going on in 5 seconds.");
+			}
+			return;
+		}
+		rejoinAt = 0;
+		long left = WAIT_MS - (now - missingSince);
+		if (left <= 0) {
+			Faction gone = m.faction(m.commanders.get(missing));
+			m.announce(gone.enemy(), missingName + " didn't come back: you win", "");
+			m.beginEnding(gone.enemy().side);
+			forgetMissing();
+			return;
+		}
+		if (++missingTicks % 20 == 0) m.setPauseNote(waitNote(left));
+	}
+
+	/** Leaving a one-on-one match: giving up while it runs, going home early once it's decided. */
+	private static void leaveVersus(MinecraftServer server, ServerPlayer player) {
+		Match m = current;
+		Side side = m.commanders.get(player.getUUID());
+		String name = player.getName().getString();
+		if (m.phase == Match.Phase.PLAYING) {
+			Faction other = m.opponent(m.faction(side));
+			if (missing != null) {
+				m.beginEnding(side); // the other one is the one who's gone
+				return;
+			}
+			LightVsBlight.LOGGER.info("LVB VERSUS: {} gave up", name);
+			m.announce(other, name + " has surrendered", "");
+			m.beginEnding(other.side);
+			return;
+		}
+		if (m.phase == Match.Phase.PREPARING) {
+			for (UUID o : m.commanders.keySet()) {
+				ServerPlayer p = server.getPlayerList().getPlayer(o);
+				if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal(name + " called off the match."));
+			}
+			finish(server);
+			return;
+		}
+		m.commanders.remove(player.getUUID());
+		Net.send(player, new Net.EventPayload("closed", "", "", 0, 0));
+		restore(server, player);
+		if (m.commanders.isEmpty()) finish(server);
 	}
 
 	/** The battlefield is ready: move a commander into the arena above their base and open the commander view. */
@@ -1190,6 +1354,7 @@ public final class MatchManager {
 	public static void finish(MinecraftServer server) {
 		Match m = current;
 		current = null;
+		forgetMissing();
 		if (m == null) return;
 		for (UUID id : m.commanders.keySet()) {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -1207,17 +1372,23 @@ public final class MatchManager {
 
 	public static void leave(ServerPlayer player) {
 		if (current != null && current.commanders.containsKey(player.getUUID())) {
-			finish(player.level().getServer());
+			if (current.versus) leaveVersus(player.level().getServer(), player);
+			else finish(player.level().getServer());
 		} else {
 			restore(player.level().getServer(), player);
 		}
 	}
 
 	public static void handleAction(ServerPlayer player, Net.ActionPayload payload) {
+		if (payload.action().startsWith("lobby_")) {
+			Lobby.handle(player, payload.action(), payload.arg());
+			return;
+		}
 		if (payload.action().equals("skirmish")) {
 			// from the setup screen
 			MatchSettings settings = MatchSettings.decode(payload.arg());
 			String err = start(player, settings);
+			if (err == null) Lobby.leave(player.level().getServer(), player.getUUID(), false);
 			player.sendSystemMessage(net.minecraft.network.chat.Component.literal(err != null ? err
 					: "Starting a skirmish as the " + settings.side().displayName + " (" + settings.summary() + ")..."));
 			return;
@@ -1226,8 +1397,8 @@ public final class MatchManager {
 		if (m == null) return;
 		Side side = m.commanders.get(player.getUUID());
 		if (side == null) return;
-		if (payload.action().equals("leave")) {
-			finish(player.level().getServer());
+		if (payload.action().equals("leave") || payload.action().equals("surrender")) {
+			leave(player);
 			return;
 		}
 		m.handleAction(player, m.faction(side), payload);

@@ -1,0 +1,366 @@
+package com.lightvsblight.client;
+
+import com.lightvsblight.LightVsBlight;
+import com.lightvsblight.game.BuildingType;
+import com.lightvsblight.game.MatchSettings.DayLength;
+import com.lightvsblight.game.Side;
+import com.lightvsblight.game.UnitType;
+import com.lightvsblight.net.MatchView;
+import com.lightvsblight.net.Net;
+
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+
+import net.minecraft.client.Minecraft;
+
+/**
+ * CI only (versus.yml, -Dlvb.vstest=host|guest|rejoin): two real clients on one server meet in the lobby and play each
+ * other. The guest's game is then killed and started again ("rejoin"): the match must wait for it and go on.
+ */
+final class VersusTest {
+	private VersusTest() {}
+
+	static final String ROLE = System.getProperty("lvb.vstest", "");
+	static final boolean ON = !ROLE.isEmpty();
+	private static int ticks, step, since, wait, fails;
+	private static boolean done;
+	private static String lastScreen = "";
+
+	private static void check(boolean ok, String what) {
+		if (!ok) fails++;
+		LightVsBlight.LOGGER.info("LVB VERSUS {} {}: {}", ROLE, ok ? "ok" : "FAILED", what);
+	}
+
+	private static void send(String action, String arg) {
+		ClientPlayNetworking.send(Net.ActionPayload.simple(action, arg));
+	}
+
+	/** On to the next step, after a short wait. */
+	private static void next(int ticksToWait) {
+		LightVsBlight.LOGGER.info("LVB VERSUS {} step {} done after {} s", ROLE, step, (ticks - since) / 20);
+		step++;
+		since = ticks;
+		wait = ticksToWait;
+	}
+
+	private static void shot(Minecraft mc, String name) {
+		LightVsBlight.LOGGER.info("LVB VERSUS {} shot {}", ROLE, name);
+		ClientShots.capture(mc, name);
+	}
+
+	private static void finish(Minecraft mc, String why) {
+		done = true;
+		LightVsBlight.LOGGER.info("LVB VERSUS {} DONE {}: {}", ROLE, fails == 0 ? "PASS" : "FAIL (" + fails + ")", why);
+		mc.stop();
+	}
+
+	static void tick(Minecraft mc) {
+		if (done) return;
+		ticks++;
+		ClientShots.tickRename(mc);
+		String screen = mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName();
+		if (!screen.equals(lastScreen)) {
+			LightVsBlight.LOGGER.info("LVB VERSUS {} screen: {}", ROLE, screen);
+			lastScreen = screen;
+		}
+		if (mc.player == null) {
+			since = ticks;
+			return;
+		}
+		if (wait-- > 0) return;
+		if (ticks - since > 20 * 60 * 5) {
+			fails++;
+			MatchView v = ClientMatch.view;
+			finish(mc, "stuck at step " + step + ", view " + (v == null ? "none" : v.phase + " paused=" + v.paused + " note=" + v.pauseNote) + ", end '" + ClientMatch.endText + "'");
+			return;
+		}
+		switch (ROLE) {
+			case "host" -> host(mc);
+			case "guest" -> guest(mc);
+			default -> rejoin(mc);
+		}
+	}
+
+	private static boolean playing() {
+		return ClientMatch.view != null && "PLAYING".equals(ClientMatch.view.phase);
+	}
+
+	private static MatchView.BuildingEntry yard(MatchView v, boolean mine) {
+		for (MatchView.BuildingEntry b : v.buildings) {
+			if (ClientMatch.mine(b.side()) == mine && BuildingType.values()[b.type()].isConstructionYard()) return b;
+		}
+		return null;
+	}
+
+	private static void deploy() {
+		for (MatchView.UnitEntry u : ClientMatch.view.units) {
+			if (ClientMatch.mine(u.side()) && UnitType.values()[u.type()].role == UnitType.Role.DEPLOYER) {
+				ClientPlayNetworking.send(new Net.ActionPayload("deploy", "", new int[]{u.entityId()}, 0, 0, 0, -1, -1));
+				return;
+			}
+		}
+	}
+
+	/** The first look at the match: the right side, the right opponent, and nothing of theirs in sight. */
+	private static void checkStart(Side side, String enemy) {
+		MatchView v = ClientMatch.view;
+		check(ClientMatch.side == side, "plays " + ClientMatch.side + " (want " + side + ")");
+		check(v.enemyName.equals(enemy), "the opponent is " + v.enemyName);
+		int own = 0, theirs = 0;
+		for (MatchView.UnitEntry u : v.units) {
+			if (ClientMatch.mine(u.side())) own++;
+			else if (Side.values()[u.side()] != Side.NEUTRAL) theirs++;
+		}
+		check(own > 0 && theirs == 0, own + " units of my own in view, " + theirs + " of theirs");
+	}
+
+	private static void readyUp(boolean ready) {
+		if (!ready && ticks % 40 == 0 && ClientLobby.mine()) {
+			LobbyScreen s = new LobbyScreen();
+			s.start();
+		}
+	}
+
+	private static void backHome(Minecraft mc) {
+		String dim = mc.level.dimension().identifier().getPath();
+		check(dim.equals("overworld"), "back in the " + dim);
+		check(!(mc.gui.screen() instanceof CommanderScreen), "the commander view is closed");
+	}
+
+	private static void host(Minecraft mc) {
+		MatchView v = ClientMatch.view;
+		switch (step) {
+			case 0 -> {
+				LightVsBlightClient.openSetup(mc);
+				next(40);
+			}
+			case 1 -> {
+				shot(mc, "h1_setup");
+				next(30);
+			}
+			case 2 -> {
+				if (mc.gui.screen() instanceof LobbyScreen) check(false, "the setup screen should open first");
+				else if (mc.gui.screen() instanceof SkirmishScreen s) s.versus();
+				next(60);
+			}
+			case 3 -> {
+				check(mc.gui.screen() instanceof LobbyScreen && ClientLobby.isHost(), "the lobby is open and mine");
+				if (ClientLobby.guestId.isEmpty()) shot(mc, "h2_lobby_waiting");
+				next(40);
+			}
+			case 4 -> {
+				if (ClientLobby.guestId.isEmpty() || ClientLobby.settings.opponent() != Side.NETHER) return;
+				if (mc.gui.screen() instanceof LobbyScreen s) {
+					s.cycleMine(1); // the Gilded are taken: Hearth -> Blight, then back
+					s.cycleDay(-1);
+				}
+				next(60);
+			}
+			case 5 -> {
+				check(ClientLobby.settings.side() == Side.BLIGHT || ClientLobby.settings.dayLength() == DayLength.SHORT, "changes arrive: " + ClientLobby.settings.encode());
+				if (mc.gui.screen() instanceof LobbyScreen s) {
+					s.set(ClientLobby.settings.withSide(Side.HEARTH).withEnemy(Side.NETHER));
+					s.message = "";
+				}
+				next(40);
+			}
+			case 6 -> {
+				if (ClientLobby.settings.side() != Side.HEARTH) return;
+				shot(mc, "h3_lobby_both");
+				next(40);
+			}
+			case 7 -> {
+				if (!playing()) {
+					readyUp(ClientLobby.hostReady);
+					return;
+				}
+				next(60);
+			}
+			case 8 -> {
+				checkStart(Side.HEARTH, "GuestPlayer");
+				check(mc.gui.screen() instanceof CommanderScreen, "the commander view is open");
+				deploy();
+				next(40);
+			}
+			case 9 -> {
+				if (yard(v, true) == null) return;
+				next(200);
+			}
+			case 10 -> {
+				check(yard(v, false) == null, "the other base is in the fog");
+				shot(mc, "h4_base");
+				next(20);
+			}
+			case 11 -> {
+				if (!v.paused) return;
+				check(v.pauseNote.contains("GuestPlayer paused"), "paused by the other player: " + v.pauseNote);
+				next(40);
+			}
+			case 12 -> {
+				shot(mc, "h5_paused");
+				next(40);
+			}
+			case 13 -> {
+				send("pause", "");
+				next(60);
+			}
+			case 14 -> {
+				check(!v.paused, "I can resume it");
+				send("speed", "1.5");
+				next(60);
+			}
+			case 15 -> {
+				check(v.speed == 1.5f, "game speed " + v.speed);
+				next(0);
+			}
+			case 16 -> {
+				if (!v.waiting) return;
+				check(v.paused && v.pauseNote.contains("GuestPlayer lost connection"), "the match waits: " + v.pauseNote);
+				next(60);
+			}
+			case 17 -> {
+				shot(mc, "h6_waiting");
+				send("pause", "");
+				next(60);
+			}
+			case 18 -> {
+				check(v.paused, "P can't resume it while they're gone");
+				next(0);
+			}
+			case 19 -> {
+				if (v.paused) return;
+				check(!v.waiting, "they're back and the match goes on");
+				next(0);
+			}
+			case 20 -> {
+				if (ClientMatch.endText.isEmpty()) return;
+				check(ClientMatch.endText.equals("VICTORY"), "the other one gave up: " + ClientMatch.endText);
+				next(40);
+			}
+			case 21 -> {
+				shot(mc, "h7_victory");
+				next(20);
+			}
+			case 22 -> {
+				if (ClientMatch.active) return;
+				next(60);
+			}
+			case 23 -> {
+				backHome(mc);
+				check(ClientLobby.isHost(), "my lobby is still open for another round");
+				finish(mc, "all steps");
+			}
+			default -> {}
+		}
+	}
+
+	private static void guest(Minecraft mc) {
+		MatchView v = ClientMatch.view;
+		switch (step) {
+			case 0 -> {
+				if (!ClientLobby.canJoin()) return;
+				LightVsBlightClient.openSetup(mc);
+				next(60);
+			}
+			case 1 -> {
+				check(mc.gui.screen() instanceof LobbyScreen, "K opens the other player's lobby");
+				shot(mc, "g1_join");
+				next(40);
+			}
+			case 2 -> {
+				if (mc.gui.screen() instanceof LobbyScreen s) s.start();
+				next(40);
+			}
+			case 3 -> {
+				if (!ClientLobby.isGuest()) return;
+				Side before = ClientLobby.settings.opponent();
+				if (mc.gui.screen() instanceof LobbyScreen s) s.cycleMine(1);
+				next(40);
+				check(before == Side.BLIGHT, "started as " + before);
+			}
+			case 4 -> {
+				check(ClientLobby.settings.opponent() == Side.NETHER, "changed faction to " + ClientLobby.settings.opponent());
+				next(0);
+			}
+			case 5 -> {
+				if (ClientLobby.settings.dayLength() != DayLength.SHORT) return;
+				next(160); // the host is trying things out
+			}
+			case 6 -> {
+				if (!playing()) {
+					readyUp(ClientLobby.guestReady);
+					return;
+				}
+				next(60);
+			}
+			case 7 -> {
+				checkStart(Side.NETHER, "HostPlayer");
+				deploy();
+				next(40);
+			}
+			case 8 -> {
+				if (yard(v, true) == null) return;
+				next(300);
+			}
+			case 9 -> {
+				check(yard(v, false) == null, "the other base is in the fog");
+				shot(mc, "g2_base");
+				next(100);
+			}
+			case 10 -> {
+				send("pause", "");
+				next(60);
+			}
+			case 11 -> {
+				check(v.paused, "I can pause it");
+				next(0);
+			}
+			case 12 -> {
+				if (v.paused || v.speed != 1.5f) return;
+				check(true, "the host resumed it and changed the speed");
+				next(100);
+			}
+			case 13 -> {
+				LightVsBlight.LOGGER.info("LVB VERSUS guest READY TO DROP (fails so far: {})", fails);
+				next(20 * 60 * 10);
+			}
+			default -> {}
+		}
+	}
+
+	private static void rejoin(Minecraft mc) {
+		MatchView v = ClientMatch.view;
+		switch (step) {
+			case 0 -> {
+				if (!playing() || !(mc.gui.screen() instanceof CommanderScreen)) return;
+				next(40);
+			}
+			case 1 -> {
+				check(ClientMatch.side == Side.NETHER && yard(v, true) != null, "my side and my base are still mine: " + ClientMatch.side);
+				shot(mc, "g3_back");
+				next(0);
+			}
+			case 2 -> {
+				if (v.paused) return;
+				next(100);
+			}
+			case 3 -> {
+				send("leave", "");
+				next(20);
+			}
+			case 4 -> {
+				if (ClientMatch.endText.isEmpty()) return;
+				check(ClientMatch.endText.equals("DEFEAT"), "giving up is a " + ClientMatch.endText);
+				next(40);
+			}
+			case 5 -> {
+				if (ClientMatch.active) return;
+				next(60);
+			}
+			case 6 -> {
+				backHome(mc);
+				finish(mc, "all steps");
+			}
+			default -> {}
+		}
+	}
+}

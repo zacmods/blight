@@ -1,0 +1,80 @@
+name: Two players
+
+# Two real clients on one server meet in the lobby and play each other (VersusTest.java). Halfway the guest's game is
+# killed and started again: the match has to wait for it. Pictures go to the "versus-screens" branch.
+#   gh workflow run versus.yml --ref main
+on:
+  workflow_dispatch:
+
+jobs:
+  versus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick xdotool mesa-utils libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      - name: Play
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          DISPLAY: ':99'
+        run: |
+          chmod +x gradlew
+          ./gradlew classes --console=plain --no-daemon > build.log 2>&1 || { grep -A6 -E "error:|FAILED" build.log | head -80; exit 1; }
+          mkdir -p shots run-vs-server run-vs-host run-vs-guest
+          echo "eula=true" > run-vs-server/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nenforce-secure-profile=false\nspawn-protection=0\nwhite-list=false\nmax-tick-time=-1\n" > run-vs-server/server.properties
+          for d in run-vs-host run-vs-guest; do
+            printf "onboardAccessibility:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:6\nsimulationDistance:6\ntutorialStep:none\nnarrator:0\nsoundCategory_master:0.0\nmaxFps:15\nguiScale:2\n" > $d/options.txt
+          done
+          Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
+          sleep 2
+          (timeout -k 30 2300 ./gradlew runVersusserver --console=plain --no-daemon > shots/server.log 2>&1 || true) &
+          for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
+          (timeout -k 30 2200 ./gradlew runVersushost --console=plain --no-daemon > shots/host.log 2>&1 || true) &
+          sleep 15
+          (timeout -k 30 2200 ./gradlew runVersusguest --console=plain --no-daemon -Plvb.vstest=guest > shots/guest.log 2>&1 || true) &
+          for i in $(seq 1 1200); do
+            grep -q "READY TO DROP" shots/guest.log && break
+            grep -qE "LVB VERSUS (host|guest) DONE" shots/host.log shots/guest.log && break
+            sleep 1
+          done
+          if grep -q "READY TO DROP" shots/guest.log; then
+            echo "killing the guest's game"
+            pkill -9 -f "lvb.vstest=guest" || true
+            sleep 25
+            (timeout -k 30 1200 ./gradlew runVersusguest --console=plain --no-daemon -Plvb.vstest=rejoin > shots/rejoin.log 2>&1 || true) &
+            for i in $(seq 1 700); do
+              grep -q "LVB VERSUS host DONE" shots/host.log && grep -q "LVB VERSUS rejoin DONE" shots/rejoin.log 2>/dev/null && break
+              sleep 1
+            done
+          fi
+          sleep 3
+          cp run-vs-host/screenshots/*.png shots/ 2>/dev/null || true
+          cp run-vs-guest/screenshots/*.png shots/ 2>/dev/null || true
+          pkill -f java || true
+          touch shots/rejoin.log
+          echo "=== server"; grep -E "LVB (LOBBY|VERSUS)|Shardfall|joined the game|left the game|Can.t keep up|ERROR|Exception" shots/server.log | cut -c1-300 | head -60
+          for w in host guest rejoin; do echo "=== $w"; grep -E "LVB VERSUS|ERROR|Exception" shots/$w.log | grep -v "OpenGL\|Realms" | sed 's/.*LVB VERSUS/LVB VERSUS/' | cut -c1-300 | head -90; done
+          ! grep -h "LVB VERSUS" shots/host.log shots/guest.log shots/rejoin.log | grep -q "FAILED"
+          grep -q "LVB VERSUS host DONE PASS" shots/host.log
+          grep -q "LVB VERSUS rejoin DONE PASS" shots/rejoin.log
+      - name: Publish pictures
+        if: always()
+        run: |
+          cd shots
+          git init -q
+          git checkout -q -b versus-screens
+          echo "Two-player test, ${{ github.sha }}" > README.md
+          git add -A
+          git -c user.name="lvb-ci" -c user.email="ci@users.noreply.github.com" commit -qm "Two-player test ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" versus-screens

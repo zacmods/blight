@@ -244,7 +244,7 @@ public final class ClientShots {
 	}
 
 	/** Takes a screenshot the way F2 does; the file is renamed to the scene name once it appears. */
-	private static void capture(Minecraft mc, String name) {
+	static void capture(Minecraft mc, String name) {
 		try {
 			java.io.File dir = shotDir(mc);
 			String[] list = dir.list();
@@ -258,7 +258,7 @@ public final class ClientShots {
 	}
 
 	/** Called every tick: gives the newest screenshot its scene name. */
-	private static void tickRename(Minecraft mc) {
+	static void tickRename(Minecraft mc) {
 		if (renameTo == null) return;
 		String[] list = shotDir(mc).list();
 		if (list != null) {

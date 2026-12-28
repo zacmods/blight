@@ -45,12 +45,30 @@ public class LightVsBlightClient implements ClientModInitializer {
 					CommanderCamera.focus(payload.x(), payload.z());
 					CommanderCamera.height = 40;
 					CommanderCamera.yawIndex = 0;
-					ClientMatch.announce("Starting a skirmish as the " + ClientMatch.side.displayName);
+					ClientMatch.announce("You are the " + ClientMatch.side.displayName);
 					mc.gui.setScreen(new CommanderScreen());
 					MusicDirector.onMatchStart();
 				}
 				case "setup" -> {
 					if (!ClientMatch.active) mc.gui.setScreen(new SkirmishScreen());
+				}
+				case "versus" -> {
+					if (ClientMatch.active) return;
+					SkirmishScreen s = new SkirmishScreen();
+					mc.gui.setScreen(s);
+					s.versus();
+				}
+				case "lobby" -> {
+					boolean was = ClientLobby.mine();
+					ClientLobby.update(payload.text());
+					if (ClientLobby.mine() && !was && !ClientMatch.active && !(mc.gui.screen() instanceof LobbyScreen)) mc.gui.setScreen(new LobbyScreen());
+					else if (!ClientLobby.exists() && mc.gui.screen() instanceof LobbyScreen) mc.gui.setScreen(null);
+				}
+				case "notice" -> {
+					if (mc.gui.screen() instanceof SkirmishScreen s) s.message = payload.text();
+				}
+				case "preparing" -> {
+					if (mc.gui.screen() instanceof SkirmishScreen) mc.gui.setScreen(null);
 				}
 				case "focus" -> {
 					CommanderCamera.focus(payload.x(), payload.z());
@@ -82,13 +100,14 @@ public class LightVsBlightClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			ClientShots.tick(mc);
+			if (VersusTest.ON) VersusTest.tick(mc);
 			if (SpeedTest.ON) SpeedTest.tick(mc);
 			if (!mc.isPaused()) MusicDirector.tick(mc);
 			while (OPEN_COMMANDER.consumeClick()) {
 				if (ClientMatch.active && !(mc.gui.screen() instanceof CommanderScreen)) {
 					mc.gui.setScreen(new CommanderScreen());
 				} else if (!ClientMatch.active && mc.gui.screen() == null && mc.player != null) {
-					mc.gui.setScreen(new SkirmishScreen()); // outside a match, K sets up a skirmish
+					openSetup(mc);
 				}
 			}
 			if (mc.gui.screen() instanceof CommanderScreen) NightSight.apply(mc);
@@ -111,7 +130,13 @@ public class LightVsBlightClient implements ClientModInitializer {
 			MusicDirector.onClosed();
 			CanopyHider.forget();
 			ClientMatch.reset();
+			ClientLobby.clear();
 		});
+	}
+
+	/** Outside a match, K sets up a skirmish, or goes to the one-on-one lobby you're in or could join. */
+	static void openSetup(Minecraft mc) {
+		mc.gui.setScreen(ClientLobby.mine() || ClientLobby.canJoin() ? new LobbyScreen() : new SkirmishScreen());
 	}
 
 	private static void playSound(String id) {

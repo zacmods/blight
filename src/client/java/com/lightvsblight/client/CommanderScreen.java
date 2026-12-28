@@ -202,13 +202,23 @@ public class CommanderScreen extends Screen {
 		drawSong(g);
 		if (view != null && view.paused) {
 			int cx = (this.width - SIDEBAR_W) / 2;
-			g.fill(cx - 70, 28, cx + 70, 52, 0xC0000000);
+			// who paused it, or who the match is waiting for (P does nothing then)
+			List<String> note = new ArrayList<>();
+			if (!view.pauseNote.isEmpty()) for (String part : view.pauseNote.split("\n")) note.addAll(wrap(part, Math.max(140, sidebarX() - 40)));
+			int half = 70;
+			for (String line : note) half = Math.max(half, font.width(line) / 2 + 8);
+			g.fill(cx - half, 28, cx + half, 43 + note.size() * 10 + (view.waiting ? 1 : 10), 0xC0000000);
 			g.pose().pushMatrix();
 			g.pose().translate(cx, 32);
 			g.pose().scale(1.5f);
 			g.centeredText(font, "Paused", 0, 0, C_TEXT);
 			g.pose().popMatrix();
-			g.centeredText(font, "P to resume", cx, 43, C_DIM);
+			int ny = 43;
+			for (String line : note) {
+				g.centeredText(font, line, cx, ny + 1, C_WARN);
+				ny += 10;
+			}
+			if (!view.waiting) g.centeredText(font, "P to resume", cx, ny, C_DIM);
 		}
 		if (view != null) {
 			drawSidebar(g, view);
@@ -842,7 +852,7 @@ public class CommanderScreen extends Screen {
 			} else {
 				leaveArmedAt = System.currentTimeMillis();
 			}
-		}, null, "Ends the match and sends you home."));
+		}, null, view.enemyName.isEmpty() ? "Ends the match and sends you home." : "Gives up: " + view.enemyName + " wins."));
 	}
 
 	/** One row of the build or train list. */

@@ -74,7 +74,9 @@ public final class Net {
 
 	/**
 	 * Server -> client: one-off events. kind = "announce" (text + sound), "start" (open commander view, x/z = camera focus),
-	 * "focus" (move camera), "end" (text = VICTORY / DEFEAT), "closed" (match is over, close the view).
+	 * "focus" (move camera), "end" (text = VICTORY / DEFEAT), "closed" (match is over, close the view), "lobby" (text = the
+	 * one-on-one lobby, see Lobby.encode; "" = none), "notice" (a line for the lobby screen), "preparing" (the match both
+	 * players agreed to is being made: close the lobby screen).
 	 */
 	public record EventPayload(String kind, String text, String sound, double x, double z) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<EventPayload> TYPE = new CustomPacketPayload.Type<>(LightVsBlight.id("event"));

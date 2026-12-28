@@ -24,29 +24,33 @@ import net.minecraft.network.chat.Component;
  * and fog of war, then Start. Opened with K outside a match, or /lvb skirmish. The last setup is remembered.
  */
 public class SkirmishScreen extends Screen {
-	private static final int C_TEXT = 0xFFE8E8E8;
-	private static final int C_DIM = 0xFF8A9098;
-	private static final int C_WARN = 0xFFE8B84A;
-	private static final int C_CRYSTAL = 0xFFFFD23F;
+	static final int C_TEXT = 0xFFE8E8E8;
+	static final int C_DIM = 0xFF8A9098;
+	static final int C_WARN = 0xFFE8B84A;
+	static final int C_CRYSTAL = 0xFFFFD23F;
 	private static final int C_ROW = 0xFF1A2026;
 	private static final int C_ROW_HOVER = 0xE0202830;
 
-	private record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
+	record Btn(int x, int y, int w, int h, Runnable left, Runnable right, String tip) {
 		boolean contains(double mx, double my) {
 			return mx >= x && mx < x + w && my >= y && my < y + h;
 		}
 	}
 
-	private final List<Btn> buttons = new ArrayList<>();
+	final List<Btn> buttons = new ArrayList<>();
 	/** The game speed slider's bar, as last drawn, and whether it's being dragged. */
-	private int barX = -1, barY, barW;
-	private boolean dragging;
-	private MatchSettings settings;
-	private int mouseX, mouseY;
-	private String message = "";
+	int barX = -1, barY, barW;
+	boolean dragging;
+	MatchSettings settings;
+	int mouseX, mouseY;
+	String message = "";
 
 	public SkirmishScreen() {
-		super(Component.literal("Skirmish"));
+		this("Skirmish");
+	}
+
+	SkirmishScreen(String title) {
+		super(Component.literal(title));
 		settings = MatchSettings.decode(Settings.skirmish);
 	}
 
@@ -55,7 +59,7 @@ public class SkirmishScreen extends Screen {
 		Minecraft.getInstance().gui.setScreen(null);
 	}
 
-	private void set(MatchSettings s) {
+	protected void set(MatchSettings s) {
 		settings = s;
 		Settings.skirmish = s.encode();
 		Settings.save();
@@ -66,7 +70,7 @@ public class SkirmishScreen extends Screen {
 		return all[Math.floorMod(e.ordinal() + dir, all.length)];
 	}
 
-	private static Side cyclePlayer(Side s, int dir) {
+	static Side cyclePlayer(Side s, int dir) {
 		Side[] all = Side.PLAYERS;
 		int i = 0;
 		for (int k = 0; k < all.length; k++) if (all[k] == s) i = k;
@@ -83,7 +87,7 @@ public class SkirmishScreen extends Screen {
 		set(settings.withEnemy(e));
 	}
 
-	private static String blurb(Side side) {
+	static String blurb(Side side) {
 		return switch (side) {
 			case HEARTH -> "The Hearth: villagers, golems and light. Strong walls, few expensive units.";
 			case BLIGHT -> "The Blight: hostile mobs and creep. Many cheap units that heal on their creep.";
@@ -97,12 +101,12 @@ public class SkirmishScreen extends Screen {
 		set(new MatchSettings(s.side(), cycle(s.difficulty(), dir), s.dayLength(), s.startShards(), s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
-	private void cycleDay(int dir) {
+	void cycleDay(int dir) {
 		MatchSettings s = settings;
 		set(new MatchSettings(s.side(), s.difficulty(), cycle(s.dayLength(), dir), s.startShards(), s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
-	private void cycleShards(int dir) {
+	void cycleShards(int dir) {
 		MatchSettings s = settings;
 		int[] c = MatchSettings.SHARD_CHOICES;
 		int i = 0;
@@ -110,17 +114,27 @@ public class SkirmishScreen extends Screen {
 		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), c[Math.floorMod(i + dir, c.length)], s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
-	private void toggleFog() {
+	void toggleFog() {
 		MatchSettings s = settings;
 		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), !s.fog(), s.forests(), s.speed(), s.opponent()));
 	}
 
-	private void cycleForests(int dir) {
+	void cycleForests(int dir) {
 		MatchSettings s = settings;
 		set(new MatchSettings(s.side(), s.difficulty(), s.dayLength(), s.startShards(), s.fog(), cycle(s.forests(), dir), s.speed(), s.opponent()));
 	}
 
-	private void start() {
+	/** Opens the one-on-one lobby with these settings; the server's answer opens its screen. */
+	void versus() {
+		if (!ClientPlayNetworking.canSend(Net.ActionPayload.TYPE)) {
+			message = "This server doesn't have Shardfall installed.";
+			return;
+		}
+		message = "";
+		ClientPlayNetworking.send(Net.ActionPayload.simple("lobby_open", settings.encode()));
+	}
+
+	void start() {
 		if (!ClientPlayNetworking.canSend(Net.ActionPayload.TYPE)) {
 			message = "This server doesn't have Shardfall installed.";
 			return;
@@ -194,36 +208,42 @@ public class SkirmishScreen extends Screen {
 			g.centeredText(font, message, cx, ry, C_WARN);
 			ry += 14;
 		}
-		button(g, cx - 104, ry, 100, "Start", this::start);
-		button(g, cx + 4, ry, 100, "Cancel", this::onClose);
+		button(g, cx - 130, ry, 80, "Start", this::start);
+		button(g, cx - 45, ry, 90, "Two players", this::versus, "One on one against another person: someone on your home network (Open to LAN) "
+				+ "or on the same server. Opens a lobby where you each pick a faction.");
+		button(g, cx + 50, ry, 80, "Cancel", this::onClose);
 		ry += 22;
 		g.centeredText(font, "Click a setting to change it (right-click goes back)", cx, ry, 0xFF5A6068);
 
+		drawTips(g, mx, my, x + w);
+	}
+
+	void drawTips(GuiGraphicsExtractor g, int mx, int my, int panelRight) {
 		for (Btn b : buttons) {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) {
-				drawTooltip(g, b.tip(), b, x + w);
+				drawTooltip(g, b.tip(), b, panelRight);
 				break;
 			}
 		}
 	}
 
-	private void row(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, int valueColor, Runnable left, Runnable right,
+	void row(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, int valueColor, Runnable left, Runnable right,
 			String tip) {
 		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 13;
 		g.fill(x, y, x + w, y + 13, hover ? C_ROW_HOVER : C_ROW);
 		g.text(font, label, x + 4, y + 3, C_DIM);
-		String shown = "‹ " + value + " ›";
+		String shown = left == null ? value : "‹ " + value + " ›"; // no arrows where there's nothing to choose
 		g.text(font, shown, x + w - 4 - font.width(shown), y + 3, valueColor);
 		buttons.add(new Btn(x, y, w, 13, left, right, tip));
 	}
 
-	private float speedAt(double mx) {
+	float speedAt(double mx) {
 		double t = (mx - barX) / (double) Math.max(1, barW);
 		return MatchSettings.snapSpeed(MatchSettings.SPEED_MIN + t * (MatchSettings.SPEED_MAX - MatchSettings.SPEED_MIN));
 	}
 
 	/** Game speed: drag (or click) along the bar, 0.5x to 2x in quarter steps. */
-	private void speedSlider(GuiGraphicsExtractor g, int x, int y, int w) {
+	void speedSlider(GuiGraphicsExtractor g, int x, int y, int w) {
 		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 13;
 		g.fill(x, y, x + w, y + 13, hover || dragging ? C_ROW_HOVER : C_ROW);
 		g.text(font, "Game speed", x + 4, y + 3, C_DIM);
@@ -252,12 +272,16 @@ public class SkirmishScreen extends Screen {
 		g.fill(kx - 1, y - 4, kx + 2, y + 5, 0xFFE8E8E8);
 	}
 
-	private void button(GuiGraphicsExtractor g, int x, int y, int w, String label, Runnable action) {
+	void button(GuiGraphicsExtractor g, int x, int y, int w, String label, Runnable action) {
+		button(g, x, y, w, label, action, "");
+	}
+
+	void button(GuiGraphicsExtractor g, int x, int y, int w, String label, Runnable action, String tip) {
 		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 16;
 		g.fill(x - 1, y - 1, x + w + 1, y + 17, 0xFF3A4450);
 		g.fill(x, y, x + w, y + 16, hover ? 0xFF2C3A48 : C_ROW);
 		g.centeredText(font, label, x + w / 2, y + 4, C_TEXT);
-		buttons.add(new Btn(x, y, w, 16, action, null, ""));
+		buttons.add(new Btn(x, y, w, 16, action, null, tip));
 	}
 
 	/** Beside the panel when there's room, else under the row (or over it): never on the row itself. */
@@ -278,7 +302,7 @@ public class SkirmishScreen extends Screen {
 	}
 
 
-	private List<String> wrap(String text, int width) {
+	List<String> wrap(String text, int width) {
 		List<String> out = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" ")) {
