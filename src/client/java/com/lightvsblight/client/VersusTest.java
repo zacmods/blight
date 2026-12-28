@@ -394,9 +394,18 @@ final class VersusTest {
 			case 12 -> {
 				if (v.paused || v.speed != 1.5f) return;
 				check(true, "the host resumed it and changed the speed");
-				next(100);
+				// across the map and back, as with clicks on the minimap: the server mustn't pull the camera back
+				CommanderCamera.knocked = 0;
+				CommanderCamera.focus(v.arenaMinX + 40, v.arenaMinZ + 40);
+				next(60);
 			}
 			case 13 -> {
+				double d = Math.hypot(mc.player.getX() - v.arenaMinX - 40, mc.player.getZ() - v.arenaMinZ - 40);
+				check(CommanderCamera.knocked == 0 && d < 60, "the camera goes where it is sent: pulled back " + CommanderCamera.knocked + " times, " + (int) d + " blocks off");
+				CommanderCamera.focus(yard(v, true).centerX(), yard(v, true).centerZ());
+				next(60);
+			}
+			case 14 -> {
 				LightVsBlight.LOGGER.info("LVB VERSUS guest READY TO DROP (fails so far: {})", fails);
 				next(20 * 60 * 10);
 			}

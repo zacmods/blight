@@ -86,10 +86,14 @@ public final class CommanderCamera {
 		return Double.isNaN(groundSmoothed) ? baseY() : groundSmoothed;
 	}
 
+	/** Where the last tick put the camera, and how often something else had moved it since (the two-player test reads this). */
+	private static Vec3 applied;
+	static int knocked;
+
 	/** Top of the solid ground (leaves don't count: the see-through canopy handles those). */
 	private static double terrainTop(ClientLevel level, double x, double z) {
 		int h = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
-		return h <= level.getMinY() + 1 ? baseY() : h; // unloaded chunk
+		return h <= level.getMinY() + 1 ? groundY() : h; // not loaded yet: stay at the height we have, or the view bobs while a slow computer loads
 	}
 
 	private static Vec3 fullEye(double ground) {
@@ -111,6 +115,7 @@ public final class CommanderCamera {
 	 * inside a mountain.
 	 */
 	private static void followTerrain(ClientLevel level) {
+		if (Double.isNaN(groundSmoothed) && level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(focusX), (int) Math.floor(focusZ)) <= level.getMinY() + 1) return;
 		double sum = 0;
 		int n = 0;
 		for (int dx = -4; dx <= 4; dx += 4) {
@@ -120,7 +125,7 @@ public final class CommanderCamera {
 			}
 		}
 		double target = sum / n;
-		groundSmoothed = Double.isNaN(groundSmoothed) || Math.abs(target - groundSmoothed) > 60 ? target
+		groundSmoothed = Double.isNaN(groundSmoothed) || Math.abs(target - groundSmoothed) > 60 || sentAway() ? target
 				: groundSmoothed + (target - groundSmoothed) * 0.2;
 
 		Vec3 focus = new Vec3(focusX, groundSmoothed, focusZ);
@@ -137,6 +142,16 @@ public final class CommanderCamera {
 		armSmoothed += (allowed - armSmoothed) * (allowed < armSmoothed ? 0.5 : 0.1);
 	}
 
+	private static double lastFocusX = Double.NaN, lastFocusZ;
+
+	/** The view was sent somewhere else (minimap, alert): start there at the right height instead of gliding to it. */
+	private static boolean sentAway() {
+		boolean far = Math.hypot(focusX - lastFocusX, focusZ - lastFocusZ) > 24;
+		lastFocusX = focusX;
+		lastFocusZ = focusZ;
+		return far;
+	}
+
 	/** Called every client tick while the commander view is open. */
 	public static void apply(Minecraft mc) {
 		LocalPlayer player = mc.player;
@@ -149,7 +164,9 @@ public final class CommanderCamera {
 			if (eye.y < floor) eye = new Vec3(eye.x, floor, eye.z);
 		}
 		double eyeHeight = player.getEyeHeight();
+		if (applied != null && player.position().distanceTo(applied) > 0.5) knocked++;
 		player.setPos(eye.x, eye.y - eyeHeight, eye.z);
+		applied = player.position();
 		player.setDeltaMovement(Vec3.ZERO);
 		player.setYRot(yaw());
 		player.setXRot(PITCH);

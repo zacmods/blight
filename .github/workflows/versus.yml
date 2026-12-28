@@ -86,6 +86,8 @@ jobs:
           echo "=== server"; grep -E "LVB (LOBBY|VERSUS)|Shardfall|joined the game|left the game|Can.t keep up|ERROR|Exception" shots/server.log | cut -c1-300 | head -60
           grep "LVB VERSUS LAN" shots/host.log || true
           for w in host guest rejoin; do echo "=== $w"; grep -E "LVB VERSUS|ERROR|Exception" shots/$w.log | grep -v "OpenGL\|Realms" | sed 's/.*LVB VERSUS/LVB VERSUS/' | cut -c1-300 | head -90; done
+          echo "server pulled a player back: $(cat shots/server.log | grep -c 'moved too quickly\|moved wrongly') times"
+          ! grep -q "moved too quickly" shots/server.log
           ! grep -h "LVB VERSUS" shots/host.log shots/guest.log shots/rejoin.log | grep -q "FAILED"
           grep -q "LVB VERSUS host DONE PASS" shots/host.log
           grep -q "LVB VERSUS rejoin READY TO DROP AGAIN (fails so far: 0)" shots/rejoin.log

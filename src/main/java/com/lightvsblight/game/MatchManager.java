@@ -1162,6 +1162,12 @@ public final class MatchManager {
 		return start(player, null, settings);
 	}
 
+	/** This player's body is a commander's camera right now. */
+	public static boolean commanding(ServerPlayer player) {
+		Match m = current;
+		return m != null && player.isSpectator() && player.level() == m.level && m.commanders.containsKey(player.getUUID());
+	}
+
 	/** One player against another: the host plays settings.side(), the guest settings.opponent(). */
 	static String startVersus(ServerPlayer host, ServerPlayer guest, MatchSettings settings) {
 		if (guest.level().dimension().equals(ARENA)) return guest.getName().getString() + " is still in the arena.";

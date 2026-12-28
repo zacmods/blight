@@ -55,6 +55,7 @@ jobs:
           echo "== Minecraft music"; javap -p -cp "$JAR" net.minecraft.client.Minecraft | grep -iE "music|sound" || true
           COMMON=$(find .gradle/loom-cache ~/.gradle/caches -name "minecraft-common-*.jar" 2>/dev/null | head -1)
           echo "common: $COMMON"
+          javap -p -cp "${COMMON:-$JAR}" net.minecraft.server.network.ServerGamePacketListenerImpl | grep -iE "shouldCheck|handleMovePlayer| player;" || true
           for c in net.minecraft.sounds.SoundEvent net.minecraft.sounds.Music net.minecraft.sounds.SoundSource; do
             echo "== $c"; javap -p -cp "${COMMON:-$JAR}" $c 2>&1 | head -40
           done
