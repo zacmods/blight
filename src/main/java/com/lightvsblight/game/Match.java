@@ -788,6 +788,44 @@ public class Match {
 			sendViews();
 		}
 		perf[4] += System.nanoTime() - p4;
+		if (STRESS > 0) stress();
+	}
+
+	/** Lab knob stress.ramp=1 (stress.yml): how much bigger armies cost. Off in every real game. */
+	private static final int STRESS = (int) Tune.f("stress.ramp", 0f);
+	private static final int[] STRESS_POP = {100, 150, 200, 300};
+
+	/**
+	 * From the first minute both armies are filled up to 100, 150, 200 and 300 population, 90 seconds each, topped up
+	 * every 5 seconds and sent to fight over the middle of the map; logs what a whole server tick costs.
+	 */
+	private void stress() {
+		int step = (playTicks - 1200) / 1800;
+		if (playTicks < 1200 || step >= STRESS_POP.length || playTicks % 100 != 0) return;
+		int want = STRESS_POP[step];
+		if (playTicks % 200 == 0) {
+			long worst = 0;
+			for (long t : server.getTickTimesNanos()) worst = Math.max(worst, t);
+			StringBuilder pops = new StringBuilder();
+			for (Faction f : factions.values()) pops.append(f.pop()).append(' ');
+			LightVsBlight.LOGGER.info("LVB STRESS t={}s level={} pop {}units={} server tick {} ms on average, worst {} ms", playTicks / 20, want, pops,
+					unitCount(), String.format("%.1f", server.getAverageTickTimeNanos() / 1e6), String.format("%.1f", worst / 1e6));
+		}
+		for (Faction f : factions.values()) {
+			UnitType[] mix = switch (f.side) {
+				case HEARTH -> new UnitType[]{UnitType.MILITIA, UnitType.CROSSBOWMAN, UnitType.MILITIA, UnitType.LANCER, UnitType.CROSSBOWMAN, UnitType.IRON_GOLEM};
+				case BLIGHT -> new UnitType[]{UnitType.ZOMBIE, UnitType.SKELETON, UnitType.ZOMBIE, UnitType.SPIDER, UnitType.SKELETON, UnitType.SKELETON_HORSEMAN};
+				default -> new UnitType[]{UnitType.PIGLIN, UnitType.PIGLIN_CROSSBOW, UnitType.PIGLIN, UnitType.HOGLIN, UnitType.PIGLIN_CROSSBOW, UnitType.PIGLIN_BRUTE};
+			};
+			double side = f == factions.values().iterator().next() ? -1 : 1;
+			for (int i = 0; f.pop() < want && i < 400; i++) {
+				double x = center().x + side * (14 + random.nextInt(26)), z = center().z + random.nextInt(50) - 25;
+				Unit u = spawnUnit(f, mix[i % mix.length], new Vec3(x, surfaceY((int) Math.floor(x), (int) Math.floor(z)), z));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				u.orderMove(center(), true);
+			}
+		}
 	}
 
 	private boolean computeNight() {

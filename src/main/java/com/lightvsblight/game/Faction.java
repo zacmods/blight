@@ -8,7 +8,8 @@ import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 public class Faction {
-	public static final int POP_CAP = 100;
+	/** Zac kept hitting 100 (v0.33). What an army this size costs the server and the frame rate: stress.yml. */
+	public static final int POP_CAP = (int) Tune.f("pop.cap", 200f);
 
 	public final Side side;
 	public final Match match;

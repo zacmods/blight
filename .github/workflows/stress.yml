@@ -1,0 +1,89 @@
+name: Stress
+
+# What bigger armies cost: both sides are filled to 100, 150, 200 and 300 population for 90 seconds each and fight over
+# the middle of the map (Match.stress). "server" logs the time of a whole server tick (50 ms is the limit at 1x speed,
+# 25 ms at 2x); "client" watches it with a real client (software rendering: compare the steps, not absolute FPS).
+#   gh workflow run stress.yml --ref main
+on:
+  workflow_dispatch:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['hearth:blight', 'nether:blight', 'hearth:nether']
+        seed: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fight
+        run: |
+          chmod +x gradlew
+          mkdir -p run-full
+          echo "eula=true" > run-full/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nmax-tick-time=-1\nlevel-seed=${{ matrix.seed }}\n" > run-full/server.properties
+          timeout -k 30 1800 ./gradlew runFullgame --console=plain --no-daemon -Plvb.full=${{ matrix.pair }} -Plvb.full.minutes=7 -Plvb.tune=stress.ramp=1 > stress.log 2>&1 || true
+          grep -E "ERROR|Exception" stress.log | head -20
+          grep -E "LVB STRESS|LVB PERF" stress.log | sed 's/.*LVB /LVB /'
+          grep -q "LVB STRESS" stress.log
+
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick xdotool mesa-utils libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      - name: Play and capture
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          DISPLAY: ':99'
+        run: |
+          chmod +x gradlew
+          ./gradlew classes --console=plain -q
+          mkdir -p shots run-shots-server run-shots-client
+          echo "eula=true" > run-shots-server/eula.txt
+          printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nenforce-secure-profile=false\nspawn-protection=0\nwhite-list=false\nenforce-whitelist=false\n" > run-shots-server/server.properties
+          printf "onboardAccessibility:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:10\nsimulationDistance:8\ntutorialStep:none\nnarrator:0\nsoundCategory_master:0.0\npreferredGraphicsBackend:opengl\nguiScale:2\n" > run-shots-client/options.txt
+          Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
+          sleep 2
+          glxinfo -B | head -20 || true
+          (timeout -k 30 1200 ./gradlew runShotserver -Plvb.tune=stress.ramp=1 --console=plain --no-daemon > shots/server.log 2>&1 || true) &
+          for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
+          grep -m1 "Done (" shots/server.log || { tail -50 shots/server.log; }
+          (timeout -k 30 1100 ./gradlew runShotclient -Plvb.fpstest=true --console=plain --no-daemon > shots/client.log 2>&1 || true) &
+          CLIENT=$!
+          sleep 20
+          xdotool mousemove 800 450 || true
+          for i in $(seq 1 1100); do
+            grep -q "LVB SHOTS DONE" shots/client.log && break
+            kill -0 $CLIENT 2>/dev/null || break
+            sleep 1
+          done
+          sleep 5
+          cp run-shots-client/screenshots/*.png shots/ 2>/dev/null || echo "no screenshots were saved"
+          ls shots
+          cp run-shots-client/logs/latest.log shots/client-latest.log 2>/dev/null || true
+          pkill -f runShotserver || true
+          pkill -f java || true
+          echo "=== frame rate"; grep -E "LVB FPS" shots/client.log | sed 's/.*LVB FPS/LVB FPS/'
+          echo "=== server"; grep -E "LVB STRESS|LVB PERF" shots/server.log | sed 's/.*LVB /LVB /'
+          grep -E "ERROR|Exception" shots/client.log shots/server.log | head -20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stress-shots
+          path: shots

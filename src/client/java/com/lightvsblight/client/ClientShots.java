@@ -28,6 +28,9 @@ public final class ClientShots {
 		boolean aim(Minecraft mc, MatchView v);
 	}
 
+	/** stress.yml: only watches the middle of the map while Match.stress fills it, for the frame rate. */
+	private static final boolean FPS_TEST = Boolean.getBoolean("lvb.fpstest");
+
 	private record Scene(int atSecond, String name, Aim aim, int settleTicks) {}
 
 	private static final List<Scene> SCENES = new ArrayList<>();
@@ -125,6 +128,19 @@ public final class ClientShots {
 		}, 20));
 	}
 
+	static {
+		if (FPS_TEST) {
+			SCENES.clear();
+			SCENES.add(new Scene(20, "s0_before", (mc, v) -> middle(v), 20));
+			for (int i = 0; i < 4; i++) SCENES.add(new Scene(75 + 90 * i, "s" + (i + 1) + "_pop" + new int[]{100, 150, 200, 300}[i], (mc, v) -> middle(v), 1300));
+		}
+	}
+
+	private static boolean middle(MatchView v) {
+		ClientFog.reveal = true;
+		return at(v.arenaMinX + v.arenaSize / 2.0, v.arenaMinZ + v.arenaSize / 2.0, 40, 0);
+	}
+
 	/** The button (SpeedTest.spots) the pretend mouse is over, or null. */
 	static String hover;
 
@@ -157,8 +173,8 @@ public final class ClientShots {
 		tickRename(mc);
 		// client frame rate, to catch rendering regressions (software Vulkan in CI: compare runs, not absolute numbers)
 		if (ticks % 100 == 0) {
-			LightVsBlight.LOGGER.info("LVB FPS {} at {}s (in match: {}, hidden leaves: {}); commander view {} ms/frame, see-through trees {} ms/update",
-					mc.getFps(), ticks / 20, ClientMatch.view != null, CanopyHider.hiddenCount(),
+			LightVsBlight.LOGGER.info("LVB FPS {} at {}s (match {} s, {} units; in match: {}, hidden leaves: {}); commander view {} ms/frame, see-through trees {} ms/update",
+					mc.getFps(), ticks / 20, ClientMatch.view == null ? 0 : ClientMatch.view.timeSeconds, ClientMatch.view == null ? 0 : ClientMatch.view.units.size(), ClientMatch.view != null, CanopyHider.hiddenCount(),
 					String.format("%.2f", CommanderScreen.uiNanos / 1e6 / Math.max(1, CommanderScreen.uiFrames)),
 					String.format("%.2f", CanopyHider.nanos / 1e6 / Math.max(1, CanopyHider.updates)));
 			CommanderScreen.uiNanos = 0;
