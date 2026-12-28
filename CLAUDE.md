@@ -148,15 +148,15 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 26 2026)
 
-- **Version v0.28** (Dec 27 2026; Zac: Blight against the Gilded far from 50%, anything open for change; ~5,850 AI games): Tap roots, Smite;
-  see History v0.28. Jar: run 52079483967 (`shardfall-0.28.0.jar`). All three pairings within 7 points of even (44/47/52).
+- **Version v0.29** (Dec 27 2026; Zac: play games, make sure it's balanced; ~3,300 AI games): units no longer stall at waypoints, no numbers
+  changed; see History v0.29. Jar: run 52185432121 (`shardfall-0.29.0.jar`). All three pairings within 3 points of even (49/49/47).
 - Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
-  confirmed: big units at walls are fine, the Eclipse is strong enough. He hasn't played v0.27 or v0.28 yet; he worried v0.27 went too far.
+  confirmed: big units at walls are fine, the Eclipse is strong enough. He and his son hadn't played v0.27-v0.29 yet (Dec 27); he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 124 after v0.28; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 126 after v0.29; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -179,6 +179,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version`
   (since v0.24) and so in the jar's name: bump all of them.
+- **Raised with Zac (Dec 27):** on Easy the AI Hearth is far stronger than the Easy Blight or Gilded (87% and 73%).
 - **Known flakes:** "field 1 is not fully reachable" once (seed 42, v0.23); the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
@@ -437,6 +438,20 @@ Hearth-Blight, tried and dropped or left at the old value: `blight.lit` 0.45, Zo
 `Research.IRON_HELMS` comes within minutes, so `blight.day` hardly matters. Final check, seeds 401-408, 128 a pairing, both starts (Hearth beats
 Blight / Hearth beats Gilded / Blight beats Gilded): v0.27 43/54/38, v0.28 44/47/52. Seeds used so far: up to 408.
 `Building.demolish` left a cobblestone lump in 1 fallen wall of 4; two in one gap kept Hoglins out (self-test seed 7, snow). Walls leave none now.
+
+v0.29 (Dec 27 2026, AI games only; ~3,300 games). (1) **Waypoint stall**, in `Unit.routeLeg` since v0.10: a unit may aim up to two waypoints ahead, but
+`routeIdx` only advanced near the waypoint it counted from; having cut a corner, a unit was sent to where it stood, the pathfinder returned a
+finished one-node path (`moveTo` false), and it sat out the `noPathStreak` back-off. ~950 stops a game (`LVB FULL STUCK`), ~430 on the same maps (520 on new ones); harvesters
+standing 3.4 -> 1.6% of their time (2.2%); win rates unchanged (`route.skip=0` = old). Found with `LVB STUCK-TRACE` (a unit's last ten walking decisions,
+`Unit.traceWalk`): read those first for walking bugs. Left: pits, ledges a horse can't take, and cocoa/bamboo/leaves on Natural forests.
+`walk.air` (no path searches in mid-jump) is right but changed nothing measurable. (2) New lab knobs: `set.difficulty/day/forests/shards` (skirmish
+choices by number), `SIDE.rush=200` (an AI that attacks from that second on with everything, no research), `gilded.last` (extra at Soul Valley).
+v0.28 rules, 64 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): Hard 44/58/58, short days 59/55/50, Natural forests 35/50/55, **Easy 87/73/38**
+(Easy has no superweapons and slower building; the Easy Hearth is the hard one). Rushes: the Hearth's helps against the Blight (53) and costs it
+against the Gilded (34); the Gilded's and the Blight's rushes lose more than they win; nobody collapses. No gain: `gilded.last` 0.4-0.8,
+`BLIGHT.ai.army=3` with `ai.armyMax=16` (44/47/50, then 60/50/38). The Blight's army is worth ~530 for its first ten minutes against 1,100-1,400.
+Final check, seeds 461-466, 96 a pairing, both starts: 53/51/49; all v0.29 games pooled (~160 a pairing, +-8) 49/49/47, all
+v0.28 games pooled (250-320 a pairing, +-6) 48/49/48. Seeds used so far: up to 466. /home/claude/tools: `pool.py DIR` (both starts pooled), `stuck.py DIR VARIANT`.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

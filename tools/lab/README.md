@@ -46,6 +46,10 @@ of a kit, not a person's.
 | `tap.roots`, `taps.pay`, `smite`, `gilded.yield` | Tap roots round the core (8 blocks; 0 = v0.27); pay per crystal (0.6); Militia, Crossbowmen and Iron Golems against undead (1.5); Starshard per crystal for the Gilded (1.02) |
 | `ai.tapfirst`, `ai.press`, `ai.pressEdge` | 0 = research before the first Tap (v0.27); quiet minutes before a stronger army attacks anyway (4, 0 = never); how much stronger (1.2) |
 | `turn.chance`, `blight.helms` | villagers rising as zombies (0.5; no effect on win rates); Blight damage by day with Iron Helms (1; no effect) |
+| `set.difficulty`, `set.day`, `set.forests`, `set.shards` | the skirmish screen's choices by number: Easy/Normal/Hard, Short/Normal/Long, Thinned/Natural/Cleared, starting Starshard |
+| `HEARTH.rush` (any side) | that side's AI attacks from this second on with everything and skips research for 10 minutes (0 = off) |
+| `route.skip`, `walk.air` | 0 = the old waypoint counting and mid-jump path searches (before v0.29) |
+| `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
 | `creeper.smart`, `creeper.blast`, `golem.sweep`, `zombify.creep` | 0 = creepers go for soldiers (v0.25); building damage (320); share of an Iron Golem's hit on those beside its target (0, no gain); how much faster piglins turn on creep (1, no effect) |
 | `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
