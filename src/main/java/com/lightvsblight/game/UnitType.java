@@ -39,7 +39,7 @@ public enum UnitType {
 	AIRSHIP(Side.HEARTH, "Ghast Airship", () -> EntityTypes.HAPPY_GHAST, null, 600, 20, 200, 0, 0, 0, 0.32, 16, BuildingType.GHAST_DOCK, Role.TRANSPORT, 3,
 			"Air transport. Select it and press L to load up to 4 nearby units, fly anywhere, press U to unload."),
 	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
-			"The Hearth's tank. Hits the undead 50% harder."),
+			"The Hearth's tank: tough, and it hits hard."),
 
 	// ---------------- Blight ----------------
 	RIFT_SEED(Side.BLIGHT, "Rift Seed", () -> EntityTypes.ENDERMITE, null, 0, 0, 120, 0, 0, 0, 0.28, 8, null, Role.DEPLOYER, 0,
@@ -50,6 +50,8 @@ public enum UnitType {
 			"Archer. Weak in daylight off the creep."),
 	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 220, 12, 60, 5, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
 			"Fast raider. A skeleton archer on a skeleton horse that shoots while riding past: good for picking off Copper Golems and lone towers."),
+	GIANT(Side.BLIGHT, "Giant", () -> EntityTypes.GIANT, null, 400, 18, 215, 13, 3.0, 28, 0.25, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 3,
+			"The horde's heavy: a towering zombie that stands up to Iron Golems and cavalry. Slow, and spears and bolts hurt it like any undead."),
 	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 80, 6, 30, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
 			"All-terrain raider. Climbs walls."),
 	CREEPER(Side.BLIGHT, "Creeper", () -> EntityTypes.CREEPER, null, 125, 8, 40, 30, 2.6, 0, 0.27, 12, BuildingType.BROOD_NEST, Role.SAPPER, 1,
@@ -155,7 +157,7 @@ public enum UnitType {
 	}
 
 	public boolean canBeLoaded() {
-		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != LANCER
+		return !isFlyer() && role != Role.DEPLOYER && this != SIEGE_GOLEM && this != IRON_GOLEM && this != WARDEN && this != GIANT && this != LANCER
 				&& this != RAVAGER && this != CAMEL_RIDER && this != SKELETON_HORSEMAN && role != Role.HARVESTER && role != Role.TRANSPORT
 				&& this != HOGLIN && this != MAGMA_CUBE && this != MAGMA_SPLIT;
 	}
@@ -173,6 +175,7 @@ public enum UnitType {
 	public double scale() {
 		return switch (this) {
 			case SIEGE_GOLEM -> 2.0;
+			case GIANT -> 0.28; // 12 blocks tall in vanilla: this makes it 3.4, and just under a block wide
 			case EMBER_CORE -> 3.2; // magma cubes come at their smallest size: the scale makes them
 			case EMBER_GLUTTON -> 1.8;
 			case MAGMA_CUBE -> 1.9; // under a block wide: bigger cubes wedge between trees
@@ -197,7 +200,7 @@ public enum UnitType {
 	}
 
 	public boolean isUndead() {
-		return this == ZOMBIE || this == SKELETON || this == SKELETON_HORSEMAN;
+		return this == ZOMBIE || this == SKELETON || this == SKELETON_HORSEMAN || this == GIANT;
 	}
 
 	/** Pillager outpost units: guards there, mercenaries when hired. */

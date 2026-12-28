@@ -10,7 +10,7 @@ import java.util.List;
 public enum Research {
 	// ---------------- Hearth ----------------
 	NIGHT_WATCH(Side.HEARTH, "Night Watch", BuildingType.MILITIA_HALL, 0, 300, 30, "Villager units train at full speed at night."),
-	COPPER_CARTS(Side.HEARTH, "Copper Carts", BuildingType.DEPOT, 0, 350, 30, "Copper Golems carry 6 crystals a trip instead of 5."),
+	COPPER_CARTS(Side.HEARTH, "Copper Carts", BuildingType.DEPOT, (int) Tune.f("carts.level", 1f), 350, 30, "Copper Golems carry 6 crystals a trip instead of 5."),
 	MASONRY(Side.HEARTH, "Masonry", BuildingType.TOWN_HALL, 1, 500, 40, "Buildings get 30% more health; Engineers repair twice as fast."),
 	SHIELD_WALL(Side.HEARTH, "Shield Wall", BuildingType.MILITIA_HALL, 1, 400, 30, "Militia take 30% less damage from arrows, bolts and fire."),
 	BRIGHT_LANTERNS(Side.HEARTH, "Bright Lanterns", BuildingType.LANTERN_TOWER, 1, 400, 30, "Lantern Towers light and hold back creep 4 blocks further."),

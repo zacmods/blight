@@ -34,9 +34,11 @@ public class Unit {
 	public static final float SPEAR_BONUS = 1.5f;
 	/** Smite: Militia, Crossbowmen and Iron Golems hit the undead (Zombies, Skeletons, Skeleton Horsemen) this much harder. */
 	public static final float SMITE = Tune.f("smite", 1.5f);
+	/** Iron Golems had the bonus too until v0.35: a stream of them walked over the Blight before it had anything big. */
+	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
 	private float smite() {
-		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN || type == UnitType.IRON_GOLEM ? SMITE : 1f;
+		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : 1f;
 	}
 
 	public Mob mob;
@@ -723,9 +725,9 @@ public class Unit {
 		} else {
 			Fx.swing(mob);
 			if (type == UnitType.PHANTOM) Fx.sound(level, eye, SoundEvents.PHANTOM_SWOOP, 1.5f, 1.0f);
-			if (type == UnitType.IRON_GOLEM || type == UnitType.WARDEN) {
-				level.broadcastEntityEvent(mob, (byte) 4);
-				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : 1.0f);
+			if (type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.GIANT) {
+				if (type != UnitType.GIANT) level.broadcastEntityEvent(mob, (byte) 4);
+				Fx.sound(level, eye, SoundEvents.IRON_GOLEM_ATTACK, 1.5f, type == UnitType.WARDEN ? 0.5f : type == UnitType.GIANT ? 0.7f : 1.0f);
 			}
 			if (type == UnitType.RAVAGER) {
 				level.broadcastEntityEvent(mob, (byte) 4);

@@ -91,12 +91,16 @@ public final class Tech {
 		};
 	}
 
+	/** Lab knob: 9 = no Giants (before v0.35). */
+	private static final int GIANT_LEVEL = (int) Tune.f("giant.level", 1f);
+
 	/** The level a unit needs (on top of its producer). */
 	public static int level(UnitType t) {
 		return switch (t) {
 			case CLERIC, LANCER, SNOW_GOLEM -> 1;
 			case IRON_GOLEM, SIEGE_GOLEM, CAMEL_RIDER -> 2;
 			case SKELETON_HORSEMAN -> 1;
+			case GIANT -> GIANT_LEVEL;
 			case WARDEN -> 2;
 			case PIGLIN_BRUTE, WITHER_SKELETON, BLAZE -> 1;
 			case GHAST -> 2;
@@ -136,7 +140,7 @@ public final class Tech {
 			default -> "";
 		};
 		if (s == Side.BLIGHT) return switch (to) {
-			case 1 -> "Unlocks the Web Nest and Coven, Skeleton Horsemen, and Storm Call (charge up to 3 creepers with lightning). Undead get chainmail.";
+			case 1 -> "Unlocks the Web Nest and Coven, Giants and Skeleton Horsemen, and Storm Call (charge up to 3 creepers with lightning). Undead get chainmail.";
 			case 2 -> "Unlocks the Deep Shrieker and the Eclipse Altar. Undead get iron mail.";
 			default -> "";
 		};

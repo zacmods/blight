@@ -1033,7 +1033,7 @@ public class Match {
 		setAttr(mob, Attributes.MAX_HEALTH, type.maxHp);
 		setAttr(mob, Attributes.MOVEMENT_SPEED, type.speed);
 		setAttr(mob, Attributes.FOLLOW_RANGE, 64);
-		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.SIEGE_GOLEM
+		setAttr(mob, Attributes.KNOCKBACK_RESISTANCE, type == UnitType.IRON_GOLEM || type == UnitType.WARDEN || type == UnitType.GIANT || type == UnitType.SIEGE_GOLEM
 				|| type == UnitType.RAVAGER ? 1.0 : 0.5);
 		if (type.scale() != 1.0) setAttr(mob, Attributes.SCALE, type.scale());
 		mob.setHealth(type.maxHp);
@@ -1168,7 +1168,7 @@ public class Match {
 		}
 		if (f.side == Side.BLIGHT && lvl >= 1) {
 			List<Mob> dressed = new ArrayList<>();
-			if (u.type == UnitType.ZOMBIE || u.type == UnitType.SKELETON) dressed.add(u.mob);
+			if (u.type == UnitType.ZOMBIE || u.type == UnitType.SKELETON || u.type == UnitType.GIANT) dressed.add(u.mob);
 			if (u.type == UnitType.SKELETON_HORSEMAN && riders.get(u.mob.getId()) != null) dressed.addAll(riders.get(u.mob.getId()));
 			for (Mob m : dressed) {
 				m.setItemSlot(EquipmentSlot.CHEST, new ItemStack(lvl >= 2 ? Items.IRON_CHESTPLATE : Items.CHAINMAIL_CHESTPLATE));

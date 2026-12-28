@@ -85,7 +85,7 @@ public class AiCommander {
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
-		this.eco = habit("eco", 0f) || zac;
+		this.eco = habit("eco", 1f) || zac;
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 0f);
 		this.fight = habit("fight", 0f);
@@ -968,6 +968,7 @@ public class AiCommander {
 				case MILITIA, ZOMBIE -> 5;
 				case CROSSBOWMAN, SKELETON, SPIDER -> 4;
 				case WOLF, SNOW_GOLEM -> 2;
+				case GIANT -> 5;
 				case IRON_GOLEM, ENDERMAN, CREEPER, LANCER, PHANTOM, SKELETON_HORSEMAN -> 3;
 				case CAMEL_RIDER -> 2;
 				case PIGLIN -> 5;
@@ -1014,6 +1015,7 @@ public class AiCommander {
 			case CROSSBOWMAN -> 6;
 			case CLERIC, WITCH -> 2;
 			case SKELETON -> 8;
+			case GIANT -> 9;
 			case SKELETON_HORSEMAN, ENDERMAN -> 3;
 			case WARDEN -> 14;
 			case PIGLIN_CROSSBOW -> 7;
