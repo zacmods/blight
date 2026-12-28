@@ -84,7 +84,7 @@ public class Match {
 	 * What a Tap gets for a crystal, as a share of what a harvester brings home for it. Its roots reach nearly the whole
 	 * field since v0.28 (they used to reach about two fifths of it, at full pay).
 	 */
-	public static final float TAP_PAY = Tune.f("taps.pay", 0.6f);
+	public static final float TAP_PAY = Tune.f("taps.pay", 0.66f);
 
 	/** The field a Tap is rooted in, or null. */
 	public StarshardField tapField(Building b) {

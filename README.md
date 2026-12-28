@@ -1,4 +1,4 @@
-# Shardfall (v0.31)
+# Shardfall (v0.32)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -298,7 +298,7 @@ changes the music.
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
-- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 15 Starshard each (a harvester's crystal brings 25 or a little more).
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 16 or 17 Starshard each (a harvester's crystal brings about 25).
 - **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (half the time, on Normal and Hard worlds alike; never on Easy). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
 - **Telling units apart:** villagers hold their trade: Militia a sword, Crossbowmen a crossbow, Clerics a golden apple, Engineers a mace. Hover over any unit to see its name and health.
@@ -311,6 +311,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.32**: a Tap earns 10% more a crystal and the Gilded 4% less a crystal: over many more AI games the Blight was the weakest side. Units stop far less on long walks: they hop off a leaf, bamboo or fence corner that snags them, keep to the waypoint they chose instead of turning back and forth, wait their turn at a Portal Breach, and settle for "close enough" when something stands on the spot (these were in the v0.31 download too). Long messages wrap instead of running under the side menu.
 - **v0.31**: hover info stays off the buttons: beside the side menu, above the selection panel, next to the options, and the button under the mouse is outlined. On a low screen the build and train lists scroll (mouse wheel or the bar), the selection panel grows when a building has many buttons instead of leaving some out, and the match setup screen always shows its Start button.
 - **v0.30**: a safer start for the Blight: daylight doesn't hurt undead off the sculk for the first 2 minutes, it starts with two more Zombies and a Skeleton, and The Heart lashes out at enemies within 14 blocks (8 damage a second). Its income is unchanged. The name of each new song shows for a few seconds (Song names in the options turns it off). A fairer Easy: the Easy Hearth AI was much stronger than the other two, and the Easy Gilded stronger than the Blight, so on Easy the Hearth now earns 50% less than you would and the Gilded 40% less (both were 30%, as the Blight still is).
 - **v0.29**: units walk without stopping. Since v0.10, a unit that cut a corner on a long walk could stop dead for several seconds at the next waypoint, about a thousand times a game across all units; that cause is fixed and such stops are down by about half, for soldiers and harvesters of every faction. No numbers changed.

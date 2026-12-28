@@ -43,7 +43,7 @@ of a kit, not a person's.
 | `breach.clear/warn/flow/first/home/cool` | Portal Breach: blocks from enemy buildings (18), warning (8 s), ticks between units (15), first one after the Fortress (120 s), home bonus (0), cooldown (360 s) |
 | `gilded.glutton2`, `gilded.rise` | second starting Glutton (1); share of the Blight's per-level gain (0.6) |
 | `undead.kin`, `blight.day`, `blight.lit`, `snow.bonus` | turned piglins leave the Blight alone (1); Blight damage by day (0.88) and under Hearth light (0.6); Snow Golem against the Gilded (1); `zombify.join`, `fire.fades`: off, no effect |
-| `tap.roots`, `taps.pay`, `smite`, `gilded.yield` | Tap roots round the core (8 blocks; 0 = v0.27); pay per crystal (0.6); Militia, Crossbowmen and Iron Golems against undead (1.5); Starshard per crystal for the Gilded (1.02) |
+| `tap.roots`, `taps.pay`, `smite`, `gilded.yield` | Tap roots round the core (8 blocks; 0 = v0.27); pay per crystal (0.66); Militia, Crossbowmen and Iron Golems against undead (1.5); Starshard per crystal for the Gilded (0.98) |
 | `ai.tapfirst`, `ai.press`, `ai.pressEdge` | 0 = research before the first Tap (v0.27); quiet minutes before a stronger army attacks anyway (4, 0 = never); how much stronger (1.2) |
 | `turn.chance`, `blight.helms` | villagers rising as zombies (0.5; no effect on win rates); Blight damage by day with Iron Helms (1; no effect) |
 | `set.difficulty`, `set.day`, `set.forests`, `set.shards` | the skirmish screen's choices by number: Easy/Normal/Hard, Short/Normal/Long, Thinned/Natural/Cleared, starting Starshard |
@@ -51,6 +51,7 @@ of a kit, not a person's.
 | `rush.size` | how many soldiers a rushing AI waits for (6) |
 | `blight.start`, `sun.grace`, `HEART.dmg` | extra Blight units at the start (3); seconds before daylight hurts undead (120); The Heart's attack (0 = none) |
 | `easy.hearth`, `easy.gilded` | AI income on Easy (0.5, 0.6; the Blight 0.7) |
+| `walk.nudge`, `route.keep` | 0 = no hop off snags and no quiet waiting at a breach; 0 = pick waypoints afresh at every step (both before v0.31) |
 | `route.skip`, `walk.air` | 0 = the old waypoint counting and mid-jump path searches (before v0.29) |
 | `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
