@@ -313,6 +313,16 @@ public class Match {
 		}
 	}
 
+	/** Lab knob path.budget: ms a tick may spend on units looking for paths before the rest wait their turn; 0 = no limit. */
+	private static final long PATH_BUDGET = (long) (Tune.f("path.budget", 8f) * 1e6);
+	/** Spent on path searches this tick. */
+	long pathNanos;
+	private long pathMax;
+
+	boolean pathsBusy() {
+		return PATH_BUDGET > 0 && pathNanos > PATH_BUDGET;
+	}
+
 	/** Time spent per part of a tick since the last PERF line (test runs log it every 30 s). */
 	private final long[] perf = new long[6];
 	private long perfMax;
@@ -321,11 +331,12 @@ public class Match {
 
 	private void perfLog() {
 		if (perfTicks == 0) return;
-		StringBuilder sb = new StringBuilder("LVB PERF t=" + playTicks / 20 + "s units=" + unitCount() + " max tick " + String.format("%.1f", perfMax / 1e6) + " ms; average ms:");
+		StringBuilder sb = new StringBuilder("LVB PERF t=" + playTicks / 20 + "s units=" + unitCount() + " max tick " + String.format("%.1f", perfMax / 1e6) + " ms, most on paths " + String.format("%.1f", pathMax / 1e6) + " ms; average ms:");
 		for (int i = 0; i < perf.length; i++) sb.append(' ').append(PERF_PARTS[i]).append('=').append(String.format("%.2f", perf[i] / 1e6 / perfTicks));
 		LightVsBlight.LOGGER.info(sb.toString());
 		java.util.Arrays.fill(perf, 0);
 		perfMax = 0;
+		pathMax = 0;
 		perfTicks = 0;
 	}
 
@@ -345,6 +356,8 @@ public class Match {
 				long dt = System.nanoTime() - t0;
 				perf[5] += dt;
 				perfMax = Math.max(perfMax, dt);
+				pathMax = Math.max(pathMax, pathNanos);
+				pathNanos = 0;
 				perfTicks++;
 				if (MatchManager.DIAG && playTicks % 600 == 0) perfLog();
 			}
@@ -811,6 +824,13 @@ public class Match {
 			LightVsBlight.LOGGER.info("LVB STRESS t={}s level={} pop {}units={} server tick {} ms on average, worst {} ms", playTicks / 20, want, pops,
 					unitCount(), String.format("%.1f", server.getAverageTickTimeNanos() / 1e6), String.format("%.1f", worst / 1e6));
 		}
+		// and every 20 seconds one order to everybody at once, as a player does
+		if (playTicks % 400 == 0) {
+			Vec3 to = center().add(0, 0, playTicks % 800 == 0 ? 45 : -45);
+			for (Faction f : factions.values()) for (Unit u : f.units) if (u.aiIgnore) u.orderMove(to, false);
+			return;
+		}
+		if (playTicks % 400 == 200) for (Faction f : factions.values()) for (Unit u : f.units) if (u.aiIgnore) u.orderMove(center(), true);
 		for (Faction f : factions.values()) {
 			UnitType[] mix = switch (f.side) {
 				case HEARTH -> new UnitType[]{UnitType.MILITIA, UnitType.CROSSBOWMAN, UnitType.MILITIA, UnitType.LANCER, UnitType.CROSSBOWMAN, UnitType.IRON_GOLEM};

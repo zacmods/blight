@@ -1238,6 +1238,25 @@ public class Unit {
 			// on a route, go on to the next waypoint right away
 			if (idle && repathTimer > (route != null ? 17 : 10)) return;
 		}
+		// a whole army given one order used to look for its paths in the same tick (0.2-0.4 s for 200 units): once a
+		// tick has had its share, the others go in the next ones, nobody more than a second late
+		if (match.pathsBusy() && pathTurn < 5 + mob.getId() % 15) {
+			pathTurn++;
+			return;
+		}
+		pathTurn = 0;
+		long began = System.nanoTime();
+		try {
+			search(to);
+		} finally {
+			match.pathNanos += System.nanoTime() - began;
+		}
+	}
+
+	/** Ticks this unit has waited for its turn to look for a path. */
+	private int pathTurn;
+
+	private void search(Vec3 to) {
 		repathTimer = 20;
 		pathGoal = to;
 		Vec3 here = pos();

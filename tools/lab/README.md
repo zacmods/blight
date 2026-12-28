@@ -52,6 +52,7 @@ of a kit, not a person's.
 | `blight.start`, `sun.grace`, `HEART.dmg` | extra Blight units at the start (3); seconds before daylight hurts undead (120); The Heart's attack (0 = none) |
 | `easy.hearth`, `easy.gilded` | AI income on Easy (0.5, 0.6; the Blight 0.7) |
 | `walk.nudge`, `route.keep` | 0 = no hop off snags and no quiet waiting at a breach; 0 = pick waypoints afresh at every step (both before v0.31) |
+| `pop.cap`, `path.budget`, `stress.ramp` | population limit a side (200); ms a tick may spend on path searches before other units wait their turn (8; 0 = no limit); 1 = the army-size test of `stress.yml` |
 | `route.skip`, `walk.air` | 0 = the old waypoint counting and mid-jump path searches (before v0.29) |
 | `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |

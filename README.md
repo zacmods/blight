@@ -1,4 +1,4 @@
-# Shardfall (v0.32)
+# Shardfall (v0.33)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -311,6 +311,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.33**: the population limit is 200 a side (it was 100). Big armies look for their paths over a few ticks instead of all in one, so ordering everybody at once no longer makes the game hitch.
 - **v0.32**: a Tap earns 10% more a crystal and the Gilded 4% less a crystal: over many more AI games the Blight was the weakest side. Units stop far less on long walks: they hop off a leaf, bamboo or fence corner that snags them, keep to the waypoint they chose instead of turning back and forth, wait their turn at a Portal Breach, and settle for "close enough" when something stands on the spot (these were in the v0.31 download too). Long messages wrap instead of running under the side menu.
 - **v0.31**: hover info stays off the buttons: beside the side menu, above the selection panel, next to the options, and the button under the mouse is outlined. On a low screen the build and train lists scroll (mouse wheel or the bar), the selection panel grows when a building has many buttons instead of leaving some out, and the match setup screen always shows its Start button.
 - **v0.30**: a safer start for the Blight: daylight doesn't hurt undead off the sculk for the first 2 minutes, it starts with two more Zombies and a Skeleton, and The Heart lashes out at enemies within 14 blocks (8 damage a second). Its income is unchanged. The name of each new song shows for a few seconds (Song names in the options turns it off). A fairer Easy: the Easy Hearth AI was much stronger than the other two, and the Easy Gilded stronger than the Blight, so on Easy the Hearth now earns 50% less than you would and the Gilded 40% less (both were 30%, as the Blight still is).

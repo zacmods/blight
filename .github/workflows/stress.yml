@@ -15,7 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         pair: ['hearth:blight', 'nether:blight', 'hearth:nether']
-        seed: [1, 2]
+        variant: [{name: new, tune: ''}, {name: all-at-once, tune: ',path.budget=0'}]
+        seed: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,7 +30,7 @@ jobs:
           mkdir -p run-full
           echo "eula=true" > run-full/eula.txt
           printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\nmax-tick-time=-1\nlevel-seed=${{ matrix.seed }}\n" > run-full/server.properties
-          timeout -k 30 1800 ./gradlew runFullgame --console=plain --no-daemon -Plvb.full=${{ matrix.pair }} -Plvb.full.minutes=7 -Plvb.tune=stress.ramp=1 > stress.log 2>&1 || true
+          timeout -k 30 1800 ./gradlew runFullgame --console=plain --no-daemon -Plvb.full=${{ matrix.pair }} -Plvb.full.minutes=7 "-Plvb.tune=stress.ramp=1${{ matrix.variant.tune }}" > stress.log 2>&1 || true
           grep -E "ERROR|Exception" stress.log | head -20
           grep -E "LVB STRESS|LVB PERF" stress.log | sed 's/.*LVB /LVB /'
           grep -q "LVB STRESS" stress.log
