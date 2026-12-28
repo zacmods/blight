@@ -80,7 +80,7 @@ your last setup is remembered.
 
 | AI difficulty | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| AI income | 30% less (the Hearth 44% less) | as yours | 30% more |
+| AI income | Blight 30% less, Gilded 40% less, Hearth 50% less | as yours | 30% more |
 | AI build, train and research speed | 25% slower | as yours | 25% faster |
 | First attack | after 8 minutes | after 5 minutes | after 3.5 minutes |
 | Attack waves | small (5, +2 each time, at most 14), every 2 minutes | 7, +3 each time, at most 24, every minute | 8, +4 each time, at most 32, every 45 seconds |
@@ -311,7 +311,7 @@ changes the music.
 
 ## Changelog
 
-- **v0.30**: a gentler Hearth on Easy. The Easy Hearth AI was much stronger than the other two, so it now earns a fifth less than they do. Normal and Hard, and your own Hearth, are unchanged.
+- **v0.30**: a fairer Easy. The Easy Hearth AI was much stronger than the other two, and the Easy Gilded stronger than the Blight, so on Easy the Hearth now earns 50% less than you would and the Gilded 40% less (both were 30%, as the Blight still is). Normal and Hard, and your own side, are unchanged.
 - **v0.29**: units walk without stopping. Since v0.10, a unit that cut a corner on a long walk could stop dead for several seconds at the next waypoint, about a thousand times a game across all units; that cause is fixed and such stops are down by about half, for soldiers and harvesters of every faction. No numbers changed.
 - **v0.28**: the Blight and the Gilded are even at last. A Tap's roots now spread round its Meteor Core and reach nearly the whole field wherever it stands (it used to reach about two fifths of the crystals and paid nothing for the rest); it earns 15 Starshard a crystal (was 25). Smite: Militia, Crossbowmen and Iron Golems do 50% more damage to the undead. Each level gives the Gilded's units 13% health and 9% damage (was 11% and 7.5%), and the Hearth and the Gilded get 1 to 2% more from each crystal. A villager killed by a zombie rises half the time on Hard worlds too. The computer builds its first Tap before spending on research, and a clearly stronger army attacks after 4 quiet minutes. Fallen walls leave flat ground, so rubble no longer blocks big units in a breach.
 - **v0.27**: Portal Breach can be defended against: it opens at least 18 blocks from enemy buildings, after 8 seconds (was 4), lets one unit out at a time, gives no home-ground bonus, holds no buildings, and comes every 6 minutes (was 4), the first 2 minutes after the Fortress. The Gilded's income starts faster and their strength grows less: a second Ember Glutton at the start, cheaper early units (Ember Glutton 150, Piglin 75, Piglin Crossbow 90, Hoglin 200), and each level now gives their units 11% health and 7.5% damage (was 22% and 15%), and the Great Portal hurls fire at attackers within 15 blocks. They also start with a Strider to scout. Turned piglins leave the Blight alone. The Blight's undead lose less by day (12%, was 25%) and its units lose more under Hearth light (40%, was 30%). Snow Golems no longer do extra damage to the Gilded (it was 2.5 times). Crystals nobody can walk to are gone from the start.
