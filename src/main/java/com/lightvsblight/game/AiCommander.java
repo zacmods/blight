@@ -789,6 +789,9 @@ public class AiCommander {
 				if (homeField == null || fl.distanceTo(home) < homeField.distanceTo(home)) homeField = fl;
 			}
 		}
+		// the search has to reach the goal: until v0.35 it stopped 60 blocks from home, and every field but the first lies
+		// further out (the Blight put node after node on that edge and never got a second Tap)
+		if (eco && goal != f.basePos) maxR = Math.max(maxR, Math.min(130, Math.hypot(goal.x - home.x, goal.z - home.z) + 8));
 		List<double[]> candidates = new ArrayList<>();
 		for (int dx = -(int) maxR; dx <= maxR; dx += 2) {
 			for (int dz = -(int) maxR; dz <= maxR; dz += 2) {
