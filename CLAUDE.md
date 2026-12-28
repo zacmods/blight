@@ -148,15 +148,15 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 26 2026)
 
-- **Version v0.29** (Dec 27 2026; Zac: play games, make sure it's balanced; ~3,300 AI games): units no longer stall at waypoints, no numbers
-  changed; see History v0.29. Jar: run 52185432121 (`shardfall-0.29.0.jar`). All three pairings within 3 points of even (49/49/47).
+- **Version v0.30** (Dec 27 2026; from Zac's v0.29 play): a safer Blight start, song names, a fairer Easy; see History v0.30.
+  Jar: run 52211293245 (`shardfall-0.30.0.jar`). Ask: does the Blight now survive an early Hearth attack; is it too wealthy late.
 - Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
-  confirmed: big units at walls are fine, the Eclipse is strong enough. He and his son hadn't played v0.27-v0.29 yet (Dec 27); he worried v0.27 went too far.
+  confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 126 after v0.29; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 128 after v0.30; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -179,7 +179,6 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version`
   (since v0.24) and so in the jar's name: bump all of them.
-- **Raised with Zac (Dec 27):** on Easy the AI Hearth is far stronger than the Easy Blight or Gilded (87% and 73%).
 - **Known flakes:** "field 1 is not fully reachable" once (seed 42, v0.23); the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
   runs fine); a test Lancer once stuck near its start (seed 7, 13 of 108 blocks, `unstick=3`); one spawned a block
   in the air (seed 1234, older). Map-dependent; add diagnostics before fixing.
@@ -452,6 +451,16 @@ against the Gilded (34); the Gilded's and the Blight's rushes lose more than the
 `BLIGHT.ai.army=3` with `ai.armyMax=16` (44/47/50, then 60/50/38). The Blight's army is worth ~530 for its first ten minutes against 1,100-1,400.
 Final check, seeds 461-466, 96 a pairing, both starts: 53/51/49; all v0.29 games pooled (~160 a pairing, +-8) 49/49/47, all
 v0.28 games pooled (250-320 a pairing, +-6) 48/49/48. Seeds used so far: up to 466. /home/claude/tools: `pool.py DIR` (both starts pooled), `stuck.py DIR VARIANT`.
+
+v0.30 (Dec 27 2026, from Zac's v0.29 play: Blight units take damage at the start, the Blight is very weak early and the Hearth can win in the first
+couple of minutes, but it gets wealthy late so not too much of a boost; a toast for each song). (1) The start damage was daylight on undead off the
+creep (no creep yet): `Match.SUN_GRACE` 120 s, announced when it ends. (2) `blight.start` 3 (2 Zombies, 1 Skeleton), `HEART` attacks (8 dmg, 14 range,
+20 ticks; `HEART.dmg=0` off). AI rushes now go for the yard (`HEARTH.rush=150,rush.size=12` masses up): Hearth wins before minute 15 4 -> 1 of 48, with a
+trickling rush 4 -> 0 of 48. The AI can't win in 2-3 minutes as Zac did, so his play is the test. Ordinary games, same maps, 64 a pairing: without 52/-/31, with
+57/-/36 (Hearth>Blight / Blight>Gilded), so no late gain; `taps.pay=0.55` on top went too far (69/-/28). (3) `MusicDirector.announceSong` +
+`CommanderScreen.drawSong` (top right, 5 s), `Settings.songNames`; scene `06b_song_name`. (4) Easy: `Difficulty.incomeFor` (`easy.hearth` 0.5, `easy.gilded` 0.6;
+Blight 0.7): 45/42/60 over ~95 games a pairing (was 87/73/38). Hearth alone down to 0.56 left the Gilded on top (68/31/25). Flake: the medic check on
+a mountain-top base (seed 42). Seeds used so far: up to 513. /home/claude/tools: `early.py DIR VARIANT` (first minutes of Hearth-Blight).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

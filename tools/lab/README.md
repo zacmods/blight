@@ -48,6 +48,9 @@ of a kit, not a person's.
 | `turn.chance`, `blight.helms` | villagers rising as zombies (0.5; no effect on win rates); Blight damage by day with Iron Helms (1; no effect) |
 | `set.difficulty`, `set.day`, `set.forests`, `set.shards` | the skirmish screen's choices by number: Easy/Normal/Hard, Short/Normal/Long, Thinned/Natural/Cleared, starting Starshard |
 | `HEARTH.rush` (any side) | that side's AI attacks from this second on with everything and skips research for 10 minutes (0 = off) |
+| `rush.size` | how many soldiers a rushing AI waits for (6) |
+| `blight.start`, `sun.grace`, `HEART.dmg` | extra Blight units at the start (3); seconds before daylight hurts undead (120); The Heart's attack (0 = none) |
+| `easy.hearth`, `easy.gilded` | AI income on Easy (0.5, 0.6; the Blight 0.7) |
 | `route.skip`, `walk.air` | 0 = the old waypoint counting and mid-jump path searches (before v0.29) |
 | `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
