@@ -1818,7 +1818,7 @@ public class Unit {
 				for (net.minecraft.world.entity.Entity r : mob.getPassengers()) {
 					if (r instanceof net.minecraft.world.entity.Mob rm && !rm.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) rm.getItemBySlot(EquipmentSlot.HEAD).setDamageValue(0);
 				}
-				if (!night && !onCreep && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0
+				if (!night && !onCreep && match.playTicks >= 20 * Match.SUN_GRACE && !faction.research.contains(Research.IRON_HELMS) && match.tick % 60 == 0
 						&& mob.getHealth() > mob.getMaxHealth() * 0.4f) {
 					mob.hurtServer(level, level.damageSources().generic(), 1);
 					Fx.burst(level, ParticleTypes.SMOKE, p.add(0, 1.6, 0), 4, 0.2, 0.02);

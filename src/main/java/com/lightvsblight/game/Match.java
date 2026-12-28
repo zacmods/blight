@@ -638,6 +638,10 @@ public class Match {
 			spawnUnit(f, UnitType.ZOMBIE, e.add(0, 0, 2));
 			spawnUnit(f, UnitType.SKELETON, e.add(4, 0, 2));
 			spawnUnit(f, UnitType.SPIDER, e.add(-4, 0, 2));
+			// a bigger band to start with (Zac, v0.30): the Hearth could walk over the Blight in the first minutes
+			for (int i = 0; i < (int) Tune.f("blight.start", 3f); i++) {
+				spawnUnit(f, i % 3 == 2 ? UnitType.SKELETON : UnitType.ZOMBIE, e.add(i % 3 * 2 - 2, 0, 4 + i / 3 * 2));
+			}
 		}
 	}
 
@@ -677,6 +681,10 @@ public class Match {
 
 	private void tickPlaying() {
 		playTicks++;
+		if (playTicks == 20 * SUN_GRACE && !night) {
+			Faction b = factions.get(Side.BLIGHT);
+			if (b != null && !b.research.contains(Research.IRON_HELMS)) announce(b, "The sun now burns your undead off the sculk (Iron Helms stop it)", "");
+		}
 		clockCarry += settings.dayLength().rate;
 		long step = (long) clockCarry;
 		matchTime += step;
@@ -1925,6 +1933,9 @@ public class Match {
 			default -> false;
 		};
 	}
+
+	/** Seconds from the start before daylight hurts undead off the creep: there is no creep to stand on yet (Zac, v0.30). */
+	public static final int SUN_GRACE = (int) Tune.f("sun.grace", 120f);
 
 	/** Blight damage under Hearth light, and of its undead off the creep by day. */
 	private static final float BLIGHT_LIT = Tune.f("blight.lit", 0.6f), BLIGHT_DAY = Tune.f("blight.day", 0.88f),

@@ -185,6 +185,7 @@ public class CommanderScreen extends Screen {
 					mode == Mode.RAIN ? 0xC060A0FF : mode == Mode.BREACH ? 0xC0FF7030 : 0xC080C0FF);
 		}
 		drawAnnouncements(g);
+		drawSong(g);
 		if (view != null && view.paused) {
 			int cx = (this.width - SIDEBAR_W) / 2;
 			g.fill(cx - 70, 28, cx + 70, 52, 0xC0000000);
@@ -488,6 +489,22 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	/** The name of the song that just came on, in the top right corner of the view: slides in, stays, fades. */
+	private void drawSong(GuiGraphicsExtractor g) {
+		String title = Settings.songNames ? MusicDirector.newSong() : "";
+		if (title.isEmpty()) return;
+		long age = MusicDirector.songAge(), left = MusicDirector.SONG_MS - age;
+		int alpha = Math.max(16, left < 800 ? (int) (255 * left / 800) : 255);
+		int w = Math.max(font.width(title), font.width("Now playing")) + 28;
+		int x = this.width - SIDEBAR_W - 6 - w + (age < 250 ? (int) ((w + 6) * (250 - age) / 250) : 0), y = 6;
+		int right = Math.min(x + w, this.width - SIDEBAR_W);
+		g.fill(x, y, right, y + 26, (alpha * 0xE0 / 255 << 24) | 0x101418);
+		g.fill(x, y, Math.min(x + 2, right), y + 26, (alpha << 24) | 0xE8B84A);
+		g.text(font, "\u266A", x + 8, y + 9, (alpha << 24) | 0xE8B84A);
+		g.text(font, "Now playing", x + 20, y + 4, (alpha << 24) | 0x9AA5B0);
+		g.text(font, title, x + 20, y + 14, (alpha << 24) | 0xF4F0D8);
+	}
+
 	private void drawCursorHint(GuiGraphicsExtractor g) {
 		String hint = switch (mode) {
 			case PLACE -> "Left-click to place, right-click or Esc to cancel";
@@ -530,7 +547,7 @@ public class CommanderScreen extends Screen {
 	private void drawOptions(GuiGraphicsExtractor g) {
 		if (!optionsOpen) return;
 		boolean missing = Settings.music == Settings.Music.SOUNDTRACK && !MusicDirector.installed();
-		int w = 230, h = 132 + (missing ? 22 : 0);
+		int w = 230, h = 148 + (missing ? 22 : 0);
 		speedBarX = -1;
 		int cx = (this.width - SIDEBAR_W) / 2, x = cx - w / 2, y = Math.max(4, this.height / 2 - h / 2 - 20);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
@@ -554,6 +571,10 @@ public class CommanderScreen extends Screen {
 		optionRow(g, x + 8, ry, w - 16, "Music cues", Settings.stingers ? "On" : "Off",
 				() -> { Settings.stingers = !Settings.stingers; Settings.save(); }, null,
 				"Short music cues: match start, victory and defeat, nightfall and daybreak, superweapons, base under attack.");
+		ry += 16;
+		optionRow(g, x + 8, ry, w - 16, "Song names", Settings.songNames ? "On" : "Off",
+				() -> { Settings.songNames = !Settings.songNames; Settings.save(); }, null,
+				"Shows the name of each new song for a few seconds.");
 		ry += 16;
 		MatchView v = ClientMatch.view;
 		int sx = x + 8, sw = w - 16;

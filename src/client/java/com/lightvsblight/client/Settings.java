@@ -37,6 +37,8 @@ public final class Settings {
 	public static boolean battleMusic = true;
 	/** Short music cues: match start, victory, defeat, nightfall, daybreak, superweapons, base under attack. */
 	public static boolean stingers = true;
+	/** The name of each new song shows for a few seconds. */
+	public static boolean songNames = true;
 	/** The last skirmish setup (side, AI difficulty, day length, starting Starshard, fog), in MatchSettings' wire format. */
 	public static String skirmish = com.lightvsblight.game.MatchSettings.defaults(com.lightvsblight.game.Side.HEARTH).encode();
 
@@ -60,6 +62,7 @@ public final class Settings {
 		}
 		battleMusic = Boolean.parseBoolean(p.getProperty("battleMusic", "true"));
 		stingers = Boolean.parseBoolean(p.getProperty("stingers", "true"));
+		songNames = Boolean.parseBoolean(p.getProperty("songNames", "true"));
 		skirmish = p.getProperty("skirmish", skirmish);
 	}
 
@@ -68,6 +71,7 @@ public final class Settings {
 		p.setProperty("music", music.name());
 		p.setProperty("battleMusic", Boolean.toString(battleMusic));
 		p.setProperty("stingers", Boolean.toString(stingers));
+		p.setProperty("songNames", Boolean.toString(songNames));
 		p.setProperty("skirmish", skirmish);
 		try {
 			Files.createDirectories(file().getParent());

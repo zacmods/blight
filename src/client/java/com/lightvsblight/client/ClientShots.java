@@ -53,6 +53,10 @@ public final class ClientShots {
 		SCENES.add(new Scene(68, "05y_outpost", (mc, v) -> site(v, 1, 0, 32), 60));
 		SCENES.add(new Scene(76, "05z_wolf_den", (mc, v) -> site(v, 2, 0, 24), 50));
 		SCENES.add(new Scene(110, "06_base_2min", (mc, v) -> base(v, true, 40, 0), 60));
+		SCENES.add(new Scene(120, "06b_song_name", (mc, v) -> {
+			com.lightvsblight.client.music.MusicDirector.announceSong("dead_reckoning"); // CI has no soundtrack
+			return base(v, true, 40, 0);
+		}, 30));
 		SCENES.add(new Scene(130, "07_harvest", (mc, v) -> field(v, 22), 60));
 		SCENES.add(new Scene(150, "08a_army_selected", (mc, v) -> selectArmy(mc, v, 24), 40));
 		SCENES.add(new Scene(158, "08b_town_hall_selected", (mc, v) -> {

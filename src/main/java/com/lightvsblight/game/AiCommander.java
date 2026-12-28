@@ -1034,7 +1034,7 @@ public class AiCommander {
 		int waveSize = Math.min(difficulty.waveCap, difficulty.waveBase + wave * difficulty.waveGrowth);
 		boolean goodTime = f.side == Side.HEARTH ? !match.night : f.side == Side.NETHER || match.night; // the Nether ignores day and night
 		boolean go = home.size() >= waveSize && (goodTime || home.size() >= waveSize * 1.6);
-		if (rushing()) go = home.size() >= 6;
+		if (rushing()) go = home.size() >= (int) Tune.f("rush.size", 6f);
 		if (!go && goodTime && PRESS_MINUTES > 0 && wave >= 2 && home.size() >= 6 && match.playTicks - lastWaveAt >= 1200 * PRESS_MINUTES) {
 			// clearly the stronger army and no attack for minutes: go now. (The head count above grows with every wave while
 			// the AI saves for buildings from 8 units up: in lab games the Hearth sat at home from minute 7 to 20 with twice
@@ -1100,6 +1100,8 @@ public class AiCommander {
 	}
 
 	private Vec3 pickTarget() {
+		// a rushing person goes for the throat
+		if (rushing() && f.enemy().constructionYard() != null) return f.enemy().constructionYard().center();
 		if (f.side == Side.BLIGHT && lastTapTarget != null) {
 			// Snuff out Hearth light near the field we want.
 			for (Building b : f.enemy().buildings) {

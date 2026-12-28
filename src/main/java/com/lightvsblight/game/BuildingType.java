@@ -35,8 +35,8 @@ public enum BuildingType {
 	WELL(Side.HEARTH, "Well", 250, 10, 3, 3, 400, -10, 0, 0, 0, 0, 0, true,
 			"Water against fire: holds back netherrack and puts out burning within 12 blocks, and hurts Gilded units there."),
 	// ---------------- Blight ----------------
-	HEART(Side.BLIGHT, "The Heart", 0, 0, 7, 7, 1500, 0, 0, 16, 0, 0, 0, false,
-			"Construction yard. Spreads creep around it."),
+	HEART(Side.BLIGHT, "The Heart", 0, 0, 7, 7, 1500, 0, 0, 16, 8, 14, 20, false,
+			"Construction yard. Spreads creep around it and lashes out at enemies within 14 blocks."),
 	HEART_NODE(Side.BLIGHT, "Heart Node", 150, 6, 3, 3, 300, 0, 0, 11, 0, 0, 0, true,
 			"Spreads creep further. Must be placed on or next to creep."),
 	TAP(Side.BLIGHT, "Tap", 500, 12, 3, 3, 600, 0, 0, 8, 0, 0, 0, true,

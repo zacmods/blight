@@ -99,6 +99,32 @@ public final class MusicDirector {
 	private static int cdLastLeft;
 	private static int cdLastChange;
 
+	private static String songTitle = "";
+	private static long songAt;
+	/** How long the name of a new song stays up, in milliseconds (the last part of it fading). */
+	public static final long SONG_MS = 5000;
+
+	/** Shows a track's name for a few seconds: "iron_rain" is Iron Rain, "countdown_120" Countdown. */
+	public static void announceSong(String id) {
+		StringBuilder t = new StringBuilder();
+		for (String w : id.split("_")) {
+			if (w.isEmpty() || Character.isDigit(w.charAt(0))) continue;
+			if (t.length() > 0) t.append(' ');
+			t.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+		}
+		songTitle = t.toString();
+		songAt = System.currentTimeMillis();
+	}
+
+	/** The song that just came on, or "" when its name has been up long enough. */
+	public static String newSong() {
+		return songAge() < SONG_MS ? songTitle : "";
+	}
+
+	public static long songAge() {
+		return System.currentTimeMillis() - songAt;
+	}
+
 	static Identifier id(String name) {
 		return LightVsBlight.id("music." + name);
 	}
@@ -217,6 +243,7 @@ public final class MusicDirector {
 	}
 
 	private static void resetMatchState() {
+		songTitle = "";
 		ended = false;
 		opening = false;
 		nextStartAt = -1;
@@ -294,6 +321,7 @@ public final class MusicDirector {
 			return;
 		}
 		track.fadeTo(1f, 30);
+		announceSong(t.id());
 		if (t.battleLayer() != null) {
 			battle = play(t.battleLayer(), 0f);
 			if (battle != null) battle.fadeTo(fight ? 1f : 0f, 40);
@@ -376,6 +404,7 @@ public final class MusicDirector {
 				pendingSide = -1;
 				return false;
 			}
+			announceSong("countdown");
 			cdSide = pendingSide;
 			cdSeconds = pendingSeconds;
 			cdLastLeft = left[pendingSide];
