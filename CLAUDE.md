@@ -494,6 +494,8 @@ v0.34 (Dec 28 2026): **one on one**. Server: `Lobby` (one lobby; actions `lobby_
 come from the network thread, so it goes through `server.execute`. Client: `ClientLobby`, `LobbyScreen extends SkirmishScreen`, `MatchView.enemyName/pauseNote/waiting`;
 `ClientFog.hidden` hides the other commander's spectator body. `/lvb shards` and `/lvb time` do nothing in such a match. Not tested: a long match between two people, a real
 home network, the 5 minutes running out. The two sides can't be the same faction (`Match.factions` is keyed by side).
+Self-tests 4 of 6 on the shipped build (6 of 6 on the one before; only the two-client test changed in between): an Ember Glutton stuck on Natural forests (known), and the wall
+check's three Hoglins (seed 7) ran off after something 22 blocks away and turned zombified before they reached the ring: a squad that leaves should be a skipped check, not a failure.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
