@@ -66,7 +66,10 @@ public final class ClientShots {
 			ClientMatch.selectedBuilding = b.id();
 			return at(b.centerX(), b.centerZ(), 30, 0);
 		}, 40));
+		SCENES.add(new Scene(161, "08c_hover_upgrade", (mc, v) -> hover("action0"), 10));
+		SCENES.add(new Scene(163, "08d_hover_menu", (mc, v) -> hover("LANTERN_TOWER"), 10));
 		SCENES.add(new Scene(165, "08_battle", (mc, v) -> {
+			hover = null;
 			ClientMatch.selectedBuilding = -1;
 			return battle(mc, v, 26);
 		}, 40));
@@ -95,6 +98,57 @@ public final class ClientShots {
 			mc.gui.setScreen(new CommanderScreen());
 			return true;
 		}, 10));
+		// a small screen: the lists scroll, and tooltips stay off the buttons
+		SCENES.add(new Scene(309, "19_small_structures", (mc, v) -> {
+			resize(mc, 854, 480);
+			MatchView.BuildingEntry b = yard(v, true);
+			if (b != null) ClientMatch.selectedBuilding = b.id();
+			return base(v, true, 40, 0);
+		}, 40));
+		SCENES.add(new Scene(312, "20_small_scrolled", (mc, v) -> {
+			if (mc.gui.screen() instanceof CommanderScreen cs) cs.scrollList(99);
+			return hover("WELL");
+		}, 20));
+		SCENES.add(new Scene(314, "21_small_units", (mc, v) -> {
+			if (mc.gui.screen() instanceof CommanderScreen cs) cs.showUnits(true);
+			return hover("action0");
+		}, 20));
+		SCENES.add(new Scene(318, "23_small_setup", (mc, v) -> {
+			CommanderScreen.optionsOpen = false;
+			mc.gui.setScreen(new SkirmishScreen());
+			return true;
+		}, 20));
+		SCENES.add(SCENES.size() - 1, new Scene(316, "22_small_options", (mc, v) -> {
+			hover = null;
+			CommanderScreen.optionsOpen = true;
+			return true;
+		}, 20));
+	}
+
+	/** The button (SpeedTest.spots) the pretend mouse is over, or null. */
+	static String hover;
+
+	private static boolean hover(String spot) {
+		hover = spot;
+		return true;
+	}
+
+	/** Resizes the window (by reflection: only the screenshot run uses it). */
+	private static void resize(Minecraft mc, int w, int h) {
+		Object window = mc.getWindow();
+		for (java.lang.reflect.Method m : window.getClass().getMethods()) {
+			if (m.getName().equals("setWindowed") && m.getParameterCount() == 2) {
+				try {
+					m.invoke(window, w, h);
+					LightVsBlight.LOGGER.info("LVB SHOTS: window asked to be {}x{}", w, h);
+				} catch (ReflectiveOperationException e) {
+					LightVsBlight.LOGGER.warn("LVB SHOTS: could not resize", e);
+				}
+				return;
+			}
+		}
+		LightVsBlight.LOGGER.warn("LVB SHOTS: no setWindowed; window methods: {}", java.util.Arrays.stream(window.getClass().getMethods())
+				.map(java.lang.reflect.Method::getName).distinct().sorted().toList());
 	}
 
 	public static void tick(Minecraft mc) {

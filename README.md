@@ -1,4 +1,4 @@
-# Shardfall (v0.30)
+# Shardfall (v0.31)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -311,6 +311,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.31**: hover info stays off the buttons: beside the side menu, above the selection panel, next to the options, and the button under the mouse is outlined. On a low screen the build and train lists scroll (mouse wheel or the bar), the selection panel grows when a building has many buttons instead of leaving some out, and the match setup screen always shows its Start button.
 - **v0.30**: a safer start for the Blight: daylight doesn't hurt undead off the sculk for the first 2 minutes, it starts with two more Zombies and a Skeleton, and The Heart lashes out at enemies within 14 blocks (8 damage a second). Its income is unchanged. The name of each new song shows for a few seconds (Song names in the options turns it off). A fairer Easy: the Easy Hearth AI was much stronger than the other two, and the Easy Gilded stronger than the Blight, so on Easy the Hearth now earns 50% less than you would and the Gilded 40% less (both were 30%, as the Blight still is).
 - **v0.29**: units walk without stopping. Since v0.10, a unit that cut a corner on a long walk could stop dead for several seconds at the next waypoint, about a thousand times a game across all units; that cause is fixed and such stops are down by about half, for soldiers and harvesters of every faction. No numbers changed.
 - **v0.28**: the Blight and the Gilded are even at last. A Tap's roots now spread round its Meteor Core and reach nearly the whole field wherever it stands (it used to reach about two fifths of the crystals and paid nothing for the rest); it earns 15 Starshard a crystal (was 25). Smite: Militia, Crossbowmen and Iron Golems do 50% more damage to the undead. Each level gives the Gilded's units 13% health and 9% damage (was 11% and 7.5%), and the Hearth and the Gilded get 1 to 2% more from each crystal. A villager killed by a zombie rises half the time on Hard worlds too. The computer builds its first Tap before spending on research, and a clearly stronger army attacks after 4 quiet minutes. Fallen walls leave flat ground, so rubble no longer blocks big units in a breach.

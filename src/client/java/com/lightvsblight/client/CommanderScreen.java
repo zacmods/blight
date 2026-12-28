@@ -75,6 +75,16 @@ public class CommanderScreen extends Screen {
 	private final List<Btn> buttons = new ArrayList<>();
 	private Mode mode = Mode.NONE;
 	private boolean unitsTab;
+	/** The build and train lists scroll when the screen is too low for them: the first row shown, for each tab. */
+	private final int[] listFirst = new int[2];
+	/** The list's scroll bar as last drawn (x -1 when everything fits), and how far it can go. */
+	private int listBarX = -1, listBarY, listBarH, listMax, listTop;
+	private boolean draggingList;
+	private String lastReady = "";
+	/** The panel's height: taller when its buttons need more rows (from the last frame). */
+	private int panelH = PANEL_H, panelRows = 1;
+	/** The options panel as last drawn. */
+	private int optX, optY, optW, optH;
 	private final boolean[] held = new boolean[4]; // up, down, left, right
 	private boolean shift;
 	private boolean ctrl;
@@ -159,6 +169,10 @@ public class CommanderScreen extends Screen {
 
 	private void extractView(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		CommanderCamera.lastPartialTick = partialTick;
+		if (ClientShots.ENABLED && ClientShots.hover != null && SpeedTest.spots.get(ClientShots.hover) != null) {
+			mx = (int) SpeedTest.spots.get(ClientShots.hover)[0];
+			my = (int) SpeedTest.spots.get(ClientShots.hover)[1];
+		}
 		this.mouseX = mx;
 		SpeedTest.frames++;
 		if (SpeedTest.ON && SpeedTest.fakeX >= 0) mouseX = SpeedTest.fakeX;
@@ -205,15 +219,19 @@ public class CommanderScreen extends Screen {
 		drawCursorHint(g);
 		drawEnd(g);
 		drawOptions(g);
+		Btn over = null;
 		for (Btn b : buttons) {
-			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
+			if (!b.contains(mx, my)) continue;
+			if (over == null) over = b; // the one a click would go to
+			if (b.tip() != null && !b.tip().isEmpty()) hoverTip = b.tip();
 		}
+		if (over != null && over.left() != null) outline(g, over.x() - 1, over.y() - 1, over.w() + 2, over.h() + 2, C_SELECT);
 		if (hoverTip.isEmpty() && siteTip != null && !overUi(mx, my)) hoverTip = siteTip;
 		if (hoverTip.isEmpty() && view != null && mode == Mode.NONE && !overUi(mx, my)) {
 			String tip = unitTip(mx, my);
 			if (tip != null) hoverTip = tip;
 		}
-		if (!hoverTip.isEmpty()) drawTooltip(g, hoverTip, mx, my);
+		if (!hoverTip.isEmpty()) drawTooltip(g, hoverTip, mx, my, over);
 	}
 
 	private double[] project(Vec3 p) {
@@ -524,7 +542,7 @@ public class CommanderScreen extends Screen {
 		int w = font.width(help);
 		int x = Math.max(4, (this.width - SIDEBAR_W - w) / 2);
 		if (x + w < this.width - SIDEBAR_W) {
-			int y = this.height - PANEL_H - 12;
+			int y = this.height - panelH - 12;
 			g.fill(x - 3, y - 2, x + w + 3, y + 10, 0x70000000);
 			g.text(font, help, x, y, 0xD0FFFFFF);
 		}
@@ -550,6 +568,10 @@ public class CommanderScreen extends Screen {
 		int w = 230, h = 148 + (missing ? 22 : 0);
 		speedBarX = -1;
 		int cx = (this.width - SIDEBAR_W) / 2, x = cx - w / 2, y = Math.max(4, this.height / 2 - h / 2 - 20);
+		optX = x;
+		optY = y;
+		optW = w;
+		optH = h;
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
 		g.fill(x, y, x + w, y + h, 0xF0101418);
 		g.centeredText(font, "Options", cx, y + 6, C_TEXT);
@@ -661,14 +683,47 @@ public class CommanderScreen extends Screen {
 		buttons.add(new Btn(x, y, w, 13, left, right, tip));
 	}
 
-	private void drawTooltip(GuiGraphicsExtractor g, String text, int mx, int my) {
-		List<String> lines = wrap(text, 180);
-		int w = 0;
+	private static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		g.fill(x, y, x + w, y + 1, color);
+		g.fill(x, y + h - 1, x + w, y + h, color);
+		g.fill(x, y + 1, x + 1, y + h - 1, color);
+		g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+	}
+
+	/**
+	 * Explains what's under the mouse without covering it, or the buttons around it (Zac, v0.31): beside the sidebar,
+	 * above the selection panel, next to the options panel; for things in the world, above or below the mouse.
+	 */
+	private void drawTooltip(GuiGraphicsExtractor g, String text, int mx, int my, Btn over) {
+		int left = sidebarX();
+		boolean options = over != null && optionsOpen && over.x() >= optX && over.x() < optX + optW && over.y() >= optY && over.y() < optY + optH;
+		boolean beside = options && left - (optX + optW) >= 110;
+		List<String> lines = wrap(text, beside ? Math.min(180, left - (optX + optW) - 14) : Math.min(180, left - 12));
+		int w = 0, h = lines.size() * 10 + 1;
 		for (String l : lines) w = Math.max(w, font.width(l));
-		int x = Math.max(2, mx - w - 12), y = Math.max(2, my - 4);
-		g.fill(x - 3, y - 3, x + w + 3, y + lines.size() * 10 + 1, 0xF0101010);
+		int x, y;
+		if (over != null && over.x() >= left) {
+			x = left - w - 8;
+			y = over.y() + 1;
+		} else if (options) {
+			x = beside ? optX + optW + 7 : over.x();
+			// no room beside it: under the row, or over it when that would run off the screen
+			y = beside ? over.y() + 2 : over.y() + over.h() + 5 + h <= this.height ? over.y() + over.h() + 5 : over.y() - h - 3;
+		} else if (over != null) {
+			x = over.x() + 2;
+			y = this.height - panelH - h - 4;
+		} else {
+			x = mx + 8;
+			y = my - h - 10;
+			if (y < 4) y = my + 18;
+		}
+		x = Math.max(4, Math.min(x, left - w - 5));
+		y = Math.max(4, Math.min(y, this.height - h - 2));
+		g.fill(x - 4, y - 4, x + w + 4, y + h + 2, 0xFF3A4450);
+		g.fill(x - 3, y - 3, x + w + 3, y + h + 1, 0xF8101010);
 		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), x, y + i * 10, C_TEXT);
 	}
+
 
 	private List<String> wrap(String text, int width) {
 		List<String> out = new ArrayList<>();
@@ -757,9 +812,9 @@ public class CommanderScreen extends Screen {
 		for (BuildingType t : BuildingType.values()) if (!unitsTab && t.side == side && t.buildable) buttonCount++;
 		for (UnitType t : UnitType.values()) if (unitsTab && t.side == side && t.trainable()) buttonCount++;
 		int buttonRows = (buttonCount + 1) / 2;
-		if (unitsTab && view.mercs) buttonRows += 3; // a heading and the bands (one per row)
-		int needed = 15 + buttonRows * 20 + 18;
-		int mapSize = Math.max(48, Math.min(SIDEBAR_W - 8, this.height - y - 6 - needed));
+		int needed = 15 + buttonRows * 20 + (unitsTab && view.mercs ? 12 + 3 * 16 : 0) + 18;
+		// never smaller than this: on a low screen the list scrolls instead
+		int mapSize = Math.max(64, Math.min(SIDEBAR_W - 8, this.height - y - 6 - needed));
 		int mx = x + 4, my = y + 2;
 		drawMinimap(g, view, mx, my, mapSize);
 		y = my + mapSize + 4;
@@ -770,40 +825,7 @@ public class CommanderScreen extends Screen {
 		tab(g, x + 6 + tw, y, tw, "Units", unitsTab, () -> unitsTab = true);
 		y += 15;
 
-		int bw = (SIDEBAR_W - 10) / 2, bh = 18;
-		int col = 0;
-		if (!unitsTab) {
-			for (BuildingType t : BuildingType.values()) {
-				if (t.side != side || !t.buildable) continue;
-				int bx = x + 4 + col * (bw + 2);
-				buildingButton(g, view, t, bx, y, bw, bh);
-				col++;
-				if (col == 2) {
-					col = 0;
-					y += bh + 2;
-				}
-			}
-		} else {
-			for (UnitType t : UnitType.values()) {
-				if (t.side != side || !t.trainable()) continue;
-				int bx = x + 4 + col * (bw + 2);
-				unitButton(g, view, t, bx, y, bw, bh);
-				col++;
-				if (col == 2) {
-					col = 0;
-					y += bh + 2;
-				}
-			}
-		}
-		if (col != 0) y += bh + 2;
-		if (unitsTab && view.mercs) {
-			g.text(font, "Mercenaries (3 min)", x + 4, y + 2, C_NEUTRAL);
-			y += 12;
-			for (String band : new String[]{"PILLAGERS", "VINDICATORS", "RAVAGER"}) {
-				mercButton(g, view, band, x + 4, y, SIDEBAR_W - 8, 14);
-				y += 16;
-			}
-		}
+		drawList(g, view, side, x, y, this.height - 17);
 
 		// leave
 		int ly = this.height - 14;
@@ -819,6 +841,85 @@ public class CommanderScreen extends Screen {
 		}, null, "Ends the match and sends you home."));
 	}
 
+	/** One row of the build or train list. */
+	private record ListRow(int h, java.util.function.IntConsumer draw) {}
+
+	/** The build or train buttons, two to a row, between top and bottom; when they don't all fit they scroll a row at a time. */
+	private void drawList(GuiGraphicsExtractor g, MatchView view, Side side, int x, int top, int bottom) {
+		List<BuildingType> builds = new ArrayList<>();
+		List<UnitType> trains = new ArrayList<>();
+		if (unitsTab) {
+			for (UnitType t : UnitType.values()) if (t.side == side && t.trainable()) trains.add(t);
+		} else {
+			for (BuildingType t : BuildingType.values()) if (t.side == side && t.buildable) builds.add(t);
+		}
+		int count = unitsTab ? trains.size() : builds.size(), bh = 18;
+		int total = (count + 1) / 2 * (bh + 2) + (unitsTab && view.mercs ? 12 + 3 * 16 : 0);
+		boolean scrolls = total > bottom - top;
+		int inner = SIDEBAR_W - 8 - (scrolls ? 7 : 0), bw = (inner - 2) / 2;
+
+		List<ListRow> rows = new ArrayList<>();
+		for (int i = 0; i < count; i += 2) {
+			int first = i;
+			rows.add(new ListRow(bh + 2, y -> {
+				for (int c = 0; c < 2 && first + c < count; c++) {
+					int bx = x + 4 + c * (bw + 2);
+					if (unitsTab) unitButton(g, view, trains.get(first + c), bx, y, bw, bh);
+					else buildingButton(g, view, builds.get(first + c), bx, y, bw, bh);
+				}
+			}));
+		}
+		if (unitsTab && view.mercs) {
+			rows.add(new ListRow(12, y -> g.text(font, "Mercenaries (3 min)", x + 4, y + 2, C_NEUTRAL)));
+			for (String band : new String[]{"PILLAGERS", "VINDICATORS", "RAVAGER"}) {
+				rows.add(new ListRow(16, y -> mercButton(g, view, band, x + 4, y, inner, 14)));
+			}
+		}
+
+		// how far down it can go: the last rows fill the space
+		int max = rows.size(), room = bottom - top;
+		while (max > 0 && room >= rows.get(max - 1).h()) room -= rows.get(--max).h();
+		int tab = unitsTab ? 1 : 0;
+		listMax = scrolls ? max : 0;
+		listTop = top;
+		if (scrolls && draggingList) {
+			double at = (mouseY - listBarY) / Math.max(1, listBarH);
+			listFirst[tab] = (int) Math.round(at * (listMax + 1) - 0.5);
+		}
+		// a structure that is ready to place comes into view by itself
+		if (!view.readyBuilding.equals(lastReady)) {
+			lastReady = view.readyBuilding;
+			for (int i = 0; i < builds.size(); i++) {
+				if (!builds.get(i).name().equals(lastReady)) continue;
+				int shown = Math.max(1, (bottom - top) / (bh + 2)), r = i / 2;
+				if (r < listFirst[tab]) listFirst[tab] = r;
+				else if (r >= listFirst[tab] + shown) listFirst[tab] = r - shown + 1;
+			}
+		}
+		listFirst[tab] = Math.max(0, Math.min(listMax, listFirst[tab]));
+
+		int y = top;
+		for (int i = listFirst[tab]; i < rows.size(); i++) {
+			ListRow row = rows.get(i);
+			if (y + row.h() > bottom + 2) break;
+			row.draw().accept(y);
+			y += row.h();
+		}
+		if (!scrolls) {
+			listBarX = -1;
+			draggingList = false;
+			return;
+		}
+		listBarX = this.width - 9;
+		listBarY = top;
+		listBarH = bottom - top - 2;
+		int th = Math.max(12, listBarH * (bottom - top) / total);
+		int ty = listBarY + (listMax == 0 ? 0 : (listBarH - th) * listFirst[tab] / listMax);
+		boolean hot = draggingList || mouseX >= listBarX - 1 && mouseY >= listBarY && mouseY < listBarY + listBarH;
+		g.fill(listBarX, listBarY, listBarX + 5, listBarY + listBarH, 0xFF181A1C);
+		g.fill(listBarX, ty, listBarX + 5, ty + th, hot ? 0xFF8A9CB0 : 0xFF56636F);
+	}
+
 	private void tab(GuiGraphicsExtractor g, int x, int y, int w, String label, boolean on, Runnable click) {
 		g.fill(x, y, x + w, y + 12, on ? 0xFF3A4450 : C_PANEL_LIGHT);
 		g.centeredText(font, label, x + w / 2, y + 2, on ? C_TEXT : C_DIM);
@@ -832,6 +933,7 @@ public class CommanderScreen extends Screen {
 	}
 
 	private void buildingButton(GuiGraphicsExtractor g, MatchView view, BuildingType t, int x, int y, int w, int h) {
+		if (ClientShots.ENABLED) SpeedTest.spots.put(t.name(), new double[]{x + w / 2.0, y + h / 2.0});
 		boolean available = view.availableBuildings.contains(t.name());
 		boolean inProgress = t.name().equals(view.buildingInProgress);
 		boolean ready = t.name().equals(view.readyBuilding);
@@ -1209,7 +1311,7 @@ public class CommanderScreen extends Screen {
 	}
 
 	private void drawInfoPanel(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
-		int x = 0, w = Math.min(300, sidebarX() - 4), y = this.height - PANEL_H;
+		int x = 0, w = Math.min(300, sidebarX() - 4), y = this.height - panelH;
 		g.fill(x, y, x + w, this.height, C_PANEL);
 		int ty = y + 4;
 		List<Runnable> actions = new ArrayList<>();
@@ -1228,7 +1330,7 @@ public class CommanderScreen extends Screen {
 			g.text(font, "HP " + sel.hp() + "/" + sel.maxHp(), x + w - 6 - font.width("HP " + sel.hp() + "/" + sel.maxHp()), ty, C_DIM);
 			ty += 11;
 			for (String line : wrap(t.description, w - 12 - (mine && !t.isConstructionYard() ? SELL_W + 6 : 0))) {
-				if (ty > this.height - 52) break;
+				if (ty > y + 26 || panelRows > 1) break; // the buttons need the room
 				g.text(font, line, x + 6, ty, C_DIM);
 				ty += 10;
 			}
@@ -1358,7 +1460,7 @@ public class CommanderScreen extends Screen {
 				}
 				ty += 11;
 				for (String line : wrap(t.description, w - 12)) {
-					if (ty > this.height - 26) break;
+					if (ty > y + 26) break;
 					g.text(font, line, x + 6, ty, C_DIM);
 					ty += 10;
 				}
@@ -1371,7 +1473,7 @@ public class CommanderScreen extends Screen {
 				g.text(font, ClientMatch.selectedUnits.size() + " selected", x + 6, ty, mine ? ClientMatch.side.color : C_BAD);
 				ty += 11;
 				for (String line : wrap(sb.toString(), w - 12)) {
-					if (ty > this.height - 26) break;
+					if (ty > y + 26) break;
 					g.text(font, line, x + 6, ty, C_DIM);
 					ty += 10;
 				}
@@ -1452,19 +1554,22 @@ public class CommanderScreen extends Screen {
 				rx += bw + 3;
 			}
 		}
-		int rows = Math.min(3, rowStart.size());
+		int rows = rowStart.size();
+		panelRows = rows;
+		// two rows leave the usual two lines of text; each further row makes the panel taller instead of being left out
+		panelH = Math.min(this.height - 20, PANEL_H + Math.max(0, rows - 2) * 13);
 		int bx = x + 4, by = this.height - 14 - (rows - 1) * 13;
 		int row = 0;
 		for (int i = 0; i < labels.size(); i++) {
 			String label = labels.get(i);
 			int bw = buttonWidth(label);
-			if (SpeedTest.ON) SpeedTest.spots.put(label.split(" ")[0], new double[]{bx + bw - 3, by + 5});
 			if (row + 1 < rowStart.size() && i == rowStart.get(row + 1)) {
 				row++;
-				if (row >= rows) break;
 				bx = x + 4;
 				by += 13;
 			}
+			if (SpeedTest.ON) SpeedTest.spots.put(label.split(" ")[0], new double[]{bx + bw - 3, by + 5});
+			if (ClientShots.ENABLED) SpeedTest.spots.put("action" + i, new double[]{bx + bw / 2.0, by + 5});
 			g.fill(bx, by, bx + bw, by + 11, 0xFF34404C);
 			g.text(font, label, bx + 4, by + 2, C_TEXT);
 			buttons.add(new Btn(bx, by, bw, 11, actions.get(i), null, tips.get(i)));
@@ -1472,9 +1577,20 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	/** Scrolls the build or train list by some rows. */
+	void scrollList(int rows) {
+		int tab = unitsTab ? 1 : 0;
+		listFirst[tab] = Math.max(0, Math.min(listMax, listFirst[tab] + rows));
+	}
+
+	/** Screenshots: which list shows. */
+	void showUnits(boolean units) {
+		unitsTab = units;
+	}
+
 	private boolean overUi(double mx, double my) {
 		if (mx >= sidebarX()) return true;
-		return my >= this.height - PANEL_H && mx <= Math.min(300, sidebarX() - 4);
+		return my >= this.height - panelH && mx <= Math.min(300, sidebarX() - 4);
 	}
 
 	// =================================================================== picking
@@ -1547,6 +1663,10 @@ public class CommanderScreen extends Screen {
 				&& my >= speedBarY - 6 && my <= speedBarY + 7) {
 			draggingSpeed = true;
 			pendingSpeed = speedAt(mx);
+			return true;
+		}
+		if (!optionsOpen && listBarX >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT && mx >= listBarX - 1 && my >= listBarY && my < listBarY + listBarH) {
+			draggingList = true;
 			return true;
 		}
 		for (Btn b : buttons) {
@@ -1745,6 +1865,10 @@ public class CommanderScreen extends Screen {
 			askSpeed(speedAt(event.x())); // where the mouse is now, not where the last frame saw it
 			return true;
 		}
+		if (draggingList) {
+			draggingList = false;
+			return true;
+		}
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || dragStartX < 0) return true;
 		double mx = event.x(), my = event.y();
 		double sx = dragStartX, sy = dragStartY;
@@ -1809,6 +1933,10 @@ public class CommanderScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+		if (!optionsOpen && listMax > 0 && mx >= sidebarX() && my >= listTop - 15) {
+			scrollList(vertical > 0 ? -1 : 1);
+			return true;
+		}
 		CommanderCamera.zoom(-vertical * 3);
 		return true;
 	}

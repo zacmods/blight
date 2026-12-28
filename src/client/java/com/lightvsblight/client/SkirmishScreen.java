@@ -144,6 +144,8 @@ public class SkirmishScreen extends Screen {
 		List<String> info = new ArrayList<>(wrap(settings.difficulty().describe(), w - 24));
 		info.add("");
 		info.addAll(wrap("Day and night: " + settings.dayLength().description, w - 24));
+		// a low screen has no room for the explanations (the tooltips have them too): the Start button matters more
+		if (216 + info.size() * 10 + (message.isEmpty() ? 0 : 14) > this.height - 8) info.clear();
 		int h = 216 + info.size() * 10 + (message.isEmpty() ? 0 : 14);
 		int cx = this.width / 2, x = cx - w / 2, y = Math.max(6, this.height / 2 - h / 2);
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3A4450);
@@ -164,11 +166,11 @@ public class SkirmishScreen extends Screen {
 		ry += 16;
 		Difficulty d = settings.difficulty();
 		row(g, rx, ry, rw, "AI difficulty", d.label, d == Difficulty.EASY ? 0xFF5BD16A : d == Difficulty.HARD ? 0xFFE0524A : C_TEXT,
-				() -> cycleDifficulty(1), () -> cycleDifficulty(-1), "How hard the AI plays. Left-click for the next choice, right-click for the previous one.");
+				() -> cycleDifficulty(1), () -> cycleDifficulty(-1), "How hard the AI plays. " + d.describe() + " Left-click for the next choice, right-click for the previous one.");
 		ry += 16;
 		DayLength day = settings.dayLength();
 		row(g, rx, ry, rw, "Day and night", day.label, C_TEXT, () -> cycleDay(1), () -> cycleDay(-1),
-				"How fast the match's day/night cycle runs. The Hearth is stronger by day, the Blight by night.");
+				"How fast the match's day/night cycle runs. The Hearth is stronger by day, the Blight by night. " + day.description);
 		ry += 16;
 		row(g, rx, ry, rw, "Starting Starshard", "✦ " + settings.startShards(), C_CRYSTAL, () -> cycleShards(1), () -> cycleShards(-1),
 				"What both sides start with.");
@@ -199,7 +201,7 @@ public class SkirmishScreen extends Screen {
 
 		for (Btn b : buttons) {
 			if (b.contains(mx, my) && b.tip() != null && !b.tip().isEmpty()) {
-				drawTooltip(g, b.tip(), mx, my);
+				drawTooltip(g, b.tip(), b, x + w);
 				break;
 			}
 		}
@@ -258,14 +260,23 @@ public class SkirmishScreen extends Screen {
 		buttons.add(new Btn(x, y, w, 16, action, null, ""));
 	}
 
-	private void drawTooltip(GuiGraphicsExtractor g, String text, int mx, int my) {
-		List<String> lines = wrap(text, 180);
-		int w = 0;
+	/** Beside the panel when there's room, else under the row (or over it): never on the row itself. */
+	private void drawTooltip(GuiGraphicsExtractor g, String text, Btn over, int panelRight) {
+		int room = this.width - panelRight - 16;
+		boolean beside = room >= 110;
+		List<String> lines = wrap(text, beside ? Math.min(180, room) : 220);
+		int w = 0, h = lines.size() * 10 + 1;
 		for (String l : lines) w = Math.max(w, font.width(l));
-		int x = Math.min(this.width - w - 4, mx + 12), y = Math.max(2, my - 4);
-		g.fill(x - 3, y - 3, x + w + 3, y + lines.size() * 10 + 1, 0xF0101010);
+		int x = beside ? panelRight + 8 : over.x() + 4;
+		int y = beside ? over.y() + 2 : over.y() + over.h() + 5;
+		if (!beside && y + h > this.height - 2) y = over.y() - h - 4;
+		x = Math.max(4, Math.min(x, this.width - w - 5));
+		y = Math.max(4, Math.min(y, this.height - h - 2));
+		g.fill(x - 4, y - 4, x + w + 4, y + h + 2, 0xFF3A4450);
+		g.fill(x - 3, y - 3, x + w + 3, y + h + 1, 0xF8101010);
 		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), x, y + i * 10, C_TEXT);
 	}
+
 
 	private List<String> wrap(String text, int width) {
 		List<String> out = new ArrayList<>();
