@@ -482,7 +482,8 @@ v0.33 (Dec 28 2026; Zac kept hitting the population limit, asked for more if it 
 wait their turn, a second at most): worst tick at 200 pop 191-360 -> 18-168 ms. Client with everything on screen (software rendering): 6 -> 5 -> 4 FPS at 100/200/300.
 Per-type limits not built: the `pop` of a unit already does that job (Warden 6). The AI Hearth sat at the old limit in 4% of its minutes, the others under 0.5%.
 Self-tests 5 of 6: seed 7 (2) failed the march check on a hilly map (two Lancers idle halfway, the Siege Golem killed; paths under 8 ms a tick then, so not the budget).
-Balance check of the limit (cap100/cap200, seeds 571-576, both starts): lab run started Dec 28, result to be read (`gh run list -w lab.yml`).
+Balance check of the limit, seeds 571-576, both starts, ~47 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): cap 100 38/56/60, cap 200 47/54/51: no clear
+difference (+-14), nothing out of line. Seeds used so far: up to 576. Zac (Dec 28): "It's looking good"; asked whether multiplayer is in (no; offered 1v1 next).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
