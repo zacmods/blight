@@ -68,6 +68,8 @@ Workflow `.github/workflows/build.yml`:
   `LVB STATUS` (with each harvester's `pathDiag`), AI waves, then `LVB FULL RESULT` / `LVB FULL END` (levels, research,
   income by source, spending, trained, losses). Parse with a script like /home/claude/tools/full.py (regex the FULL lines).
   Judge over many games: one game is one random map, and maps matter (lakes and rough ground slow the Nether's Gluttons).
+- **Two players** (v0.34, `versus.yml`, by hand, ~7 min): two real clients (`VersusTest`, `-Dlvb.vstest=host|guest|rejoin`) play two rounds through the real lobby, once on
+  a dedicated server and once in a single-player world opened to LAN; the guest's game is killed and restarted. Pictures: branches `versus-screens`, `versus-screens-lan`.
 - **Speed slider test** (`speedtest.yml`, by hand): a real client in a single-player world; see `SpeedTest`.
 - **screenshots** (opt-in: put `[shots]` in the commit message, or dispatch with screenshots ticked): a dedicated
   server plus a real client on Xvfb (software Vulkan), AI on both sides (`-Dlvb.autopilot`), and `ClientShots`
@@ -148,16 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 26 2026)
 
-- **Version v0.33** (Dec 28 2026): v0.33 = population limit 200 (Zac's ask); v0.31 = hover info and scrolling menus (Zac's asks) and fewer stops; v0.32 = Taps +10%, Gilded harvest -4%.
-  Jar: run 52329033115 (`shardfall-0.33.0.jar`). Zac: v0.29 "is pretty good"; he will play v0.30+ next.
+- **Version v0.34** (Dec 28 2026): v0.34 = one-on-one between two people (Zac said go ahead); v0.33 = population limit 200 (Zac's ask); v0.31 = hover info and scrolling menus (Zac's asks) and fewer stops; v0.32 = Taps +10%, Gilded harvest -4%.
+  Jar: run 52362729809 (`shardfall-0.34.0.jar`). Zac: v0.29 "is pretty good"; he will play v0.30+ next.
   Ask: does the Blight survive an early Hearth attack; is it too wealthy late (he said it gets quite wealthy; v0.32 adds 10%).
-- Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
+- Waiting on Zac: how one-on-one plays with his son over LAN (joining, lag for the one who joins, coming back after a drop); can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 132 after v0.33; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 137 after v0.34; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -177,7 +179,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 - **Open with Zac:** whether the Eclipse should drain
   Nether units (it does, kept for symmetry); whether the Rainstorm should come earlier (Redstone, the top level, while
   Storm Call and Portal Breach come at the first upgrade);
-  next roadmap item is player vs player 1v1 (ask before starting); moats (Hearth water kit) unbuilt.
+  what comes next now that 1v1 is in (co-op against the AI was mentioned to him as a later idea); moats (Hearth water kit) unbuilt.
 - **Versions:** the version lives in README's title and history and in the doc; `gradle.properties` `mod_version`
   (since v0.24) and so in the jar's name: bump all of them.
 - **Known flakes:** "field 1 is not fully reachable" once (seed 42, v0.23); the march check's Siege Golem or Lancer stuck crossing the map (seen again Dec 23, seed 7; v0.22: a Siege Golem 52 blocks short after 80 s, still walking, stuck=0); a test Cave Spider (v0.20) and Ember Glutton (v0.22) caught in spruce leaves (seed 1234, natural forests); a test Glutton moved 4.4 blocks in 16 s on a snowy slope (seed 7, v0.22); a test Magma Cube once moved 2.4 blocks in 16 s standing in short grass (seed 7, v0.20 round 2; next
@@ -485,6 +487,14 @@ Self-tests 5 of 6: seed 7 (2) failed the march check on a hilly map (two Lancers
 Balance check of the limit, seeds 571-576, both starts, ~47 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): cap 100 38/56/60, cap 200 47/54/51: no clear
 difference (+-14), nothing out of line. Seeds used so far: up to 576. Zac (Dec 28): "It's looking good"; asked whether multiplayer is in (no; offered 1v1 next).
 
+v0.34 (Dec 28 2026): **one on one**. Server: `Lobby` (one lobby; actions `lobby_open/join/set/ready/leave`; its state goes to everyone as event `lobby`, a
+"key=value;" string that ends in the MatchSettings; host = `settings.side()`, guest = `settings.opponent()`; any change un-readies both; stays open after a match).
+`MatchManager.startVersus`, `Match.versus` and `names`; a side with a commander gets no AI, as before. Leaving = `leaveVersus` (the other side wins). A lost connection:
+`lostPlayer` / `tickMissing` (pause, 5 minutes by the wall clock, `enterArena` again when they're back, 5 s, go on); `waitingForPlayer()` blocks P. Fabric's DISCONNECT event can
+come from the network thread, so it goes through `server.execute`. Client: `ClientLobby`, `LobbyScreen extends SkirmishScreen`, `MatchView.enemyName/pauseNote/waiting`;
+`ClientFog.hidden` hides the other commander's spectator body. `/lvb shards` and `/lvb time` do nothing in such a match. Not tested: a long match between two people, a real
+home network, the 5 minutes running out. The two sides can't be the same faction (`Match.factions` is keyed by side).
+
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
 2. (done, v0.15) Tech levels (Hearth: Wood, Stone, Iron, Redstone at the Town Hall; Blight: Surface, Caves, Deep Dark at the Heart;
@@ -495,7 +505,7 @@ ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
    zombify off netherrack. Faction name and game name still open (ideas: the Pyre/Cinder/Brimstone; Starshard Wars).
    Hearth water kit (proposed): Snow Golems vs fire mobs, Cleric splash water, Well/Water Tower vs netherrack, moats,
    a Rainstorm power at the top tech level (rain only when called); fire burns wooden Hearth buildings.
-4. Player vs player 1v1 (not built yet: one human per match today). Three-way matches: not planned.
+4. (done, v0.34) Player vs player 1v1. Three-way matches: not planned.
 Balance judgement waits until 2 and 3 are in.
 
 Zac's third try (v0.12 final): smooth now. Matches run 45-90 min, not 20-25 (30 min in, not halfway). Reported spinning
@@ -539,7 +549,7 @@ Open / next candidates (ask Zac which he wants):
   another stuck near its start (seed 7, v0.18). Neither reproduced.
 - Balance (v0.18 AI-vs-AI): all pairings within ~1.25 to 1 in the last run; earlier runs swung 0.6 to 3.8. Single runs
   are noisy. Zac judges balance by playing.
-- Planned and unbuilt: player vs player 1v1, moats. Built since this list was written: the Nether, the Wither
+- Planned and unbuilt: moats. Built since this list was written: the Nether, the Wither
   superweapon, research (26 upgrades). Dropped: doctrines (never), Hero mode.
 - Fog overlay uses a flat ground plane, so its edge drifts a few blocks on steep hills.
 - Zac hasn't yet hands-on tested the v0.4+ units (Siege Golem, Lancer, Airship, Phantom, Web Nest).
