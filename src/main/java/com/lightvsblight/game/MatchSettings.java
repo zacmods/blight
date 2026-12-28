@@ -49,6 +49,14 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		/** Uses the tricks: airship raids (Hearth) and Greedy Roots on contested fields (Blight). */
 		public final boolean tricks;
 
+		/**
+		 * The AI's income. Easy has no superweapons, and the Hearth misses its own least: on equal terms the Easy Hearth
+		 * beat the Easy Blight in 87% of lab games and the Easy Gilded in 70%, so it earns a fifth less than they do.
+		 */
+		public float incomeFor(Side side) {
+			return this == EASY && side == Side.HEARTH ? income * Tune.f("easy.hearth", 0.8f) : income;
+		}
+
 		Difficulty(String label, float income, float speed, int firstWaveSeconds, int waveBase, int waveGrowth, int waveCap,
 				int waveGapSeconds, boolean superweapon, boolean tricks) {
 			this.label = label;
@@ -65,7 +73,7 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 
 		public String describe() {
 			return switch (this) {
-				case EASY -> "The AI earns 30% less, builds 25% slower, attacks first after 8 minutes with small waves every 2 minutes, "
+				case EASY -> "The AI earns 30% less (the Hearth 44% less), builds 25% slower, attacks first after 8 minutes with small waves every 2 minutes, "
 						+ "and never builds a superweapon, flies airship raids, uses Greedy Roots, takes outposts or hires mercenaries.";
 				case NORMAL -> "The AI plays by the same rules as you. It leaves you 5 minutes to build up, then attacks with a wave every minute that grows each time.";
 				case HARD -> "The AI earns 30% more and builds 25% faster. First attack after 3.5 minutes, then bigger waves every 45 seconds.";

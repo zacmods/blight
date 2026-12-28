@@ -491,7 +491,7 @@ public class Match {
 		for (Faction f : factions.values()) {
 			if (f.commander == null || MatchManager.AUTOPILOT) {
 				f.ai = new AiCommander(this, f);
-				f.incomeMult = settings.difficulty().income;
+				f.incomeMult = settings.difficulty().incomeFor(f.side);
 				f.speedMult = settings.difficulty().speed;
 				f.ai.deployAtStart();
 			}
