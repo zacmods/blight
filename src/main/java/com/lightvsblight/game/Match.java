@@ -2885,10 +2885,15 @@ public class Match {
 		if (PORTAL_BARTER + VAULT_BARTER > 0) nether.earn(PORTAL_BARTER + VAULT_BARTER * Math.min(3, vaults));
 	}
 
+	/** The Heart's own Starshard a second, whatever the creep: it carries the Blight through its first minutes and hardly counts later (v0.35). */
+	public static final float HEART_INCOME = Tune.f("heart.in", 0f);
+
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
 		if (blight == null || blight.constructionYard() == null) return;
 		blight.earn(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD), "creep");
+		Building heart = blight.constructionYard();
+		if (HEART_INCOME > 0 && heart.complete) blight.earn(HEART_INCOME, "heart");
 	}
 
 	/** Blight income from creep, per minute (shown in the sidebar). */

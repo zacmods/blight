@@ -872,6 +872,8 @@ public class AiCommander {
 			for (Research r : Research.at(b.type)) {
 				if (f.research.contains(r) || f.level < r.level || f.shards < r.cost + 50) continue;
 				if (zac && r != Research.COPPER_CARTS && match.playTicks < 20 * 600) continue;
+				// without a Tap the Blight earns next to nothing: soldiers, nodes and the Tap come first
+				if (eco && needsFirstTap() && f.shards < r.cost + 1000) continue;
 				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
