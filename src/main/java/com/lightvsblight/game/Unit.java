@@ -1176,7 +1176,18 @@ public class Unit {
 			return true;
 		}
 		Vec3 via = match.portalHop(this, to);
-		if (via != null) to = via;
+		if (via != null) {
+			to = via;
+			// at the door, waiting its turn through a breach: that isn't stuck (it used to be shoved away again and again)
+			if (WALK_NUDGE && Math.hypot(via.x - pos().x, via.z - pos().z) <= 2.5) {
+				stopMoving();
+				pathGoal = null;
+				noProgressTicks = 0;
+				noGoalTicks = 0;
+				unstickAttempts = 0;
+				return false;
+			}
+		}
 		if (!type.isFlyer() && unstuck(to)) return false;
 		navigate(to);
 		return false;
@@ -1460,8 +1471,36 @@ public class Unit {
 	 * If we've been trying to walk somewhere without getting anywhere for a few seconds, sidestep; after a few
 	 * failed sidesteps, hop to the nearest open ground. Returns true while a recovery move is in progress.
 	 */
+	/** Lab knob walk.nudge: 0 = no hop off a snag, and waiting at a breach counts as stuck (before v0.31). */
+	private static final boolean WALK_NUDGE = Tune.f("walk.nudge", 1f) > 0;
+	private Vec3 stillPos;
+	private int stillTicks;
+
+	/**
+	 * Pressed against a block with a good path ahead: the corner of a leaf, bamboo or a fence catches a wide body where
+	 * the pathfinder sees room. After a second and a half, hop towards the next step of the path.
+	 */
+	private boolean nudge(Vec3 p) {
+		if (stillPos == null || p.distanceTo(stillPos) > 0.3) {
+			stillPos = p;
+			stillTicks = 0;
+			return false;
+		}
+		if (++stillTicks < 30 || !mob.onGround() || !mob.horizontalCollision) return false;
+		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
+		if (way == null || way.isDone()) return false;
+		Vec3 next = way.getNextEntityPos(mob);
+		double dx = next.x - p.x, dz = next.z - p.z, d = Math.hypot(dx, dz);
+		if (d < 0.05) return false;
+		stillTicks = 0;
+		match.nudges++;
+		mob.setDeltaMovement(dx / d * 0.28, 0.45, dz / d * 0.28);
+		return true;
+	}
+
 	private boolean unstuck(Vec3 to) {
 		Vec3 p = pos();
+		if (WALK_NUDGE) nudge(p);
 		// Only count ticks we've spent trying to walk: a unit that stood still to fight (or wait) isn't stuck, and
 		// counting those ticks made units "unstick" themselves with random sidesteps right after a fight (spinning).
 		boolean walkingLastTick = lastWalkTick == match.tick - 1;

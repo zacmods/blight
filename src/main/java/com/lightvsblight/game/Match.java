@@ -1294,6 +1294,8 @@ public class Match {
 	}
 
 	public int relights;
+	/** Units that hopped off a snag (diagnostics). */
+	public int nudges;
 
 	/** Standing in (or right by) one of the faction's own buildings. */
 	public boolean inOwnFootprint(Faction f, Vec3 p) {
