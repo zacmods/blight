@@ -1175,6 +1175,16 @@ public class Unit {
 			unstickAttempts = 0;
 			return true;
 		}
+		// a few steps short, with no way any closer (a tree, a crystal or a building stands on the spot): that will do
+		if (ROUTE_KEEP && noPathStreak >= 3 && noPathGoal != null && noPathGoal.distanceToSqr(to) < 4 && !type.isFlyer()
+				&& pos().distanceToSqr(to.x, pos().y, to.z) <= 3.5 * 3.5 && Math.abs(pos().y - to.y) <= 3) {
+			stopMoving();
+			pathGoal = null;
+			noPathStreak = 0;
+			noProgressTicks = 0;
+			unstickAttempts = 0;
+			return true;
+		}
 		Vec3 via = match.portalHop(this, to);
 		if (via != null) {
 			to = via;
@@ -1250,6 +1260,7 @@ public class Unit {
 			if (noPathStreak > 2 || !mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
 				// The pathfinder found nothing at all (big mobs in tight spots): just walk straight at it.
 				noPathCount++;
+				routeAim = 0;
 				if (noPathStreak == 0) noPathFrom = here;
 				noPathStreak++;
 				noPathGoal = to;
@@ -1262,6 +1273,7 @@ public class Unit {
 		}
 		// a way that leads somewhere: the count of failed searches starts again
 		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
+		if (way != null && !way.canReach()) routeAim = 0; // no way to that one: choose again
 		if (WALK_AIR && noPathStreak > 0 && way != null && way.getNodeCount() > 2) noPathStreak = 0;
 	}
 
@@ -1320,6 +1332,10 @@ public class Unit {
 	private java.util.List<int[]> route;
 	private Vec3 routeGoal;
 	private int routeIdx;
+	/** The waypoint being walked to: routeIdx or one of the two after it. */
+	private int routeAim;
+	/** Lab knob route.keep: 0 = pick the waypoint afresh at every step, and never settle for "close enough" (before v0.31). */
+	private static final boolean ROUTE_KEEP = Tune.f("route.keep", 1f) > 0;
 	/** Lab knob route.skip: 0 = the old way of counting waypoints. */
 	private static final boolean ROUTE_SKIP = Tune.f("route.skip", 1f) > 0;
 	private int routeRetryTick;
@@ -1359,6 +1375,7 @@ public class Unit {
 			}
 			routeGoal = to;
 			routeIdx = 0;
+			routeAim = 0;
 			if (route == null) {
 				routeRetryTick = match.tick + 100;
 				return null;
@@ -1381,12 +1398,15 @@ public class Unit {
 			return null;
 		}
 		// aim at the furthest of the next few waypoints that's a straight walk away
-		int best = routeIdx;
-		for (int k = routeIdx + 1; k < Math.min(route.size(), routeIdx + 3); k++) {
+		// and keep to it: choosing afresh every time sent units back and forth between two waypoints, each of them the
+		// "furthest straight walk" from where the other one is (v0.31)
+		int best = ROUTE_KEEP ? Math.max(routeIdx, Math.min(routeAim, Math.min(route.size() - 1, routeIdx + 2))) : routeIdx;
+		for (int k = best + 1; k < Math.min(route.size(), routeIdx + 3); k++) {
 			int[] q = route.get(k);
 			if (walk.straightWalk(here.x, here.z, q[0] + 0.5, q[1] + 0.5, wide(), faction.side)) best = k;
 			else break;
 		}
+		routeAim = best;
 		int[] w = route.get(best);
 		if (best == route.size() - 1 && Math.hypot(w[0] + 0.5 - to.x, w[1] + 0.5 - to.z) < 3) return to;
 		return new Vec3(w[0] + 0.5, match.surfaceY(w[0], w[1]), w[1] + 0.5);
