@@ -290,7 +290,41 @@ final class VersusTest {
 			case 23 -> {
 				backHome(mc);
 				check(ClientLobby.isHost(), "my lobby is still open for another round");
-				finish(mc, "all steps");
+				next(0);
+			}
+			case 24 -> {
+				// the second round, from the same lobby; this time the other one goes and I don't wait
+				if (!playing()) {
+					readyUp(ClientLobby.hostReady);
+					return;
+				}
+				next(60);
+			}
+			case 25 -> {
+				checkStart(Side.HEARTH, "GuestPlayer");
+				check(!v.paused && v.speed == 1f, "a fresh match: speed " + v.speed + ", paused " + v.paused);
+				next(0);
+			}
+			case 26 -> {
+				if (!v.waiting) return;
+				next(60);
+			}
+			case 27 -> {
+				send("leave", "");
+				next(20);
+			}
+			case 28 -> {
+				if (ClientMatch.endText.isEmpty()) return;
+				check(ClientMatch.endText.equals("VICTORY"), "leaving while they're gone is a " + ClientMatch.endText);
+				next(20);
+			}
+			case 29 -> {
+				if (ClientMatch.active) return;
+				next(60);
+			}
+			case 30 -> {
+				backHome(mc);
+				finish(mc, "all steps, two rounds");
 			}
 			default -> {}
 		}
@@ -401,7 +435,28 @@ final class VersusTest {
 			}
 			case 6 -> {
 				backHome(mc);
-				finish(mc, "all steps");
+				next(40);
+			}
+			case 7 -> {
+				if (!ClientLobby.canJoin()) return;
+				LightVsBlightClient.openSetup(mc);
+				if (mc.gui.screen() instanceof LobbyScreen s) s.start();
+				next(60);
+			}
+			case 8 -> {
+				if (!playing()) {
+					readyUp(ClientLobby.guestReady);
+					return;
+				}
+				next(60);
+			}
+			case 9 -> {
+				checkStart(Side.NETHER, "HostPlayer");
+				next(60);
+			}
+			case 10 -> {
+				LightVsBlight.LOGGER.info("LVB VERSUS rejoin READY TO DROP AGAIN (fails so far: {})", fails);
+				next(20 * 60 * 10);
 			}
 			default -> {}
 		}

@@ -1,7 +1,7 @@
 name: Two players
 
 # Two real clients on one server meet in the lobby and play each other (VersusTest.java). Halfway the guest's game is
-# killed and started again: the match has to wait for it. "server": both join a dedicated server; "lan": the host's own
+# killed and started again: the match has to wait for it. Then a second round, where the host doesn't wait. "server": both join a dedicated server; "lan": the host's own
 # single-player world, opened to LAN. Pictures go to the branches "versus-screens" and "versus-screens-lan".
 #   gh workflow run versus.yml --ref main
 on:
@@ -71,9 +71,12 @@ jobs:
             sleep 25
             (timeout -k 30 1200 ./gradlew runVersusguest --console=plain --no-daemon -Plvb.vstest=rejoin > shots/rejoin.log 2>&1 || true) &
             for i in $(seq 1 700); do
-              grep -q "LVB VERSUS host DONE" shots/host.log && grep -q "LVB VERSUS rejoin DONE" shots/rejoin.log 2>/dev/null && break
+              grep -q "LVB VERSUS host DONE" shots/host.log && break
+              grep -qE "DROP AGAIN|LVB VERSUS rejoin DONE" shots/rejoin.log 2>/dev/null && break
               sleep 1
             done
+            pkill -9 -f "lvb.vstest=rejoin" || true
+            for i in $(seq 1 200); do grep -q "LVB VERSUS host DONE" shots/host.log && break; sleep 1; done
           fi
           sleep 3
           cp run-vs-host/screenshots/*.png shots/ 2>/dev/null || true
@@ -85,7 +88,7 @@ jobs:
           for w in host guest rejoin; do echo "=== $w"; grep -E "LVB VERSUS|ERROR|Exception" shots/$w.log | grep -v "OpenGL\|Realms" | sed 's/.*LVB VERSUS/LVB VERSUS/' | cut -c1-300 | head -90; done
           ! grep -h "LVB VERSUS" shots/host.log shots/guest.log shots/rejoin.log | grep -q "FAILED"
           grep -q "LVB VERSUS host DONE PASS" shots/host.log
-          grep -q "LVB VERSUS rejoin DONE PASS" shots/rejoin.log
+          grep -q "LVB VERSUS rejoin READY TO DROP AGAIN (fails so far: 0)" shots/rejoin.log
       - name: Publish pictures
         if: always()
         run: |
