@@ -148,15 +148,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 26 2026)
 
-- **Version v0.30** (Dec 27 2026; from Zac's v0.29 play): a safer Blight start, song names, a fairer Easy; see History v0.30.
-  Jar: run 52211293245 (`shardfall-0.30.0.jar`). Ask: does the Blight now survive an early Hearth attack; is it too wealthy late.
+- **Version v0.32** (Dec 28 2026): v0.31 = hover info and scrolling menus (Zac's asks) and fewer stops; v0.32 = Taps +10%, Gilded harvest -4%.
+  Jar: run 52258461050 (`shardfall-0.32.0.jar`). Zac: v0.29 "is pretty good"; he will play v0.30+ next.
+  Ask: does the Blight survive an early Hearth attack; is it too wealthy late (he said it gets quite wealthy; v0.32 adds 10%).
 - Waiting on Zac: can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 128 after v0.30; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 132 after v0.32; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -461,6 +462,19 @@ trickling rush 4 -> 0 of 48. The AI can't win in 2-3 minutes as Zac did, so his 
 `CommanderScreen.drawSong` (top right, 5 s), `Settings.songNames`; scene `06b_song_name`. (4) Easy: `Difficulty.incomeFor` (`easy.hearth` 0.5, `easy.gilded` 0.6;
 Blight 0.7): 45/42/60 over ~95 games a pairing (was 87/73/38). Hearth alone down to 0.56 left the Gilded on top (68/31/25). Flake: the medic check on
 a mountain-top base (seed 42). Seeds used so far: up to 513. /home/claude/tools: `early.py DIR VARIANT` (first minutes of Hearth-Blight).
+
+v0.31 (Dec 28 2026; Zac on v0.29: hover info covers the button under the mouse, the build menu is cut off on a small screen). (1) `CommanderScreen.drawTooltip`
+places by the hovered `Btn` (beside the sidebar, above the panel, next to the options; world tips above the mouse) and that button is outlined.
+(2) `drawList`: rows scroll (`listFirst`, wheel over the list, bar) when they don't fit; the minimap never goes under 64. `panelH` grows with the rows
+(a 4th row used to be left out). `SkirmishScreen` drops its explanations on a low screen so Start stays on it. Screenshot scenes 08c, 08d, 19-23:
+`ClientShots.hover` pretends the mouse is over a `SpeedTest.spots` entry, `resize` makes an 854x480 window (427x240 GUI). (3) Walking: `nudge` (hop
+off a snag after 1.5 s), waiting at a breach isn't stuck, `routeAim` (units swung between two waypoints), "close enough" after 3 failed searches
+within 3.5 blocks. Stops a game 531 -> 454 -> (new maps) 480 -> 336. `/home/claude/tools/stops.py LOG...` sorts STUCK-TRACE lines by cause; left: floating
+at a bank they can't climb, corners between buildings, bamboo.
+v0.32 (Dec 28 2026). All games since v0.29 pooled (~500-620 a pairing, +-4; Hearth>Blight / Hearth>Gilded / Blight>Gilded): 56/46/39, so the 49/49/47
+told to Zac for v0.29 flattered the Blight. `TAP_PAY` 0.66 with `GILDED_YIELD` 0.98: 50/53/49 over ~183 a pairing (seeds 551-566) against 60/43/37 for the old
+rules. `BLIGHT.hp=1.06` instead: 47/42/39 (gilded 0.98), 58/56/50 (0.97). Lesson: 100-game answers move by 10 points; pool before reporting.
+Hard 54/56/51 and Natural 48/59/49 (v0.30 rules). Seeds used so far: up to 566.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
