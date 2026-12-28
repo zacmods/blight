@@ -500,10 +500,14 @@ public class CommanderScreen extends Screen {
 			if (age > 7000) continue;
 			int alpha = age > 5500 ? (int) (255 * (7000 - age) / 1500.0) : 255;
 			int color = (Math.max(16, alpha) << 24) | 0xF4F0D8;
-			int w = font.width(a.text());
-			g.fill(4, y - 2, 10 + w, y + 10, (Math.max(8, alpha / 2) << 24));
-			g.text(font, a.text(), 7, y, color);
-			y += 13;
+			// long messages wrap: they used to run on under the sidebar, and under the song's name while that is up
+			boolean song = Settings.songNames && !MusicDirector.newSong().isEmpty() && y < 34;
+			for (String line : wrap(a.text(), Math.max(120, sidebarX() - 18 - (song ? 120 : 0)))) {
+				g.fill(4, y - 2, 10 + font.width(line), y + 10, (Math.max(8, alpha / 2) << 24));
+				g.text(font, line, 7, y, color);
+				y += 12;
+			}
+			y += 1;
 		}
 	}
 
