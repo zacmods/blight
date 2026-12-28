@@ -1,7 +1,8 @@
 name: Two players
 
 # Two real clients on one server meet in the lobby and play each other (VersusTest.java). Halfway the guest's game is
-# killed and started again: the match has to wait for it. Pictures go to the "versus-screens" branch.
+# killed and started again: the match has to wait for it. "server": both join a dedicated server; "lan": the host's own
+# single-player world, opened to LAN. Pictures go to the branches "versus-screens" and "versus-screens-lan".
 #   gh workflow run versus.yml --ref main
 on:
   workflow_dispatch:
@@ -10,6 +11,10 @@ jobs:
   versus:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [server, lan]
     permissions:
       contents: write
     steps:
@@ -27,6 +32,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           DISPLAY: ':99'
+          MODE: ${{ matrix.mode }}
         run: |
           chmod +x gradlew
           ./gradlew classes --console=plain --no-daemon > build.log 2>&1 || { grep -A6 -E "error:|FAILED" build.log | head -80; exit 1; }
@@ -38,9 +44,20 @@ jobs:
           done
           Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
           sleep 2
-          (timeout -k 30 2300 ./gradlew runVersusserver --console=plain --no-daemon > shots/server.log 2>&1 || true) &
-          for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
-          (timeout -k 30 2200 ./gradlew runVersushost --console=plain --no-daemon > shots/host.log 2>&1 || true) &
+          if [ $MODE = server ]; then
+            (timeout -k 30 2300 ./gradlew runVersusserver --console=plain --no-daemon > shots/server.log 2>&1 || true) &
+            for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
+            (timeout -k 30 2200 ./gradlew runVersushost --console=plain --no-daemon > shots/host.log 2>&1 || true) &
+          else
+            # make a world, then play it in single-player
+            (sleep 1; for i in $(seq 1 240); do grep -q "Done (" world.log && break; sleep 1; done; sleep 5; echo stop) \
+              | timeout -k 30 420 ./gradlew runVersusserver --console=plain --no-daemon --args="nogui" > world.log 2>&1 || true
+            W=$(find run-vs-server -maxdepth 2 -name level.dat | head -1); echo "world: $W"
+            mkdir -p run-vs-host/saves; cp -r "$(dirname "$W")" run-vs-host/saves/world
+            (timeout -k 30 2200 ./gradlew runVersuslan --console=plain --no-daemon > shots/host.log 2>&1 || true) &
+            for i in $(seq 1 400); do grep -q "LVB VERSUS LAN open" shots/host.log 2>/dev/null && break; sleep 1; done
+            ln -s host.log shots/server.log
+          fi
           sleep 15
           (timeout -k 30 2200 ./gradlew runVersusguest --console=plain --no-daemon -Plvb.vstest=guest > shots/guest.log 2>&1 || true) &
           for i in $(seq 1 1200); do
@@ -64,6 +81,7 @@ jobs:
           pkill -f java || true
           touch shots/rejoin.log
           echo "=== server"; grep -E "LVB (LOBBY|VERSUS)|Shardfall|joined the game|left the game|Can.t keep up|ERROR|Exception" shots/server.log | cut -c1-300 | head -60
+          grep "LVB VERSUS LAN" shots/host.log || true
           for w in host guest rejoin; do echo "=== $w"; grep -E "LVB VERSUS|ERROR|Exception" shots/$w.log | grep -v "OpenGL\|Realms" | sed 's/.*LVB VERSUS/LVB VERSUS/' | cut -c1-300 | head -90; done
           ! grep -h "LVB VERSUS" shots/host.log shots/guest.log shots/rejoin.log | grep -q "FAILED"
           grep -q "LVB VERSUS host DONE PASS" shots/host.log
@@ -73,8 +91,9 @@ jobs:
         run: |
           cd shots
           git init -q
-          git checkout -q -b versus-screens
+          B=versus-screens; [ "${{ matrix.mode }}" = lan ] && B=versus-screens-lan
+          git checkout -q -b $B
           echo "Two-player test, ${{ github.sha }}" > README.md
           git add -A
           git -c user.name="lvb-ci" -c user.email="ci@users.noreply.github.com" commit -qm "Two-player test ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" versus-screens
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" $B

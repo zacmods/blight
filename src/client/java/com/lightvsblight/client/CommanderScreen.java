@@ -207,13 +207,13 @@ public class CommanderScreen extends Screen {
 			if (!view.pauseNote.isEmpty()) for (String part : view.pauseNote.split("\n")) note.addAll(wrap(part, Math.max(140, sidebarX() - 40)));
 			int half = 70;
 			for (String line : note) half = Math.max(half, font.width(line) / 2 + 8);
-			g.fill(cx - half, 28, cx + half, 43 + note.size() * 10 + (view.waiting ? 1 : 10), 0xC0000000);
+			g.fill(cx - half, 28, cx + half, 45 + note.size() * 10 + (view.waiting ? 1 : 10), 0xC0000000);
 			g.pose().pushMatrix();
 			g.pose().translate(cx, 32);
 			g.pose().scale(1.5f);
 			g.centeredText(font, "Paused", 0, 0, C_TEXT);
 			g.pose().popMatrix();
-			int ny = 43;
+			int ny = note.isEmpty() ? 43 : 45;
 			for (String line : note) {
 				g.centeredText(font, line, cx, ny + 1, C_WARN);
 				ny += 10;

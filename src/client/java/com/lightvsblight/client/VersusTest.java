@@ -21,6 +21,8 @@ final class VersusTest {
 
 	static final String ROLE = System.getProperty("lvb.vstest", "");
 	static final boolean ON = !ROLE.isEmpty();
+	/** The host plays in a single-player world and opens it to LAN, as on a home network, instead of joining a server. */
+	private static final boolean LAN = Boolean.getBoolean("lvb.vslan");
 	private static int ticks, step, since, wait, fails;
 	private static boolean done;
 	private static String lastScreen = "";
@@ -64,6 +66,17 @@ final class VersusTest {
 		}
 		if (mc.player == null) {
 			since = ticks;
+			// a warning before a world opens (custom dimensions): press the button that goes on
+			if (LAN && ticks % 40 == 0 && mc.gui.screen() != null) {
+				for (net.minecraft.client.gui.components.events.GuiEventListener c : mc.gui.screen().children()) {
+					if (!(c instanceof net.minecraft.client.gui.components.AbstractWidget w)) continue;
+					String label = w.getMessage().getString();
+					if (!label.startsWith("I know") && !label.startsWith("Yes") && !label.startsWith("Proceed")) continue;
+					LightVsBlight.LOGGER.info("LVB VERSUS {} pressing '{}'", ROLE, label);
+					mc.gui.screen().mouseClicked(SpeedTest.event(new double[]{w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0}), false);
+					break;
+				}
+			}
 			return;
 		}
 		if (wait-- > 0) return;
@@ -120,6 +133,31 @@ final class VersusTest {
 		}
 	}
 
+	/** What "Open to LAN" does. The test accounts aren't real ones, so the check with Mojang is off. */
+	private static void openToLan(Minecraft mc) {
+		var server = mc.getSingleplayerServer();
+		server.execute(() -> {
+			try {
+				for (java.lang.reflect.Method m : server.getClass().getMethods()) {
+					if (!m.getName().equals("publishServer")) continue;
+					Class<?>[] types = m.getParameterTypes();
+					Object[] args = new Object[types.length];
+					for (int i = 0; i < types.length; i++) {
+						args[i] = types[i] == int.class ? (Object) 25565 : types[i] == boolean.class ? (Object) false
+								: types[i].isInstance(net.minecraft.world.level.GameType.SURVIVAL) ? net.minecraft.world.level.GameType.SURVIVAL : null;
+					}
+					Object ok = m.invoke(server, args);
+					server.setUsesAuthentication(false);
+					LightVsBlight.LOGGER.info("LVB VERSUS LAN open: {} ({})", ok, java.util.Arrays.toString(types));
+					return;
+				}
+				LightVsBlight.LOGGER.error("LVB VERSUS FAILED: no publishServer");
+			} catch (ReflectiveOperationException e) {
+				LightVsBlight.LOGGER.error("LVB VERSUS FAILED: could not open to LAN", e);
+			}
+		});
+	}
+
 	private static void backHome(Minecraft mc) {
 		String dim = mc.level.dimension().identifier().getPath();
 		check(dim.equals("overworld"), "back in the " + dim);
@@ -145,9 +183,14 @@ final class VersusTest {
 			case 3 -> {
 				check(mc.gui.screen() instanceof LobbyScreen && ClientLobby.isHost(), "the lobby is open and mine");
 				if (ClientLobby.guestId.isEmpty()) shot(mc, "h2_lobby_waiting");
-				next(40);
+				if (LAN) {
+					mc.gui.setScreen(null); // the way the screen explains it: close it, open the world to LAN, and K brings it back
+					openToLan(mc);
+				}
+				next(LAN ? 100 : 40);
 			}
 			case 4 -> {
+				if (mc.gui.screen() == null) LightVsBlightClient.openSetup(mc);
 				if (ClientLobby.guestId.isEmpty() || ClientLobby.settings.opponent() != Side.NETHER) return;
 				if (mc.gui.screen() instanceof LobbyScreen s) {
 					s.cycleMine(1); // the Gilded are taken: Hearth -> Blight, then back

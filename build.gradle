@@ -72,6 +72,14 @@ loom {
 			programArgs "--username", "HostPlayer", "--quickPlayMultiplayer", "localhost:25565", "--width", "1100", "--height", "700"
 			runDir "run-vs-host"
 		}
+		versuslan {
+			client()
+			name = "Versus Host (LAN)"
+			vmArg "-Dlvb.vstest=host"
+			vmArg "-Dlvb.vslan=true"
+			programArgs "--username", "HostPlayer", "--quickPlaySingleplayer", "world", "--width", "1100", "--height", "700"
+			runDir "run-vs-host"
+		}
 		versusguest {
 			client()
 			name = "Versus Guest"

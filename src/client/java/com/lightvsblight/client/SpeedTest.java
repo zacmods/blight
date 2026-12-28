@@ -204,7 +204,7 @@ final class SpeedTest {
 		wait = step == 2 ? 200 : 10;
 	}
 
-	private static net.minecraft.client.input.MouseButtonEvent event(double[] at) {
+	static net.minecraft.client.input.MouseButtonEvent event(double[] at) {
 		return new net.minecraft.client.input.MouseButtonEvent(at[0], at[1], new net.minecraft.client.input.MouseButtonInfo(
 				com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
 	}

@@ -10,6 +10,7 @@ import com.lightvsblight.net.Net;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -74,14 +75,15 @@ public class LobbyScreen extends SkirmishScreen {
 
 		List<String> info = new ArrayList<>();
 		if (host && alone) {
-			info.addAll(wrap("To play on your home network: press Esc, then Esc again, and pick Open to LAN. The other player finds the world under "
+			info.addAll(wrap(Minecraft.getInstance().getSingleplayerServer() == null ? "The other player joins this server and presses K. Both of you need this version of Shardfall."
+					: "To play on your home network: press Esc, then Esc again, and pick Open to LAN. The other player finds the world under "
 					+ "Multiplayer, joins it and presses K. Both of you need this version of Shardfall.", W - 24));
 		} else if (host || guest) {
 			info.addAll(wrap("The match starts when you're both ready. Either of you can pause it or change its speed. Leaving counts as a loss.", W - 24));
 		} else {
 			info.addAll(wrap(ClientLobby.host + " is looking for an opponent. Join, then pick your faction.", W - 24));
 		}
-		int base = 180;
+		int base = 186;
 		if (base + info.size() * 10 + (message.isEmpty() ? 0 : 14) > this.height - 8) info.clear();
 		int h = base + info.size() * 10 + (message.isEmpty() ? 0 : 14);
 		int cx = this.width / 2, x = cx - W / 2, y = Math.max(6, this.height / 2 - h / 2);

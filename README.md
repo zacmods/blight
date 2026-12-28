@@ -1,8 +1,8 @@
-# Shardfall (v0.33)
+# Shardfall (v0.34)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
-netherrack) from above, against the AI playing either of the others.
+netherrack) from above, against the AI playing either of the others, or one on one against another person.
 
 ## Build
 
@@ -29,6 +29,23 @@ Versions live in `gradle.properties`. They match Fabric's official example mod f
 4. When it's ready, select your Llama Caravan (Hearth), Rift Seed (Blight) or Ember Core (Gilded) and press **G** to deploy.
 5. Build up, harvest Starshard (the golden crystals), and destroy the enemy's base.
 6. When the match ends (or with `/lvb leave`) you're sent back where you were, in your old game mode.
+
+### One on one, against another person
+
+Both players need the same version of Shardfall (and Fabric API), and a Minecraft account each.
+
+1. One of you opens a world, presses **K** and clicks **Two players**. That opens a lobby. (`/lvb versus` does the same.)
+2. On a home network: press **Esc** twice and choose **Open to LAN**. The other player finds the world under Multiplayer.
+   On a server with the mod, just both join it.
+3. The other player presses **K** and clicks **Join**. The host picks the map settings; each of you picks a faction (not the same one).
+4. When both click **Ready**, the match starts.
+
+- Either player can pause and resume, and change the game speed; the other one is told.
+- Leaving the match is giving up: the other player wins.
+- If someone loses connection, the match pauses and waits up to 5 minutes for them. They join the world again and carry on
+  where they were. If they don't come back, or you leave while waiting, you win.
+- The lobby stays open after the match: **K** brings it back for another round.
+- Whoever opened the world has to keep playing: closing it ends the match.
 
 ### Controls (commander view)
 
@@ -311,6 +328,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.34**: one on one against another person, on a home network (Open to LAN) or a server: a lobby where you each pick a faction, shared pause and game speed, and a match that waits when someone loses connection.
 - **v0.33**: the population limit is 200 a side (it was 100). Big armies look for their paths over a few ticks instead of all in one, so ordering everybody at once no longer makes the game hitch.
 - **v0.32**: a Tap earns 10% more a crystal and the Gilded 4% less a crystal: over many more AI games the Blight was the weakest side. Units stop far less on long walks: they hop off a leaf, bamboo or fence corner that snags them, keep to the waypoint they chose instead of turning back and forth, wait their turn at a Portal Breach, and settle for "close enough" when something stands on the spot (these were in the v0.31 download too). Long messages wrap instead of running under the side menu.
 - **v0.31**: hover info stays off the buttons: beside the side menu, above the selection panel, next to the options, and the button under the mouse is outlined. On a low screen the build and train lists scroll (mouse wheel or the bar), the selection panel grows when a building has many buttons instead of leaving some out, and the match setup screen always shows its Start button.

@@ -60,7 +60,7 @@ public final class Lobby {
 	}
 
 	static void onJoin(ServerPlayer player) {
-		if (host != null && guest == null) player.sendSystemMessage(invitation());
+		if (host != null && guest == null && MatchManager.current() == null) player.sendSystemMessage(invitation());
 	}
 
 	static void handle(ServerPlayer player, String action, String arg) {

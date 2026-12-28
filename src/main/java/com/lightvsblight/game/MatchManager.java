@@ -331,27 +331,32 @@ public final class MatchManager {
 			}
 		});
 
+		// a connection that breaks off is reported from the network's thread: the match may only be touched from the server's
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer player = handler.getPlayer();
-			Lobby.leave(server, player.getUUID(), true);
-			if (current == null) return;
-			if (current.versus && current.commanders.containsKey(player.getUUID()) && current.phase != Match.Phase.ENDING && current.phase != Match.Phase.DONE) {
-				lostPlayer(server, player);
-				return;
-			}
-			if (current.commanders.containsKey(player.getUUID())) {
-				// Their return trip is saved on disk; they'll be sent home when they log back in.
-				current.commanders.remove(player.getUUID());
-				if (current.commanders.isEmpty()) {
-					current.cleanup();
-					current = null;
-				}
-			}
+			if (server.isSameThread()) disconnected(server, player);
+			else server.execute(() -> disconnected(server, player));
 		});
 
 		ServerLivingEntityEvents.MOB_CONVERSION.register((previous, converted, params) -> {
 			if (current != null) current.onConversion(previous, converted);
 		});
+	}
+
+	private static void disconnected(MinecraftServer server, ServerPlayer player) {
+		UUID id = player.getUUID();
+		Lobby.leave(server, id, true);
+		if (current == null || !current.commanders.containsKey(id)) return;
+		if (current.versus && current.phase != Match.Phase.ENDING && current.phase != Match.Phase.DONE) {
+			lostPlayer(server, player);
+			return;
+		}
+		// Their return trip is saved on disk; they'll be sent home when they log back in.
+		current.commanders.remove(id);
+		if (current.commanders.isEmpty()) {
+			current.cleanup();
+			current = null;
+		}
 	}
 
 	// ------------------------------------------------------------ self-test
