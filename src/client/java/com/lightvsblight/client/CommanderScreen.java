@@ -792,25 +792,25 @@ public class CommanderScreen extends Screen {
 		} else if (side == Side.NETHER) {
 			g.text(font, "Netherrack " + view.groundCells + " blocks", x + 4, y, 0xFFE8603A);
 		} else {
-			g.text(font, "Heart and creep +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
+			g.text(font, "Creep +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
 		y += 11;
 		{
-			String lv = "Level: " + Tech.name(side, view.level);
+			String lv = Tech.name(side, view.level);
 			if (view.levelProgress >= 0) lv += " > " + Tech.name(side, view.level + 1) + " " + (int) (view.levelProgress * 100) + "%";
 			g.text(font, lv, x + 4, y, view.levelProgress >= 0 ? C_WARN : C_TEXT);
 			buttons.add(new Btn(x + 4, y - 1, font.width(lv), 10, () -> {}, null,
 					Tech.name(side, view.level) + ": " + Tech.bonusText(side, view.level) + " Upgrade at your " + Tech.yard(side).displayName + "."));
 			if (side == Side.BLIGHT && view.stormSeconds >= 0) {
-				String st = view.stormSeconds == 0 ? "Storm READY" : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60);
+				String st = view.stormSeconds == 0 ? (font.width(lv + "  Storm READY") > SIDEBAR_W - 8 ? "Storm" : "Storm READY") : "Storm " + view.stormSeconds / 60 + ":" + String.format("%02d", view.stormSeconds % 60);
 				g.text(font, st, this.width - 4 - font.width(st), y, view.stormSeconds == 0 ? C_WARN : C_DIM);
 			}
 			if (side == Side.HEARTH && view.rainSeconds >= 0) {
-				String st = view.rainSeconds == 0 ? "Rain READY" : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60);
+				String st = view.rainSeconds == 0 ? (font.width(lv + "  Rain READY") > SIDEBAR_W - 8 ? "Rain" : "Rain READY") : "Rain " + view.rainSeconds / 60 + ":" + String.format("%02d", view.rainSeconds % 60);
 				g.text(font, st, this.width - 4 - font.width(st), y, view.rainSeconds == 0 ? C_WARN : C_DIM);
 			}
 			if (side == Side.NETHER && view.breachSeconds >= 0) {
-				String st = view.breachSeconds == 0 ? "Breach READY" : "Breach " + view.breachSeconds / 60 + ":" + String.format("%02d", view.breachSeconds % 60);
+				String st = view.breachSeconds == 0 ? (font.width(lv + "  Breach READY") > SIDEBAR_W - 8 ? "Breach" : "Breach READY") : "Breach " + view.breachSeconds / 60 + ":" + String.format("%02d", view.breachSeconds % 60);
 				g.text(font, st, this.width - 4 - font.width(st), y, view.breachSeconds == 0 ? C_WARN : C_DIM);
 			}
 			y += 11;

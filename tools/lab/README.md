@@ -46,7 +46,7 @@ of a kit, not a person's.
 | `tap.roots`, `taps.pay`, `smite`, `gilded.yield` | Tap roots round the core (8 blocks; 0 = v0.27); pay per crystal (0.66); Militia, Crossbowmen and Iron Golems against undead (1.5); Starshard per crystal for the Gilded (0.98) |
 | `ai.tapfirst`, `ai.press`, `ai.pressEdge` | 0 = research before the first Tap (v0.27); quiet minutes before a stronger army attacks anyway (4, 0 = never); how much stronger (1.2) |
 | `turn.chance`, `blight.helms` | villagers rising as zombies (0.5; no effect on win rates); Blight damage by day with Iron Helms (1; no effect) |
-| `set.difficulty`, `set.day`, `set.forests`, `set.shards` | the skirmish screen's choices by number: Easy/Normal/Hard, Short/Normal/Long, Thinned/Natural/Cleared, starting Starshard |
+| `set.difficulty`, `set.day`, `set.forests`, `set.shards` | the skirmish screen's choices by number: Easy/Normal/Hard/Expert (games default to Expert: equal terms), Short/Normal/Long, Thinned/Natural/Cleared, starting Starshard |
 | `HEARTH.rush` (any side) | that side's AI attacks from this second on with everything and skips research for 10 minutes (0 = off) |
 | `rush.size` | how many soldiers a rushing AI waits for (6) |
 | `blight.start`, `sun.grace`, `HEART.dmg` | extra Blight units at the start (3); seconds before daylight hurts undead (120); The Heart's attack (0 = none) |
@@ -57,5 +57,13 @@ of a kit, not a person's.
 | `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
 | `creeper.smart`, `creeper.blast`, `golem.sweep`, `zombify.creep` | 0 = creepers go for soldiers (v0.25); building damage (320); share of an Iron Golem's hit on those beside its target (0, no gain); how much faster piglins turn on creep (1, no effect) |
+| `smart.eco/mass/mix/tech/fight` (`SIDE.smart.*`) | v0.35 AI habits: field Depots and more harvesters (1), one army by worth (1), counter-picking (1), level first (0, no gain), retreat (0, no gain) |
+| `mass.base`, `mass.rise`, `mass.army` | army worth the AI waits for (500), more each minute (170), and how much stronger than the enemy (1.2) |
+| `SIDE.zac=1` | Zac's Hearth opening: Windmill, Depot, golem, Copper Carts, Depot by the field, then Iron Golems |
+| `ai.spread` | base layout from huddled (0) to spread (1); random for each match otherwise |
+| `crystal`, `heart.flow`, `graves.free`, `graves.army` | Starshard a crystal (19); The Heart's own a second (2.5); seconds per free Zombie (25) while the army is under 12 |
+| `giant.level`, `carts.level` | tech level of the Giant (1) and of Copper Carts (1) |
+| `smite.golem`, `gold.bite` | Iron Golems against undead (1); piglins and hoglins against undead (1.25) |
+| `bld.tough`, `bld.level`, `super.bld` | building health (1.7), more per level (0.15), superweapon damage to buildings (1.5) |
 | `harvest.rescue` | 0 = wedged harvesters are not rescued (before v0.23) |
 | `ai.army`, `ai.armyMax`, `ai.hold`, `ai.recall`, `ai.save` | AI habits (`SIDE.ai.army`, `SIDE.ai.save` for one side) |

@@ -1,4 +1,4 @@
-# Shardfall (v0.34)
+# Shardfall (v0.35)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -12,7 +12,7 @@ Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod jar ends up in `build/libs/shardfall-0.24.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+The mod jar ends up in `build/libs/shardfall-0.35.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
 
 To test straight from the dev environment: `./gradlew runClient`.
 
@@ -88,21 +88,26 @@ your last setup is remembered.
 | --- | --- |
 | Play as | The Hearth, the Blight or the Gilded |
 | Against | Either of the other two (the AI plays it) |
-| AI difficulty | Easy, Normal, Hard (below) |
+| AI difficulty | Easy, Normal, Hard, Expert (below) |
 | Day and night | Short (about 5 min of day, 4 of night), Normal (10 and 8, as in vanilla), Long (15 and 12) |
 | Starting Starshard | 1000, 2000 or 5000 for both sides |
 | Fog of war | On or off |
 | Game speed | A slider from half speed to double (0.5x to 2x); change it during the match in the options (O) |
 | Forests | Thinned (default: about a third of the trees stay, none right around bases, fields and sites), Natural (as Minecraft made them) or Cleared (no trees) |
 
-| AI difficulty | Easy | Normal | Hard |
-| --- | --- | --- | --- |
-| AI income | Blight 30% less, Gilded 40% less, Hearth 50% less | as yours | 30% more |
-| AI build, train and research speed | 25% slower | as yours | 25% faster |
-| First attack | after 8 minutes | after 5 minutes | after 3.5 minutes |
-| Attack waves | small (5, +2 each time, at most 14), every 2 minutes | 7, +3 each time, at most 24, every minute | 8, +4 each time, at most 32, every 45 seconds |
-| Superweapon | never | yes | yes |
-| Airship raids (Hearth AI), Greedy Roots (Blight AI), outposts and mercenaries | no | yes | yes |
+| AI difficulty | Easy | Normal | Hard | Expert |
+| --- | --- | --- | --- | --- |
+| AI income, compared with yours | Blight 70%, Gilded 60%, Hearth 50% | 60% | 80% | the same |
+| AI build, train and research speed | 25% slower | as yours | as yours | as yours |
+| First attack | after 8 minutes | after 5 minutes | after 4 minutes | after 3.5 minutes |
+| How it attacks | small waves (5, +2 each time, at most 14), every 2 minutes | saves up one army and goes when it's worth more than yours | the same, bigger | the same, bigger |
+| Economy | builds at home | expands to the fields and trains more harvesters | the same | the same |
+| Superweapon | never | yes | yes | yes |
+| Airship raids (Hearth AI), Greedy Roots (Blight AI), outposts and mercenaries | no | yes | yes | yes |
+
+The AI (Easy apart) learned to play in v0.35: on equal terms it beats the old one nine times in ten. So it earns less than
+you on Normal and Hard; **Expert** is the one that plays by exactly your rules. Each AI also lays out its base differently
+from match to match, anywhere from huddled round the main building to spread over all its ground.
 
 Your own side always plays by the normal rules.
 
@@ -143,7 +148,7 @@ under your Starshard.
 | Hearth Stone | Militia Hall | 600, 45 s | Stables, Lantern Tower, Golem Forge; Clerics, Lancers, Snow Golems | +15% health, +10% damage |
 | Hearth Iron | Golem Forge | 1200, 60 s | Ghast Dock; Iron and Siege Golems, Camel Riders | +30%, +20% |
 | Hearth Redstone | Ghast Dock or Stables | 2000, 90 s | Redstone Engine, Beacon Lance | +45%, +30% |
-| Blight Caves | Brood Nest | 900, 60 s | Web Nest, Coven (Witches, Endermen, Phantoms); Skeleton Horsemen; Storm Call | +22%, +15% |
+| Blight Caves | Brood Nest | 900, 60 s | Web Nest, Coven (Witches, Endermen, Phantoms); Skeleton Horsemen, Giants; Storm Call | +22%, +15% |
 | Blight Deep Dark | Coven | 2000, 90 s | Deep Shrieker (Warden), Eclipse Altar | +44%, +30% |
 
 Units you already have get the bonus too, and show it: Lancers get barding, wolves armour, undead chainmail then iron.
@@ -151,6 +156,7 @@ The base is rebuilt in the new materials (wood, stone, iron, redstone and copper
 walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 
 - **Camel Rider** (Hearth, Stables, Iron): heavy cavalry. A crossbowman shoots from the back; up close the front rider's spear joins in.
+- **Giant** (Blight, Graveyard, Caves, v0.35): the horde's heavy, a towering zombie with 215 health for 400 Starshard. It stands up to Iron Golems and cavalry; spears and bolts hurt it like any undead.
 - **Skeleton Horseman** (Blight, Graveyard, Caves): fast mounted archer that shoots on the move.
 - **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
 - **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
@@ -227,7 +233,10 @@ either enemy.
 - **Flyers:** melee units can't hit a flyer up in the air; a Phantom diving low is fair game. Bows, crossbows,
   snowballs, potions, cannons and other flyers can. Every side has archers, so every side has anti-air.
 - **Medics** (Clerics, Witches) don't heal other medics, and a unit gets at most one treatment a second.
-- **Smite:** Militia, Crossbowmen and Iron Golems do 50% more damage to the undead (Zombies, Skeletons, Skeleton Horsemen).
+- **Smite:** Militia and Crossbowmen do 50% more damage to the undead (Zombies, Skeletons, Skeleton Horsemen, Giants).
+  Piglins and hoglins do 25% more: gold burns the undead.
+- **Buildings are hard to bring down** (v0.35): 70% more health than before, plus 15% for each level of their side. Towers hit 25%
+  harder per level. Superweapons do 50% more to buildings to match.
 - **Spears:** Militia do 50% more damage to cavalry and big beasts (Lancers, Camel Riders, Skeleton Horsemen,
   Hoglins, Zoglins, Ravagers).
 - **Siege Golems** can't fire their cannon at anything within 5 blocks; up close they only kick.
@@ -237,7 +246,7 @@ either enemy.
 | Line infantry | Militia | Zombie | Piglin |
 | Ranged and anti-air | Crossbowman | Skeleton | Piglin Crossbow |
 | Cavalry | Lancer | Skeleton Horseman | Hoglin |
-| Heavies | Iron Golem, Camel Rider | Warden | Piglin Brute, Wither Skeleton |
+| Heavies | Iron Golem, Camel Rider | Giant, Warden | Piglin Brute, Wither Skeleton |
 | Artillery and siege | Siege Golem | Creeper | Ghast |
 | Flyers | Ghast Airship (transport) | Phantom | Blaze, Ghast |
 | Support | Cleric, Engineer | Witch | none: heals on netherrack |
@@ -249,9 +258,9 @@ on top of the level's own bonus.
 
 | Side | Research (where, level) |
 | --- | --- |
-| Hearth | Night Watch (Militia Hall), Copper Carts (Depot); Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron); Repeaters, Observers (Town Hall, Redstone) |
-| Blight | Iron Helms (Graveyard), Greedy Roots (Tap), Creeping Rot (Heart); Venom (Brood Nest, Caves), Bone Bows (Graveyard, Caves); Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark) |
-| Gilded | Gilded Blades (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress); Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
+| Hearth | Night Watch (Militia Hall); Copper Carts (Depot, Stone), Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns, Lantern Oil (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron), Tempered Plates (Golem Forge, Iron); Repeaters, Observers (Town Hall, Redstone) |
+| Blight | Iron Helms, Grave Tide (Graveyard), Barbed Spires (Bone Spire), Bloodrush (Brood Nest), Greedy Roots (Tap), Creeping Rot (Heart); Bone Bows, Rotten Hide (Graveyard, Caves), Twin Spines (Bone Spire, Caves), Venom, Volatile Hearts (Brood Nest, Caves), Bone Carapace, Hungering Dark (Heart, Caves); Grave Lords (Graveyard, Deep Dark), Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark) |
+| Gilded | Gilded Blades, War Drums (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress), Blackstone (Great Portal, Fortress); Soul Fire (Fortress, Soul Valley), Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
 
 Hover a research button for what it does.
 
@@ -315,19 +324,21 @@ changes the music.
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
-- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 16 or 17 Starshard each (a harvester's crystal brings about 25).
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 21, an Ember Glutton about 27.
+- **The Blight's own income (v0.35):** The Heart brings 2.5 Starshard a second by itself. While the Blight has fewer than 12 soldiers, each Graveyard raises a free Zombie every 25 seconds.
 - **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (half the time, on Normal and Hard worlds alike; never on Easy). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
 - **Telling units apart:** villagers hold their trade: Militia a sword, Crossbowmen a crossbow, Clerics a golden apple, Engineers a mace. Hover over any unit to see its name and health.
 - **Day/night:** the match runs its own day/night cycle (about 10 minutes of day, 8 of night; shorter or longer in the skirmish setup), even in a world with the daylight cycle off. Undead fight worse off the creep in daylight (Iron Helms fixes it). Villager units train slower at night (Night Watch fixes it).
-- **Repairs (v0.24):** every faction can mend a damaged building: select it and click Repair, or press R. It costs up to 30% of the building's price and works at 12 health a second, half that while it is under attack. The Hearth's Engineers are faster (28) and free.
+- **Repairs (v0.24):** every faction can mend a damaged building: select it and click Repair, or press R. It costs up to 30% of the building's price and works at 18 health a second, half that while it is under attack. The Hearth's Engineers are faster (28) and free.
 - **Selling:** Sell pays back half the price. It sits apart from the other buttons and needs two clicks.
 - **The Warden (v0.24):** 650 health; its fists catch those beside its target, and every 7 seconds its sonic boom hits every unit and building in a line 15 blocks long. Enemy ground doesn't slow it. It takes 60 seconds to raise.
-- **The Eclipse (v0.25):** for 30 seconds the deep tears at every enemy building within 11 blocks (up to 825 damage each), and for two minutes the dark in a 24-block circle puts out lights and braziers, cancels enemy home ground, and slows and drains enemy units, while the Blight fights there as if on its own creep.
+- **The Eclipse (v0.25):** for 30 seconds the deep tears at every enemy building within 11 blocks (up to 1240 damage each), and for two minutes the dark in a 24-block circle puts out lights and braziers, cancels enemy home ground, and slows and drains enemy units, while the Blight fights there as if on its own creep.
 - **Superweapons:** Beacon Lance (Hearth), Eclipse Altar (Blight) and Wither Altar (Gilded) charge for 4 minutes.
 
 ## Changelog
 
+- **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; the camera no longer jumps for a player who joined someone else's game.
 - **v0.34**: one on one against another person, on a home network (Open to LAN) or a server: a lobby where you each pick a faction, shared pause and game speed, and a match that waits when someone loses connection.
 - **v0.33**: the population limit is 200 a side (it was 100). Big armies look for their paths over a few ticks instead of all in one, so ordering everybody at once no longer makes the game hitch.
 - **v0.32**: a Tap earns 10% more a crystal and the Gilded 4% less a crystal: over many more AI games the Blight was the weakest side. Units stop far less on long walks: they hop off a leaf, bamboo or fence corner that snags them, keep to the waypoint they chose instead of turning back and forth, wait their turn at a Portal Breach, and settle for "close enough" when something stands on the spot (these were in the v0.31 download too). Long messages wrap instead of running under the side menu.

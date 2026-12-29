@@ -36,13 +36,11 @@ public class Unit {
 	public static final float SMITE = Tune.f("smite", 1.5f);
 	/** Gold burns the undead: piglins' and hoglins' blows against them (v0.35; the Blight beat the Gilded two games in three). */
 	private static final float GOLD_BITE = Tune.f("gold.bite", 1.25f);
-	/** More smite for each level from Iron on (v0.35): the Blight won nearly every long game, and early rushes shouldn't get stronger. */
-	private static final float SMITE_RISE = Tune.f("smite.rise", 0.25f);
 	/** Iron Golems had the bonus too until v0.35: a stream of them walked over the Blight before it had anything big. */
 	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
 	private float smite() {
-		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE + SMITE_RISE * Math.max(0, faction.level - 1) : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : type.zombifies() ? GOLD_BITE : 1f;
+		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : type.zombifies() ? GOLD_BITE : 1f;
 	}
 
 	public Mob mob;
