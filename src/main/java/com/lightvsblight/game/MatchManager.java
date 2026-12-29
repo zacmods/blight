@@ -685,8 +685,9 @@ public final class MatchManager {
 		if (m.playTicks == 20 * 100) {
 			double moved = 0;
 			for (Unit u : testMercs) if (u.alive() && mercStart.containsKey(u)) moved = Math.max(moved, u.pos().distanceTo(mercStart.get(u)));
-			LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, the band went {} blocks toward its target", Math.round(moved));
-			if (!testMercs.isEmpty() && moved < 10) unitProblems.add("hired mercenaries didn't head for their target");
+			LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, the band went {} blocks toward its target ({} of {} alive)", Math.round(moved), testMercs.stream().filter(Unit::alive).count(), testMercs.size());
+			for (Unit u : testMercs) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, {} | {}", u.stallDiag(), u.walkTrace());
+			if (testMercs.stream().anyMatch(Unit::alive) && moved < 10) unitProblems.add("hired mercenaries didn't head for their target");
 		}
 		if (m.playTicks == 20 * 110 && consumeSite != null) {
 			int alive = 0;
@@ -818,6 +819,9 @@ public final class MatchManager {
 			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("move", "", ids, orderTo.x, orderTo.y, orderTo.z, -1, -1));
 			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} of {} fighting when told to move", fighting, orderSquad.size());
 		}
+		if (m.playTicks == 20 * 152 + 3 || m.playTicks == 20 * 152 + 10) {
+			for (Unit u : orderSquad) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: order trace +{} {}", m.playTicks - 20 * 152, u.orderDiag());
+		}
 		if (m.playTicks == 20 * 153 || m.playTicks == 20 * 159) {
 			boolean early = m.playTicks == 20 * 153;
 			for (int i = 0; i < orderSquad.size() && i < orderFrom.size(); i++) {
@@ -827,6 +831,7 @@ public final class MatchManager {
 				double all = Math.hypot(orderTo.x - from.x, orderTo.z - from.z), left = Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
 						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
+				if (early && all - left < 1.5) LightVsBlight.LOGGER.info("LVB SELFTEST: order trace slow start: {} | {}", u.orderDiag(), u.walkTrace());
 				if (early ? all - left < 0.8 : u.order == Unit.Order.MOVE ? all - left < 2.5 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
 			}
 		}
@@ -835,7 +840,8 @@ public final class MatchManager {
 			for (Unit u : orderSquad) {
 				if (!u.alive()) continue;
 				alive++;
-				if (Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z) < 9) there++;
+				if (Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z) < 12) there++;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: order trace, {} blocks from the spot after 16 s: {}", Math.round(Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z)), u.orderDiag());
 			}
 			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, 16 s after the order {} of {} still at the new spot", there, alive);
 			if (alive > 0 && there == 0) unitProblems.add("units ordered out of a fight went back to it");

@@ -262,12 +262,15 @@ public class Unit {
 
 	/**
 	 * Pulled out of a fight by a person: hold the new spot. Before v0.37 a unit went looking for the enemy (up to 30
-	 * blocks away) the moment it arrived, so a short retreat undid itself. It hits what comes close; it is its old self
-	 * again once a soldier hurts it here, or after five seconds with no enemy unit or building in sight.
+	 * blocks away) the moment it arrived, so a short retreat undid itself. It hits what comes close or comes after it; it
+	 * is its old self again once someone shoots it from further off, or after five seconds with no enemy unit or building in sight.
 	 */
+	private static final double HOLD_LEASH = 9;
+
 	private boolean tickPulledBack() {
-		if (lastHurtTick > postedAt + 30 && lastAttacker != null && lastAttacker.alive()) {
-			pulledBack = false;
+		Unit by = match.tick - lastHurtTick < 60 && lastHurtTick > postedAt + 10 && lastAttacker != null && lastAttacker.alive() && canHit(lastAttacker) ? lastAttacker : null;
+		if (by != null && by.pos().distanceTo(anchor) > HOLD_LEASH) {
+			pulledBack = false; // shot at from afar: standing there would only get it killed
 			return false;
 		}
 		if ((match.tick + mob.getId()) % 10 == 0) {
@@ -278,9 +281,10 @@ public class Unit {
 				return false;
 			}
 			fightUnit = type.damage > 0 ? match.nearestEnemyUnit(this, Math.max(range() + 1, 5), java.util.Set.of()) : null;
+			if (fightUnit == null && type.damage > 0) fightUnit = by;
 		}
 		fightBuilding = null;
-		if (fightUnit != null && (!fightUnit.alive() || fightUnit.pos().distanceTo(anchor) > range() + 6)) fightUnit = null;
+		if (fightUnit != null && (!fightUnit.alive() || fightUnit.pos().distanceTo(anchor) > Math.max(HOLD_LEASH, range() + 2))) fightUnit = null;
 		if (fightUnit != null) fight();
 		else if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
 		return true;
@@ -1329,6 +1333,7 @@ public class Unit {
 			if (noPathFrom.distanceTo(pos()) > 3) noPathStreak = 0;
 			else if (match.tick < noPathUntil && noPathGoal.distanceToSqr(to) < 64) {
 				walkWaits++;
+				if (urgent) stepToward(to);
 				return;
 			}
 		}
@@ -1347,7 +1352,6 @@ public class Unit {
 			return;
 		}
 		pathTurn = 0;
-		urgent = false;
 		long began = System.nanoTime();
 		try {
 			search(to);
@@ -1396,6 +1400,7 @@ public class Unit {
 				return;
 			}
 		}
+		urgent = false;
 		// a way that leads somewhere: the count of failed searches starts again
 		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
 		if (way != null && !way.canReach()) routeAim = 0; // no way to that one: choose again
@@ -1560,6 +1565,14 @@ public class Unit {
 	 * and above, the walk survey against the real ground in the 5x5 around it, and the survey along the line to its
 	 * next route waypoint (s = survey height, g = real ground, r = reachable in the survey).
 	 */
+	/** Self-test: what a unit just told to move is up to. */
+	public String orderDiag() {
+		return type + " at " + String.format("%.1f,%.1f,%.1f", pos().x - match.x0, pos().y, pos().z - match.z0) + " " + order + " urgent=" + urgent + " held=" + pulledBack + " ground=" + mob.onGround()
+				+ " water=" + mob.isInWater() + " noPath=" + noPathStreak + " turn=" + pathTurn + " nav=" + (mob.getNavigation().isDone() ? "done" : "walking") + " speed="
+				+ String.format("%.2f", mob.getDeltaMovement().horizontalDistance() * 20) + " slowed=" + mob.hasEffect(MobEffects.SLOWNESS) + " fight=" + (fightUnit == null ? "-" : fightUnit.type) + " route="
+				+ (route == null ? "-" : routeIdx + "/" + route.size());
+	}
+
 	public String stallDiag() {
 		BlockPos p = mob.blockPosition();
 		StringBuilder sb = new StringBuilder();
