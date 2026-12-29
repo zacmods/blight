@@ -334,7 +334,11 @@ public class AiCommander {
 		if (depotLost()) return; // it hired them with the money for the new Depot, over and over
 		if (!difficulty.tricks || match.playTicks < nextHire || !match.sites.canHire(f)) return;
 		if (levelDue() && f.shards < Tech.cost(f.side, f.level + 1) + 800) return; // saving for the next level comes first
-		Sites.Band band = f.shards > 1500 ? Sites.Band.RAVAGER : f.shards > 550 ? (random.nextBoolean() ? Sites.Band.PILLAGERS : Sites.Band.VINDICATORS) : null;
+		Sites.Band band = null;
+		for (Sites.Band b : Sites.Band.values()) {
+			// the dearest it can spare the money for (a Ravager only when flush)
+			if (match.sites.hireWait(f, b) <= 0 && f.shards > b.cost + (b == Sites.Band.RAVAGER ? 700 : 250) && (band != Sites.Band.VINDICATORS || b == Sites.Band.RAVAGER || random.nextBoolean())) band = b;
+		}
 		if (band == null) return;
 		if (match.sites.hire(f, band, null) == null) {
 			nextHire = match.playTicks + 20 * 150;
@@ -860,7 +864,7 @@ public class AiCommander {
 			return switch (type) {
 				case GREAT_PORTAL -> true;
 				case PORTAL -> match.groundNear(Side.NETHER, cx, cz, 3);
-				default -> match.groundNear(Side.NETHER, cx, cz, 2);
+				default -> match.groundNear(Side.NETHER, cx, cz, Match.RACK_TOUCH ? 4 : 2);
 			};
 		}
 		if (match.territory.isLit(cx + 0.5, cz + 0.5)) return false;

@@ -142,7 +142,7 @@ public class Faction {
 	}
 
 	public boolean canTrain(UnitType type) {
-		return type.side == side && type.trainable() && level >= Tech.level(type) && has(type.producer);
+		return type.side == side && type.trainable() && level >= Tech.level(type) && has(type.producer) && (Research.needed(type) == null || research.contains(Research.needed(type)));
 	}
 
 	public float hpMult() {

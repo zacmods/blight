@@ -58,26 +58,35 @@ public class Sites {
 	public static final int VILLAGE_VOLUNTEERS = 3;
 	public static final int VOLUNTEER_SECONDS = 45;
 	public static final int OUTPOST_LOOT = 500;
+	/** The Blight can't hire, so consuming an outpost pays it more (Zac, v0.37). */
+	public static final int OUTPOST_FEAST = (int) Tune.f("outpost.feast", 1000f);
 	/** Walking this close to an outpost opens talks with the raiders. */
 	public static final double CONTACT_RANGE = 16;
 	public static final int MERC_SECONDS = 180;
 
 	/** Mercenary bands an outpost holder can hire. */
 	public enum Band {
-		PILLAGERS("Pillagers", UnitType.PILLAGER, 3, 300),
-		VINDICATORS("Vindicators", UnitType.VINDICATOR, 2, 350),
-		RAVAGER("Ravager", UnitType.RAVAGER, 1, 700);
+		PILLAGERS("Pillagers", UnitType.PILLAGER, 3, 375, 120),
+		VINDICATORS("Vindicators", UnitType.VINDICATOR, 2, 450, 180),
+		RAVAGER("Ravager", UnitType.RAVAGER, 1, 900, 300);
 
 		public final String label;
 		public final UnitType type;
 		public final int count;
 		public final int cost;
+		/** Seconds before the same side can hire this band again (v0.37). */
+		public final int wait;
 
-		Band(String label, UnitType type, int count, int cost) {
+		Band(String label, UnitType type, int count, int cost, int wait) {
 			this.label = label;
 			this.type = type;
 			this.count = count;
-			this.cost = cost;
+			this.cost = Tune.cost(cost, name(), "MERCS", "mercs");
+			this.wait = Math.round(wait * Tune.f("merc.wait", 1f));
+		}
+
+		public String waitText() {
+			return wait % 60 == 0 ? wait / 60 + " minutes" : wait + " seconds";
 		}
 
 		public int pop() {
@@ -186,6 +195,14 @@ public class Sites {
 			if (s.kind == Kind.VILLAGE && s.owner == f.side && s.distanceTo(p) <= s.kind.radius + 4) return true;
 		}
 		return false;
+	}
+
+	/** When each side can hire each band again (match ticks). */
+	private final java.util.EnumMap<Side, int[]> hireAgain = new java.util.EnumMap<>(Side.class);
+
+	public int hireWait(Faction f, Band band) {
+		int[] at = hireAgain.get(f.side);
+		return at == null ? 0 : Math.max(0, (at[band.ordinal()] - match.tick + 19) / 20);
 	}
 
 	public boolean canHire(Faction f) {
@@ -553,10 +570,10 @@ public class Sites {
 				s.cleared = true;
 				s.ruinedBy = side;
 				ruin(s);
-				f.earn(OUTPOST_LOOT, "outpost");
+				f.earn(OUTPOST_FEAST, "outpost");
 				Fx.sound(level, s.pos(), SoundEvents.SCULK_CATALYST_BLOOM, 3f, 0.7f);
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, s.pos().add(0, 2, 0), 40, 3, 0.04);
-				match.announce(f, "Pillager outpost consumed: +" + OUTPOST_LOOT + " Starshard", "entity.player.levelup");
+				match.announce(f, "Pillager outpost consumed: +" + OUTPOST_FEAST + " Starshard", "entity.player.levelup");
 				if (enemy != null) match.announce(enemy, "The Blight consumed a pillager outpost", "");
 			}
 			case DEN -> {
@@ -603,8 +620,9 @@ public class Sites {
 		s.ruinedBy = killer != null ? killer.side : Side.NEUTRAL;
 		ruin(s);
 		if (killer == null || killer.enemy() == null) return;
-		killer.earn(OUTPOST_LOOT, "outpost");
-		match.announce(killer, "Outpost destroyed: +" + OUTPOST_LOOT + " Starshard from the raiders' store", "entity.player.levelup");
+		int loot = killer.side == Side.BLIGHT ? OUTPOST_FEAST : OUTPOST_LOOT;
+		killer.earn(loot, "outpost");
+		match.announce(killer, "Outpost destroyed: +" + loot + " Starshard from the raiders' store", "entity.player.levelup");
 		match.announce(killer.enemy(), "The enemy has destroyed a pillager outpost", "");
 		LightVsBlight.LOGGER.info("LVB AI: {} cleared outpost {}", killer.side, s.index);
 	}
@@ -619,6 +637,8 @@ public class Sites {
 		if (f.side == Side.BLIGHT) return "The pillagers won't deal with the Blight";
 		Site s = outpostFor(f, target);
 		if (s == null) return "Send a unit to a pillager outpost to talk with the raiders first";
+		int wait = hireWait(f, band);
+		if (wait > 0) return "No more " + band.label + " to hire for another " + wait + " seconds";
 		if (f.shards < band.cost) return "Not enough Starshard";
 		if (f.pop() + band.pop() > Faction.POP_CAP) return "Not enough room in your army";
 		f.shards -= band.cost;
@@ -639,6 +659,7 @@ public class Sites {
 			if (goal != null) u.orderMove(goal.add(i * 1.5 - 1.5, 0, 0), true);
 		}
 		hires++;
+		hireAgain.computeIfAbsent(f.side, k -> new int[Band.values().length])[band.ordinal()] = match.tick + 20 * band.wait;
 		Fx.sound(match.level, s.pos(), SoundEvents.RAID_HORN.value(), 2f, 1.0f);
 		match.announce(f, band.label + " hired for " + MERC_SECONDS / 60 + " minutes: they're on their way", "");
 		return null;

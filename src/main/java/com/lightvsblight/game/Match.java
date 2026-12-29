@@ -678,6 +678,7 @@ public class Match {
 			for (int i = 0; i < (int) Tune.f("blight.start", 3f); i++) {
 				spawnUnit(f, i % 3 == 2 ? UnitType.SKELETON : UnitType.ZOMBIE, e.add(i % 3 * 2 - 2, 0, 4 + i / 3 * 2));
 			}
+			for (int i = 0; i < (int) Tune.f("blight.giant", 1f); i++) spawnUnit(f, UnitType.GIANT, e.add(2 + i * 2, 0, -2)); // one from the start (Zac, v0.37)
 		}
 	}
 
@@ -2347,7 +2348,8 @@ public class Match {
 					if (!groundNear(f.side, cx, cz, 4)) return "Portals must touch the netherrack";
 				}
 				default -> {
-					if (creep * 3 < cols) return "Gilded structures must be built on netherrack";
+					// touching it is enough: like a portal, a building lays its own once it stands (Zac, v0.37)
+					if (RACK_TOUCH ? !groundTouches(f.side, minX, minZ, maxX, maxZ) : creep * 3 < cols) return "Gilded structures must touch the netherrack";
 				}
 			}
 		} else {
@@ -2369,6 +2371,17 @@ public class Match {
 			}
 		}
 		return null;
+	}
+
+	/** Lab knob rack.touch: 0 = a third of a Gilded building had to stand on netherrack (before v0.37). */
+	public static final boolean RACK_TOUCH = Tune.f("rack.touch", 1f) > 0;
+
+	/** Does a side's ground lie under or right beside this footprint? */
+	private boolean groundTouches(Side side, int minX, int minZ, int maxX, int maxZ) {
+		for (int x = minX - 1; x <= maxX + 1; x++)
+			for (int z = minZ - 1; z <= maxZ + 1; z++)
+				if (territory.isGround(side, x, z)) return true;
+		return false;
 	}
 
 	public boolean groundNear(Side side, int cx, int cz, int r) {
@@ -2794,7 +2807,16 @@ public class Match {
 	}
 
 	/** The Wither's visit: the boss hovers over the target and rains skulls on the area for 20 seconds. */
-	private record WitherRaid(Faction owner, Vec3 at, Mob boss, int untilTick) {}
+	private record WitherRaid(Faction owner, Vec3 at, Mob boss, int untilTick, double turn) {}
+
+	/** How far from the middle of its target the Wither roams, and how far from itself its skulls land. */
+	private static final double WITHER_ROAM = Tune.f("wither.roam", 7f), WITHER_RAIN = 5;
+
+	/** Where the Wither is now: loops over the whole area, wide and close by turns, about 5 blocks a second. */
+	private Vec3 witherAt(WitherRaid w) {
+		double a = w.turn() + tick * 0.045, out = WITHER_ROAM * (0.6 + 0.4 * Math.sin(tick * 0.031 + w.turn() * 3));
+		return w.at().add(Math.cos(a) * out, 11 + Math.sin(tick * 0.09) * 0.8, Math.sin(a) * out);
+	}
 
 	private final List<WitherRaid> withers = new ArrayList<>();
 
@@ -2806,7 +2828,7 @@ public class Match {
 			boss.setPersistenceRequired();
 			level.addFreshEntity(boss);
 		}
-		withers.add(new WitherRaid(f, at, boss, tick + 20 * (f.research.contains(Research.WITHER_ROSES) ? 30 : 20)));
+		withers.add(new WitherRaid(f, at, boss, tick + 20 * (f.research.contains(Research.WITHER_ROSES) ? 30 : 20), random.nextDouble() * Math.PI * 2));
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 1f);
 		announce(f, "The Wither descends", "");
 		announce(f.enemy(), "The Wither! Get out from under it", "entity.wither.spawn");
@@ -2824,9 +2846,25 @@ public class Match {
 				it.remove();
 				continue;
 			}
+			Vec3 above = w.at();
+			if (WITHER_ROAM > 0) {
+				above = witherAt(w);
+				Mob boss = w.boss();
+				if (boss != null && !boss.isRemoved()) {
+					// it glides in from the middle, where it came down
+					Vec3 from = boss.position(), step = above.subtract(from);
+					if (step.length() > 0.45) step = step.normalize().scale(0.45);
+					boss.setPos(from.add(step));
+					float yaw = (float) (Math.toDegrees(Math.atan2(step.z, step.x)) - 90);
+					boss.setYRot(yaw);
+					boss.setYBodyRot(yaw);
+					boss.setYHeadRot(yaw);
+					above = boss.position();
+				}
+			}
 			if (tick % 8 != 0) continue;
-			double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * 10;
-			double x = w.at().x + Math.cos(a) * d, z = w.at().z + Math.sin(a) * d;
+			double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * (WITHER_ROAM > 0 ? WITHER_RAIN : 10);
+			double x = above.x + Math.cos(a) * d, z = above.z + Math.sin(a) * d;
 			Vec3 hit = new Vec3(x, surfaceY((int) Math.floor(x), (int) Math.floor(z)), z);
 			Vec3 from = w.boss() != null ? w.boss().getEyePosition() : w.at().add(0, 11, 0);
 			Fx.line(level, ParticleTypes.SMOKE, from, hit, 0.8);
@@ -2894,7 +2932,7 @@ public class Match {
 	public static final double ECLIPSE_TEAR_RADIUS = Tune.f("eclipse.radius", 11f);
 	public static final float ECLIPSE_BUILDING_DAMAGE = Tune.f("eclipse.bld", 55f), ECLIPSE_UNIT_DAMAGE = Tune.f("eclipse.unit", 12f);
 
-	private record Tearing(Faction owner, Vec3 at, int start) {}
+	private record Tearing(Faction owner, Vec3 at, int start, int pulses) {}
 
 	private final List<Tearing> tearings = new ArrayList<>();
 
@@ -2904,7 +2942,7 @@ public class Match {
 		while (it.hasNext()) {
 			Tearing t = it.next();
 			int age = tick - t.start();
-			if (age >= ECLIPSE_PULSES * ECLIPSE_PULSE_TICKS) {
+			if (age >= t.pulses() * ECLIPSE_PULSE_TICKS) {
 				it.remove();
 				continue;
 			}
@@ -2938,8 +2976,9 @@ public class Match {
 	private void eclipse(Strike s) {
 		Vec3 at = s.at();
 		setTimeOfDay(14000);
-		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * ECLIPSE_DARK));
-		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1));
+		boolean longNight = s.owner().research.contains(Research.LONG_NIGHT);
+		territory.darkZones.add(new Territory.DarkZone(at.x, at.z, 24, tick + 20 * (longNight ? ECLIPSE_DARK * 3 / 2 : ECLIPSE_DARK)));
+		if (ECLIPSE_TEARS) tearings.add(new Tearing(s.owner(), at, tick + 1, longNight ? ECLIPSE_PULSES * 4 / 3 : ECLIPSE_PULSES));
 		Fx.burst(level, ParticleTypes.LARGE_SMOKE, at.add(0, 3, 0), 300, 12, 0.05);
 		Fx.burst(level, ParticleTypes.SCULK_SOUL, at.add(0, 2, 0), 200, 12, 0.05);
 		Fx.sound(level, at, SoundEvents.WITHER_SPAWN, 10f, 0.7f);
@@ -3215,6 +3254,10 @@ public class Match {
 							| (s.kind == Sites.Kind.OUTPOST && s.cleared ? MatchView.SiteEntry.RUINED : 0)));
 		}
 		v.mercs = sites.canHire(f);
+		if (v.mercs) {
+			v.mercWait = new int[Sites.Band.values().length];
+			for (Sites.Band b : Sites.Band.values()) v.mercWait[b.ordinal()] = sites.hireWait(f, b);
+		}
 		v.speed = speed;
 		v.paused = paused;
 		v.pauseNote = pauseNote;
@@ -3248,6 +3291,14 @@ public class Match {
 		double px = Math.max(x0 + 2, Math.min(x0 + SIZE - 3, a.x()));
 		double pz = Math.max(z0 + 2, Math.min(z0 + SIZE - 3, a.z()));
 		Vec3 point = new Vec3(px, surfaceY((int) Math.floor(px), (int) Math.floor(pz)), pz);
+		boolean order = Unit.HEED && java.util.Set.of("move", "amove", "attack", "stop", "harvest", "board").contains(a.action());
+		java.util.Set<Unit> fighting = new java.util.HashSet<>();
+		if (order) for (Unit u : selected) if (u.inCombat()) fighting.add(u);
+		act(player, f, a, selected, point);
+		if (order) for (Unit u : selected) u.heed(fighting.contains(u));
+	}
+
+	private void act(ServerPlayer player, Faction f, Net.ActionPayload a, List<Unit> selected, Vec3 point) {
 		switch (a.action()) {
 			case "move", "amove" -> {
 				boolean attack = a.action().equals("amove");

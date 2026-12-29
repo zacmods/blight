@@ -140,7 +140,7 @@ public final class Tech {
 			default -> "";
 		};
 		if (s == Side.BLIGHT) return switch (to) {
-			case 1 -> "Unlocks the Web Nest and Coven, Giants and Skeleton Horsemen, and Storm Call (charge up to 3 creepers with lightning). Undead get chainmail.";
+			case 1 -> "Unlocks the Web Nest and Coven, Skeleton Horsemen, Giants (after the Raise Giants upgrade), and Storm Call (charge up to 3 creepers with lightning). Undead get chainmail.";
 			case 2 -> "Unlocks the Deep Shrieker and the Eclipse Altar. Undead get iron mail.";
 			default -> "";
 		};

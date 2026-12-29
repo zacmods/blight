@@ -35,12 +35,14 @@ public enum Research {
 	VENOM(Side.BLIGHT, "Venom", BuildingType.BROOD_NEST, 1, 500, 30, "Spider bites poison."),
 	BONE_BOWS(Side.BLIGHT, "Bone Bows", BuildingType.GRAVEYARD, 1, 500, 30, "Skeletons and Skeleton Horsemen shoot 3 blocks further."),
 	TWIN_SPINES(Side.BLIGHT, "Twin Spines", BuildingType.BONE_SPIRE, 1, 500, 30, "Bone Spires shoot two enemies at once, and 3 blocks further."),
+	RAISE_GIANTS(Side.BLIGHT, "Raise Giants", BuildingType.GRAVEYARD, 1, 400, 45, "Graveyards can raise Giants."),
 	ROTTEN_HIDE(Side.BLIGHT, "Rotten Hide", BuildingType.GRAVEYARD, 1, 500, 35, "Zombies, Skeletons, Skeleton Horsemen and Giants get 25% more health."),
 	VOLATILE_HEARTS(Side.BLIGHT, "Volatile Hearts", BuildingType.BROOD_NEST, 1, 450, 30, "Creepers blow up 50% stronger."),
 	BONE_CARAPACE(Side.BLIGHT, "Bone Carapace", BuildingType.HEART, 1, 500, 40, "Buildings get 30% more health."),
 	HUNGERING_DARK(Side.BLIGHT, "Hungering Dark", BuildingType.HEART, 1, 500, 35, "Your units heal twice as fast on creep."),
 	GRAVE_LORDS(Side.BLIGHT, "Grave Lords", BuildingType.GRAVEYARD, 2, 800, 45, "Giants get 20% more health, and their blows sweep through whoever stands beside the target."),
 	ECHOLOCATION(Side.BLIGHT, "Echolocation", BuildingType.DEEP_SHRIEKER, 2, 800, 45, "Shriekers and the Deep Shrieker see 16 blocks further."),
+	LONG_NIGHT(Side.BLIGHT, "Long Night", BuildingType.ECLIPSE_ALTAR, 2, 1000, 60, "The Eclipse tears at the ground for 40 seconds (was 30), and its dark holds for 3 minutes (was 2)."),
 	SCULK_CATALYST(Side.BLIGHT, "Sculk Catalyst", BuildingType.HEART, 2, 1000, 60, "Enemy units that die on creep feed it: 10 Starshard each."),
 
 	// ---------------- Nether ----------------
@@ -81,6 +83,14 @@ public enum Research {
 		List<Research> out = new ArrayList<>();
 		for (Research r : values()) if (r.building == b) out.add(r);
 		return out;
+	}
+
+	/** Lab knob: 0 = Giants come with the Caves level (v0.35). */
+	private static final boolean GIANT_STEP = Tune.f("giant.step", 1f) > 0;
+
+	/** The research a unit waits for on top of its level and building, or null. */
+	public static Research needed(UnitType t) {
+		return t == UnitType.GIANT && GIANT_STEP ? RAISE_GIANTS : null;
 	}
 
 	public static Research byName(String name) {

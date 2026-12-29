@@ -34,9 +34,9 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	public enum Difficulty {
 		EASY("Easy", 0.7f, 0.75f, 480, 5, 2, 14, 120, false, false),
 		// v0.35: the AI plays far better than it did (it beats the old one nine times in ten on equal terms), so it earns less than
-		// a person on Normal and Hard. In lab games it matched the old Normal at 60% income and passed the old Hard at 75%.
-		NORMAL("Normal", 0.6f, 1f, 300, 7, 3, 24, 60, true, true),
-		HARD("Hard", 0.8f, 1f, 240, 8, 4, 32, 45, true, true),
+		// a person on Normal and Hard. In lab games it matched the old Normal at 60% income and passed the old Hard at 75%. Zac set 70% and 85% (v0.37).
+		NORMAL("Normal", 0.7f, 1f, 300, 7, 3, 24, 60, true, true),
+		HARD("Hard", 0.85f, 1f, 240, 8, 4, 32, 45, true, true),
 		EXPERT("Expert", 1f, 1f, 210, 8, 4, 32, 45, true, true);
 
 		public final String label;
@@ -79,8 +79,8 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 			return switch (this) {
 				case EASY -> "The AI earns 30% less (the Gilded 40%, the Hearth 50%), builds 25% slower, attacks first after 8 minutes with small waves every 2 minutes, "
 						+ "and never builds a superweapon, flies airship raids, uses Greedy Roots, takes outposts or hires mercenaries.";
-				case NORMAL -> "The AI earns 40% less than you. It leaves you 5 minutes to build up, then saves up an army and attacks when it thinks it can win.";
-				case HARD -> "The AI earns 20% less than you and first attacks after 4 minutes.";
+				case NORMAL -> "The AI earns 30% less than you. It leaves you 5 minutes to build up, then saves up an army and attacks when it thinks it can win.";
+				case HARD -> "The AI earns 15% less than you and first attacks after 4 minutes.";
 				case EXPERT -> "The AI plays on equal terms: the same income as you. First attack after 3.5 minutes.";
 			};
 		}

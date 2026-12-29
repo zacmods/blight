@@ -1011,7 +1011,8 @@ public class CommanderScreen extends Screen {
 		}
 		g.text(font, "✦" + t.cost, x + 2, y + 9, available ? C_CRYSTAL : C_DIM);
 		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
-				+ (available ? "" : " Requires: " + (Tech.level(t) > view.level ? Tech.name(t.side, Tech.level(t)) + " level, " : "") + t.producer.displayName + ".")
+				+ (available ? "" : " Requires: " + (Tech.level(t) > view.level ? Tech.name(t.side, Tech.level(t)) + " level, " : "") + t.producer.displayName
+				+ (com.lightvsblight.game.Research.needed(t) != null ? ", " + com.lightvsblight.game.Research.needed(t).displayName + " upgrade" : "") + ".")
 				+ " Shift-click queues 5. Right-click cancels one.";
 		buttons.add(new Btn(x, y, w, h, () -> {
 			if (available) send(new Net.ActionPayload("queue_unit", t.name(), new int[0], 0, 0, 0, shift ? 5 : 1, -1));
@@ -1019,32 +1020,20 @@ public class CommanderScreen extends Screen {
 	}
 
 	private void mercButton(GuiGraphicsExtractor g, MatchView view, String band, int x, int y, int w, int h) {
-		String label;
-		int cost;
-		String tip;
-		switch (band) {
-			case "PILLAGERS" -> {
-				label = "3 Pillagers";
-				cost = 300;
-				tip = "Three crossbow raiders. They fight for you for 3 minutes, then go home.";
-			}
-			case "VINDICATORS" -> {
-				label = "2 Vindicators";
-				cost = 350;
-				tip = "Two axe raiders who hit hard up close. They fight for you for 3 minutes, then go home.";
-			}
-			default -> {
-				label = "Ravager";
-				cost = 700;
-				tip = "The raiders' war beast: huge and tough. It fights for you for 3 minutes, then goes home.";
-			}
-		}
-		boolean afford = view.shards >= cost;
+		com.lightvsblight.game.Sites.Band b = com.lightvsblight.game.Sites.Band.valueOf(band);
+		int cost = b.cost, wait = b.ordinal() < view.mercWait.length ? view.mercWait[b.ordinal()] : 0;
+		String label = b.count > 1 ? b.count + " " + b.label : b.label;
+		String tip = switch (b) {
+			case PILLAGERS -> "Three crossbow raiders.";
+			case VINDICATORS -> "Two axe raiders who hit hard up close.";
+			case RAVAGER -> "The raiders' war beast: huge and tough.";
+		} + " Hired for 3 minutes, then they go home. The next band like this can be hired " + b.waitText() + " after.";
+		boolean afford = view.shards >= cost && wait <= 0;
 		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
 		g.fill(x, y, x + w, y + h, hover && afford ? 0xFF3A3428 : afford ? 0xE0282418 : 0xFF181A1C);
 		g.text(font, label, x + 3, y + 3, afford ? C_TEXT : C_DIM);
-		String c = "\u2726" + cost;
-		g.text(font, c, x + w - 3 - font.width(c), y + 3, afford ? C_CRYSTAL : C_DIM);
+		String c = wait > 0 ? wait / 60 + ":" + String.format("%02d", wait % 60) : "\u2726" + cost;
+		g.text(font, c, x + w - 3 - font.width(c), y + 3, wait > 0 ? C_WARN : afford ? C_CRYSTAL : C_DIM);
 		buttons.add(new Btn(x, y, w, h, () -> {
 			if (afford) {
 				hireBand = band;
@@ -1131,7 +1120,7 @@ public class CommanderScreen extends Screen {
 					+ "for the Gilded (safe from turning there). Curing an infected village takes a Cleric.";
 			case 1 -> ClientMatch.side == Side.BLIGHT
 					? "Pillager outpost. The raiders keep to themselves unless attacked. Hold the ground around the tower to consume it: "
-							+ "the raiders are gone and their Starshard is yours (+500). They won't deal with the Blight."
+							+ "the raiders are gone and their Starshard is yours (+1000). They won't deal with the Blight."
 					: "Pillager outpost. The raiders keep to themselves unless attacked. Walk a unit up to talk, then hire bands from the "
 							+ "Units tab and pick their target. Attack them instead and their fighters defend it; beat them all for their "
 							+ "Starshard (+500), but then there are no more mercenaries to hire.";
@@ -1637,16 +1626,19 @@ public class CommanderScreen extends Screen {
 		MatchView view = ClientMatch.view;
 		if (view == null) return -1;
 		int best = -1;
-		double bestArea = Double.MAX_VALUE;
+		double bestD = Double.MAX_VALUE;
+		// the line under the mouse has to meet the building: its outline on the screen takes in a lot of open ground around
+		// it, and a right-click there to pull units back was taken for "attack that building" (until v0.37)
+		Vec3 eye = basis.eye(), far = eye.add(CommanderCamera.ray(basis, sx, sy, this.width, this.height).scale(480));
 		for (MatchView.BuildingEntry b : view.buildings) {
 			double[] r = screenRect(b);
-			if (r == null) continue;
-			if (sx >= r[0] && sx <= r[2] && sy >= r[1] && sy <= r[3]) {
-				double area = (r[2] - r[0]) * (r[3] - r[1]);
-				if (area < bestArea) {
-					bestArea = area;
-					best = b.id();
-				}
+			if (r == null || sx < r[0] || sx > r[2] || sy < r[1] || sy > r[3]) continue;
+			var hit = new net.minecraft.world.phys.AABB(b.minX(), b.minY(), b.minZ(), b.maxX() + 1, b.maxY() + 1, b.maxZ() + 1).inflate(0.2).clip(eye, far);
+			if (hit.isEmpty()) continue;
+			double d = hit.get().distanceTo(eye);
+			if (d < bestD) {
+				bestD = d;
+				best = b.id();
 			}
 		}
 		return best;

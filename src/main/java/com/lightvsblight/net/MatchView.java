@@ -71,6 +71,8 @@ public class MatchView {
 	public String enemyName = "";
 	/** You hold a pillager outpost: mercenaries can be hired. */
 	public boolean mercs;
+	/** Seconds until each mercenary band can be hired again, in the order of Sites.Band. */
+	public int[] mercWait = new int[0];
 	/** Eclipse circles: where the Hearth's lights are out (and the dark drains its units), and for how long. */
 	public final List<DarkZoneEntry> darkZones = new ArrayList<>();
 	/** Fog of war: fogCells x fogCells cells of 4 blocks, 2 bits each (0 unexplored, 1 explored, 2 visible). Empty = no fog. */
@@ -206,6 +208,7 @@ public class MatchView {
 			buf.writeVarInt(s.flags());
 		}
 		buf.writeBoolean(mercs);
+		buf.writeVarIntArray(mercWait);
 		buf.writeFloat(speed);
 		buf.writeBoolean(paused);
 		buf.writeVarInt(darkZones.size());
@@ -280,6 +283,7 @@ public class MatchView {
 					buf.readBoolean(), buf.readVarInt(), buf.readFloat(), buf.readVarInt()));
 		}
 		v.mercs = buf.readBoolean();
+		v.mercWait = buf.readVarIntArray();
 		v.speed = buf.readFloat();
 		v.paused = buf.readBoolean();
 		int nd = buf.readVarInt();

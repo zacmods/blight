@@ -234,13 +234,13 @@ public class Territory {
 		for (CreepSource s : sources.values()) {
 			if (!s.active || s.radius < 1) continue;
 			Side side = s.building.faction.side;
-			for (int i = 0; i < 10; i++) {
+			for (int i = 0; i < (apron(s.building) ? 24 : 10); i++) {
 				double ang = random.nextDouble() * Math.PI * 2;
 				// half of a Tap's creep comes up round the Meteor Core: its roots run into the field, wherever it stands
-				net.minecraft.core.BlockPos root = i % 2 == 0 ? rootOf(s) : null;
-				double r = Math.sqrt(random.nextDouble()) * (root != null ? Math.min(s.radius, ROOT_RADIUS) : s.radius);
-				int x = (int) Math.floor((root != null ? root.getX() + 0.5 : s.building.centerX()) + Math.cos(ang) * r);
-				int z = (int) Math.floor((root != null ? root.getZ() + 0.5 : s.building.centerZ()) + Math.sin(ang) * r);
+				Root root = i % 2 == 0 ? rootOf(s) : null;
+				double r = Math.sqrt(random.nextDouble()) * (root != null ? root.r() : s.radius);
+				int x = (int) Math.floor((root != null ? root.x() : s.building.centerX()) + Math.cos(ang) * r);
+				int z = (int) Math.floor((root != null ? root.z() : s.building.centerZ()) + Math.sin(ang) * r);
 				tryCreep(level, x, z, side);
 			}
 		}
@@ -262,9 +262,9 @@ public class Territory {
 					covered = true;
 					break;
 				}
-				net.minecraft.core.BlockPos root = rootOf(s);
+				Root root = rootOf(s);
 				if (root != null) {
-					double rx = x - root.getX(), rz = z - root.getZ(), rr = Math.min(s.radius, ROOT_RADIUS);
+					double rx = x + 0.5 - root.x(), rz = z + 0.5 - root.z(), rr = root.r();
 					if (rx * rx + rz * rz <= rr * rr) {
 						covered = true;
 						break;
@@ -294,10 +294,19 @@ public class Territory {
 	/** A Tap roots this far round its Meteor Core (lab knob tap.roots: 0 = only round the Tap itself, before v0.28). */
 	private static final double ROOT_RADIUS = Tune.f("tap.roots", 8f);
 
-	private net.minecraft.core.BlockPos rootOf(CreepSource s) {
-		if (ROOT_RADIUS <= 0 || s.building.type != BuildingType.TAP) return null;
-		StarshardField field = match.tapField(s.building);
-		return field == null ? null : field.core;
+	/** A second circle of ground belonging to a building. */
+	private record Root(double x, double z, double r) {}
+
+	private static boolean apron(Building b) {
+		return APRON > 0 && (b.type == BuildingType.BASTION || b.type == BuildingType.HOGLIN_PEN);
+	}
+
+	private Root rootOf(CreepSource s) {
+		Building b = s.building;
+		if (apron(b)) return new Root(b.door().x, b.door().z + 3.5, Math.min(s.radius + 2, APRON));
+		if (ROOT_RADIUS <= 0 || b.type != BuildingType.TAP) return null;
+		StarshardField field = match.tapField(b);
+		return field == null ? null : new Root(field.core.getX() + 0.5, field.core.getZ() + 0.5, Math.min(s.radius, ROOT_RADIUS));
 	}
 
 	private void tryCreep(ServerLevel level, int x, int z, Side side) {
@@ -373,9 +382,14 @@ public class Territory {
 		return b.faction.side == Side.NETHER && b.type.creepRadius == 0 && !b.type.isWall();
 	}
 
+	/** How far a Gilded building's own netherrack reaches past its walls (2 until v0.37). */
+	private static final double RACK_MARGIN = Tune.f("rack.margin", 4f);
+	/** The apron: netherrack in front of the buildings whose units turn off it, from the door past the rally point (0 = none, before v0.37). */
+	private static final double APRON = Tune.f("rack.apron", 7f);
+
 	/** How far a source's ground reaches when fully grown. */
 	private static double fullRadius(Building b) {
-		if (isAnchor(b)) return Math.max(b.type.sizeX, b.type.sizeZ) / 2.0 + 2;
+		if (isAnchor(b)) return Math.max(b.type.sizeX, b.type.sizeZ) / 2.0 + RACK_MARGIN;
 		double r = b.type.creepRadius;
 		if (b.type == BuildingType.HEART_NODE && b.faction.research.contains(Research.CREEPING_ROT)) r += 2;
 		return r;

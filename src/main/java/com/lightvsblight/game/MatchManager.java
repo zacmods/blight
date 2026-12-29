@@ -392,6 +392,7 @@ public final class MatchManager {
 		selftestTech(m);
 		selftestMercenaries(m);
 		selftestMedics(m);
+		selftestOrders(m);
 		// Initiative check: a zombie strolls past idle Hearth militia on a plain move order. They should go for it.
 		if (m.playTicks == 200) {
 			Faction[] fs = pair(m);
@@ -645,6 +646,11 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, HEARTH hired at outpost {}: {}", outpost.index, err == null ? "ok" : err);
 				if (err != null) unitProblems.add("HEARTH couldn't hire mercenaries: " + err);
 				if (testMercs.isEmpty()) unitProblems.add("no mercenaries turned up");
+				hearth.shards += Sites.Band.PILLAGERS.cost;
+				String again = m.sites.hire(hearth, Sites.Band.PILLAGERS, null);
+				hearth.shards -= Sites.Band.PILLAGERS.cost;
+				LightVsBlight.LOGGER.info("LVB SELFTEST: mercenary check, hiring the same band again: {}", again == null ? "ok" : again);
+				if (again == null) unitProblems.add("the same mercenaries could be hired twice in a row");
 				mercStart.clear();
 				for (Unit u : testMercs) mercStart.put(u, u.pos());
 			}
@@ -694,6 +700,85 @@ public final class MatchManager {
 	private static final java.util.List<Unit> consumers = new java.util.ArrayList<>();
 	private static Sites.Site consumeSite;
 	private static int consumeLoot;
+
+	private static final java.util.List<Unit> orderSquad = new java.util.ArrayList<>(), orderFoes = new java.util.ArrayList<>();
+	private static final java.util.List<Vec3> orderFrom = new java.util.ArrayList<>();
+	private static Vec3 orderTo;
+
+	/**
+	 * Orders in the middle of a fight: at 150 s three heavies of the first side are set among four enemies; two seconds
+	 * later a commander's plain move sends them 16 blocks off. A second on they must be under way, and six seconds after
+	 * that they must be there, not back in the fight.
+	 */
+	private static void selftestOrders(Match m) {
+		Faction a = null;
+		for (Faction f : m.factions()) if (a == null) a = f;
+		if (a == null || a.basePos == null || a.enemy() == null) return;
+		if (m.playTicks == 20 * 150) {
+			orderSquad.clear();
+			orderFoes.clear();
+			orderFrom.clear();
+			orderTo = null;
+			// open ground with a straight walk of 16 blocks, near the base
+			Vec3 at = null;
+			for (int i = 0; i < 48 && at == null; i++) {
+				double ang = i * Math.PI / 8, r = 26 + i / 16 * 6;
+				Vec3 p = a.basePos.add(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+				if (m.walk == null || !m.inArena(p.x, p.z, 20)) continue;
+				for (int k = 0; k < 8 && at == null; k++) {
+					Vec3 q = p.add(Math.cos(k * Math.PI / 4) * 16, 0, Math.sin(k * Math.PI / 4) * 16);
+					if (!m.inArena(q.x, q.z, 4) || !m.walk.straightWalk(p.x, p.z, q.x, q.z, true)) continue;
+					at = p;
+					orderTo = q;
+				}
+			}
+			if (at == null) {
+				LightVsBlight.LOGGER.info("LVB SELFTEST: order check skipped, no open ground");
+				return;
+			}
+			UnitType heavy = a.side == Side.HEARTH ? UnitType.IRON_GOLEM : a.side == Side.BLIGHT ? UnitType.GIANT : UnitType.PIGLIN_BRUTE;
+			UnitType foot = a.enemy().side == Side.HEARTH ? UnitType.MILITIA : a.enemy().side == Side.BLIGHT ? UnitType.ZOMBIE : UnitType.PIGLIN;
+			for (int i = 0; i < 3; i++) {
+				Unit u = m.spawnUnit(a, heavy, at.add(i * 2 - 2, 0, 0));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				orderSquad.add(u);
+			}
+			for (int i = 0; i < 4; i++) {
+				Unit u = m.spawnUnit(a.enemy(), foot, at.add(i * 1.5 - 2.2, 0, 1.8));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				orderFoes.add(u);
+			}
+		}
+		if (orderTo == null) return;
+		if (m.playTicks == 20 * 152) {
+			int fighting = 0;
+			for (Unit u : orderSquad) {
+				orderFrom.add(u.pos());
+				if (u.alive() && u.inCombat()) fighting++;
+			}
+			int[] ids = orderSquad.stream().filter(Unit::alive).mapToInt(u -> u.mob.getId()).toArray();
+			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("move", "", ids, orderTo.x, orderTo.y, orderTo.z, -1, -1));
+			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} of {} fighting when told to move", fighting, orderSquad.size());
+		}
+		if (m.playTicks == 20 * 153 || m.playTicks == 20 * 159) {
+			boolean early = m.playTicks == 20 * 153;
+			for (int i = 0; i < orderSquad.size() && i < orderFrom.size(); i++) {
+				Unit u = orderSquad.get(i);
+				if (!u.alive()) continue;
+				Vec3 from = orderFrom.get(i);
+				double all = Math.hypot(orderTo.x - from.x, orderTo.z - from.z), left = Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
+						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
+				if (early ? all - left < 0.8 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
+			}
+			if (!early) {
+				for (Unit u : orderSquad) if (u.alive()) u.mob.discard();
+				for (Unit u : orderFoes) if (u.alive()) u.mob.discard();
+			}
+		}
+	}
 
 	private static final java.util.List<Unit> medicPatients = new java.util.ArrayList<>();
 	private static final java.util.List<Float> medicStart = new java.util.ArrayList<>();
@@ -905,6 +990,18 @@ public final class MatchManager {
 			}
 			zombifiedBefore = m.zombified;
 			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, a test piglin waits off the netherrack");
+		}
+		if (m.playTicks == 20 * 235) {
+			for (Building b : nether.buildings) {
+				if (b.destroyed || !b.complete || b.rally == null || b.type != BuildingType.BASTION && b.type != BuildingType.HOGLIN_PEN) continue;
+				int rack = 0, cells = 0;
+				for (int dx = -2; dx <= 2; dx++)
+					for (int dz = -3; dz <= 2; dz++) {
+						cells++;
+						if (m.territory.isRack((int) Math.floor(b.rally.x) + dx, (int) Math.floor(b.rally.z) + dz)) rack++;
+					}
+				LightVsBlight.LOGGER.info("LVB SELFTEST: apron check, {} of {} blocks where {} units gather are netherrack", rack, cells, b.type);
+			}
 		}
 		if (m.playTicks == 20 * (135 + 90 + 10) && zombifyTest != null) { // 90: the Rackwalkers research may be in
 			LightVsBlight.LOGGER.info("LVB SELFTEST: nether check, test piglin alive={} offRack={}s zombified total {} (was {})", zombifyTest.alive(),

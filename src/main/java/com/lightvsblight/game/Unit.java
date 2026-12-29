@@ -209,7 +209,84 @@ public class Unit {
 	/** The airship we're walking to, or null. Any new order cancels it. */
 	public Unit boardShip;
 
+	/** Lab knob order.heed: 0 = a person's orders are taken up like the AI's (before v0.37). */
+	public static final boolean HEED = Tune.f("order.heed", 1f) > 0;
+	/** Ordered away from a fight: holds the new spot instead of running straight back to it (see tickPulledBack). */
+	private boolean pulledBack;
+	private int postedAt, quietSince;
+	/** A person's order not yet turned into a path: walk that way meanwhile. */
+	private boolean urgent;
+
+	public boolean inCombat() {
+		return fightUnit != null || fightBuilding != null || targetUnit != null || targetBuilding != null || match.tick - lastHurtTick < 60;
+	}
+
+	/**
+	 * A person gave this order (not the AI): act on it at once. The old path, a wall being broken, the waiting after
+	 * failed searches and the queue for path searches all belonged to the old order, and could hold a unit for up to
+	 * four seconds.
+	 */
+	public void heed(boolean wasFighting) {
+		if (!alive()) return;
+		pulledBack = wasFighting && (order == Order.MOVE || order == Order.IDLE);
+		postedAt = quietSince = match.tick;
+		inTheWay = null;
+		breachFoe = null;
+		noPathStreak = 0;
+		noPathUntil = 0;
+		route = null;
+		routeAim = 0;
+		routeRetryTick = 0;
+		repathTimer = 0;
+		pathTurn = 0;
+		pathGoal = null;
+		noProgressTicks = 0;
+		noGoalTicks = 0;
+		unstickAttempts = 0;
+		ignore.clear();
+		scanTimer = 0;
+		urgent = order == Order.MOVE || order == Order.ATTACK_MOVE;
+		if (!type.isFlyer()) mob.getNavigation().stop();
+	}
+
+	/** While a new order waits for its path, step toward it (not off a ledge or into water). */
+	private void stepToward(Vec3 to) {
+		Vec3 here = pos();
+		double d = Math.hypot(to.x - here.x, to.z - here.z);
+		if (d < 1) return;
+		double x = here.x + (to.x - here.x) / d * 1.5, z = here.z + (to.z - here.z) / d * 1.5;
+		int y = match.surfaceY((int) Math.floor(x), (int) Math.floor(z));
+		if (Math.abs(y - here.y) > 1.2 || !match.level.getFluidState(BlockPos.containing(x, y - 0.5, z)).isEmpty()) return;
+		mob.getMoveControl().setWantedPosition(x, y, z, 1.0);
+	}
+
+	/**
+	 * Pulled out of a fight by a person: hold the new spot. Before v0.37 a unit went looking for the enemy (up to 30
+	 * blocks away) the moment it arrived, so a short retreat undid itself. It hits what comes close; it is its old self
+	 * again once someone hurts it here, or after five seconds with no enemy in sight.
+	 */
+	private boolean tickPulledBack() {
+		if (lastHurtTick > postedAt + 30) {
+			pulledBack = false;
+			return false;
+		}
+		if ((match.tick + mob.getId()) % 10 == 0) {
+			if (match.nearestEnemyUnit(this, type.sight + 6, java.util.Set.of()) != null) quietSince = match.tick;
+			else if (match.tick - quietSince > 100) {
+				pulledBack = false;
+				return false;
+			}
+			fightUnit = type.damage > 0 ? match.nearestEnemyUnit(this, Math.max(range() + 1, 5), java.util.Set.of()) : null;
+		}
+		fightBuilding = null;
+		if (fightUnit != null && (!fightUnit.alive() || fightUnit.pos().distanceTo(anchor) > range() + 6)) fightUnit = null;
+		if (fightUnit != null) fight();
+		else if (pos().distanceTo(anchor) > 3) arrive(anchor, 1.5);
+		return true;
+	}
+
 	private void clearTargets() {
+		pulledBack = false;
 		boardShip = null;
 		targetUnit = null;
 		targetBuilding = null;
@@ -254,6 +331,7 @@ public class Unit {
 				if (arrive(dest, 1.6)) {
 					order = Order.IDLE;
 					anchor = dest;
+					postedAt = quietSince = match.tick;
 				}
 			}
 			case ATTACK_MOVE -> {
@@ -349,6 +427,7 @@ public class Unit {
 			// Harvesters are told to harvest by default; an idle one just stands by.
 			return;
 		}
+		if (pulledBack && tickPulledBack()) return;
 		if (type.role == UnitType.Role.REPAIRER) {
 			tickIdleEngineer();
 			return;
@@ -1232,6 +1311,7 @@ public class Unit {
 			if (mob.onGround() || mob.isInWater() || mob.isPassenger()) airTicks = 0;
 			else if (++airTicks < 20) {
 				airSkips++;
+				if (urgent) stepToward(to);
 				return;
 			}
 		}
@@ -1255,9 +1335,11 @@ public class Unit {
 		// tick has had its share, the others go in the next ones, nobody more than a second late
 		if (match.pathsBusy() && pathTurn < 5 + mob.getId() % 15) {
 			pathTurn++;
+			if (urgent) stepToward(to);
 			return;
 		}
 		pathTurn = 0;
+		urgent = false;
 		long began = System.nanoTime();
 		try {
 			search(to);
