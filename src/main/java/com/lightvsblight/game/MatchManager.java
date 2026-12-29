@@ -290,7 +290,7 @@ public final class MatchManager {
 			}
 			Lobby.tick(server);
 			if (current == null) return;
-			if (AUTOPILOT && current.playTicks == 20 * 250) {
+			if (AUTOPILOT && current.playTicks == 20 * 235) {
 				// something new to look at: a Giant beside the Blight's yard, whatever the AI built by then
 				Faction b = current.faction(Side.BLIGHT);
 				if (b != null && b.constructionYard() != null) current.spawnUnit(b, UnitType.GIANT, b.constructionYard().center().add(0, 0, 9));

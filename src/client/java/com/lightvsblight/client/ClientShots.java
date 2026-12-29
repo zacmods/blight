@@ -86,11 +86,7 @@ public final class ClientShots {
 			hover = null;
 			return select(v, BuildingType.BONE_SPIRE, 24);
 		}, 40));
-		SCENES.add(new Scene(258, "12x_village_late", (mc, v) -> site(v, 0, 1, 30), 50));
-		SCENES.add(new Scene(266, "12y_outpost_late", (mc, v) -> site(v, 1, 1, 32), 50));
-		SCENES.add(new Scene(275, "13_final_base", (mc, v) -> base(v, true, 40, 0), 60));
-		SCENES.add(new Scene(280, "13b_blight_final", (mc, v) -> base(v, false, 36, 0), 40));
-		SCENES.add(new Scene(283, "13c_giant", (mc, v) -> {
+		SCENES.add(new Scene(255, "12e_giant", (mc, v) -> {
 			for (MatchView.UnitEntry u : v.units) {
 				if (com.lightvsblight.game.UnitType.values()[u.type()] != com.lightvsblight.game.UnitType.GIANT) continue;
 				Entity e = mc.level == null ? null : mc.level.getEntity(u.entityId());
@@ -101,6 +97,10 @@ public final class ClientShots {
 			}
 			return false;
 		}, 40));
+		SCENES.add(new Scene(258, "12x_village_late", (mc, v) -> site(v, 0, 1, 30), 50));
+		SCENES.add(new Scene(266, "12y_outpost_late", (mc, v) -> site(v, 1, 1, 32), 50));
+		SCENES.add(new Scene(275, "13_final_base", (mc, v) -> base(v, true, 40, 0), 60));
+		SCENES.add(new Scene(280, "13b_blight_final", (mc, v) -> base(v, false, 36, 0), 40));
 		SCENES.add(new Scene(285, "14_final_battle", (mc, v) -> battle(mc, v, 24), 40));
 		SCENES.add(new Scene(292, "15_options_panel", (mc, v) -> {
 			CommanderScreen.optionsOpen = true;

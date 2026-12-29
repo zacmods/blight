@@ -507,7 +507,7 @@ Zac's Hearth opening (`HEARTH.zac=1`) won 88-100% against the old Blight, 8% of 
 go to the Blight about 7 times in 10: the Hearth's golems die at its field Depots (10 -> 3 by minute 35, 38 lost in one game) while Taps need nobody. The AI doesn't guard them; look there first.
 No clear gain for Hearth-Blight (32 games each): `smite` 1.75, `smite.golem` 1.25, more smite per level (dropped), `blight.lit` 0.5 (53% of 64 pooled: the first to try if the Blight is too strong). All even-looking balance figures before
 v0.35 came from an AI that played the Hearth badly. `X.in` knobs multiply an income source called X: don't name a knob `heart.in`. Seeds used so far: up to 664. /home/claude/tools: `late.py` (both sides every 5 minutes), `habit.py`, `econ.py`.
-Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set beside The Heart at 250 s.
+Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set beside The Heart at 235 s.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
