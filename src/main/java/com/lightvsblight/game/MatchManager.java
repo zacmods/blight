@@ -418,6 +418,7 @@ public final class MatchManager {
 				repairFrom.put(f.side, yard.hp);
 			}
 		}
+		if (m.playTicks > 700 && m.playTicks < 900) for (Faction f : pair(m)) f.shards = Math.max(f.shards, 5); // the AI spends its last on other things
 		if (m.playTicks == 900) {
 			for (Faction f : pair(m)) {
 				Building yard = f.constructionYard();

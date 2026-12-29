@@ -771,7 +771,7 @@ public class Unit {
 		if (fightUnit != null) {
 			// snowballs against fire mobs: the Hearth's Snow Golems are its answer to the Nether
 			if (type == UnitType.SNOW_GOLEM && fightUnit.faction.side == Side.NETHER) dmg *= SNOW_VS_FIRE;
-			float sweep = type == UnitType.WARDEN && BOOM ? SWEEP_SHARE : type == UnitType.IRON_GOLEM ? GOLEM_SWEEP : 0;
+			float sweep = type == UnitType.WARDEN && BOOM ? SWEEP_SHARE : type == UnitType.IRON_GOLEM ? GOLEM_SWEEP : type == UnitType.GIANT && faction.research.contains(Research.GRAVE_LORDS) ? 0.5f : 0;
 			if (sweep > 0) {
 				// its arms sweep: whoever crowds round the target is hit too
 				for (Unit u : new java.util.ArrayList<>(match.foesOf(this))) {
@@ -836,7 +836,7 @@ public class Unit {
 	}
 
 	/** Damage a creeper does to each building in its blast (a charged one twice that). */
-	private static final float CREEPER_BLAST = Tune.f("creeper.blast", 320f);
+	private static final float CREEPER_BLAST = Tune.f("creeper.blast", 480f);
 
 	private void startFuse() {
 		if (fuse < 0) {
@@ -850,8 +850,9 @@ public class Unit {
 		fuse--;
 		Fx.burst(level(), ParticleTypes.SMOKE, pos().add(0, 1.4, 0), 2, 0.2, 0.01);
 		if (fuse <= 0) {
-			if (charged) match.explode(this, pos(), 6.0f, type.damage * 1.5f * match.damageMultiplier(this), CREEPER_BLAST * 2);
-			else match.explode(this, pos(), 3.8f, type.damage * match.damageMultiplier(this), CREEPER_BLAST);
+			float strong = faction.research.contains(Research.VOLATILE_HEARTS) ? 1.5f : 1f;
+			if (charged) match.explode(this, pos(), 6.0f, type.damage * 1.5f * strong * match.damageMultiplier(this), CREEPER_BLAST * 2 * strong);
+			else match.explode(this, pos(), 3.8f, type.damage * strong * match.damageMultiplier(this), CREEPER_BLAST * strong);
 			mob.discard();
 		}
 	}
@@ -1891,7 +1892,7 @@ public class Unit {
 			}
 		} else if (faction.side == Side.BLIGHT) {
 			if ((onCreep && !lit) || (Match.ECLIPSE_TEARS && dark)) {
-				mob.heal(HOME_HEAL);
+				mob.heal(faction.research.contains(Research.HUNGERING_DARK) ? HOME_HEAL * 2 : HOME_HEAL);
 				mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 0, false, false));
 			}
 			if (type.isUndead()) {

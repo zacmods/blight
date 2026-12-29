@@ -1212,7 +1212,7 @@ public class Match {
 	public void levelUp(Faction f) {
 		if (f.level >= Tech.max(f.side)) return;
 		java.util.Map<Building, Float> wallShare = new HashMap<>();
-		for (Building b : f.buildings) if (b.type.isWall()) wallShare.put(b, b.hp / b.maxHp());
+		for (Building b : f.buildings) wallShare.put(b, b.hp / b.maxHp());
 		f.level++;
 		f.levelling = false;
 		f.levelProgress = 0;
@@ -1224,7 +1224,8 @@ public class Match {
 			b.template = Structures.template(b.type, f.side, f.level);
 			b.restyleAt = 0;
 			// walls come back whole in the new material: a free upgrade
-			if (wallShare.containsKey(b)) b.hp = b.maxHp() * Math.max(wallShare.get(b), 1f);
+			if (b.type.isWall()) b.hp = b.maxHp();
+			else if (wallShare.containsKey(b)) b.hp = b.maxHp() * wallShare.get(b); // the rest get tougher, but not mended
 		}
 		Building yard = f.constructionYard();
 		if (yard != null) {
@@ -1244,7 +1245,10 @@ public class Match {
 	/** A research just finished: refresh what it changes on units already out. */
 	private void onResearched(Faction f, Research r) {
 		switch (r) {
-			case IRON_ARMOUR, BARDING, HOGLIN_HIDES -> {
+			case MASONRY, BONE_CARAPACE, BLACKSTONE -> {
+				for (Building b : f.buildings) if (!b.type.isWall() && !(b.type == BuildingType.PORTAL && f.research.contains(Research.PORTAL_ANCHORS))) b.hp *= 1.3f;
+			}
+			case IRON_ARMOUR, BARDING, HOGLIN_HIDES, TEMPERED_PLATES, ROTTEN_HIDE, GRAVE_LORDS -> {
 				for (Unit u : f.units) if (u.alive() && u.type.role != UnitType.Role.DEPLOYER) equipForLevel(u);
 			}
 			default -> {}
@@ -1257,6 +1261,9 @@ public class Match {
 		if (f.research.contains(Research.IRON_ARMOUR) && t.isVillager()) m *= 1.25f;
 		if (f.research.contains(Research.BARDING) && (t == UnitType.LANCER || t == UnitType.CAMEL_RIDER)) m *= 1.3f;
 		if (f.research.contains(Research.HOGLIN_HIDES) && (t == UnitType.HOGLIN || t == UnitType.MAGMA_CUBE || t == UnitType.STRIDER)) m *= 1.25f;
+		if (f.research.contains(Research.TEMPERED_PLATES) && t.isGolem() && t != UnitType.COPPER_GOLEM) m *= 1.2f;
+		if (f.research.contains(Research.ROTTEN_HIDE) && t.isUndead()) m *= 1.25f;
+		if (f.research.contains(Research.GRAVE_LORDS) && t == UnitType.GIANT) m *= 1.2f;
 		return m;
 	}
 
@@ -2036,6 +2043,8 @@ public class Match {
 		}
 		if (u.mob.hasEffect(MobEffects.WEAKNESS)) m *= 0.7f;
 		if ((u.type == UnitType.PIGLIN || u.type == UnitType.PIGLIN_BRUTE) && u.faction.research.contains(Research.GILDED_BLADES)) m *= 1.2f;
+		if ((u.type == UnitType.BLAZE || u.type == UnitType.WITHER_SKELETON) && u.faction.research.contains(Research.SOUL_FIRE)) m *= 1.2f;
+		if (u.type == UnitType.SPIDER && u.faction.research.contains(Research.BLOODRUSH)) m *= 1.4f;
 		return m;
 	}
 
@@ -2610,6 +2619,28 @@ public class Match {
 		}
 	}
 
+	/** The restless dead (v0.35): a Graveyard raises a zombie for nothing every so often while the army is small, so the Blight can always come back. */
+	public static final int RESTLESS_SECONDS = (int) Tune.f("graves.free", 25f), RESTLESS_ARMY = (int) Tune.f("graves.army", 16f);
+
+	/** One tick of a Graveyard's free zombies; returns the population it added. */
+	private int restless(Faction f, Building b) {
+		int army = 0;
+		for (Unit u : f.units) if (u.alive() && !u.aiIgnore && u.type.damage > 0 && u.type.role != UnitType.Role.DEPLOYER) army += Math.max(1, u.type.pop);
+		if (army >= RESTLESS_ARMY) {
+			b.restlessTicks = 0;
+			return 0;
+		}
+		b.restlessTicks += f.research.contains(Research.GRAVE_TIDE) ? 2 : 1;
+		if (b.restlessTicks < RESTLESS_SECONDS * 20) return 0;
+		b.restlessTicks = 0;
+		Unit u = spawnUnit(f, UnitType.ZOMBIE, b.door());
+		if (u == null) return 0;
+		f.trained.merge("RESTLESS", 1, Integer::sum);
+		Fx.burst(level, ParticleTypes.SCULK_SOUL, u.pos().add(0, 0.5, 0), 10, 0.4, 0.03);
+		if (b.rally != null) u.orderMove(b.rally, true);
+		return u.type.pop;
+	}
+
 	private void tickProduction(Faction f) {
 		int alivePop = 0;
 		for (Unit u : f.units) alivePop += u.type.pop;
@@ -2634,6 +2665,7 @@ public class Match {
 					b.researchProgress = 0;
 				}
 			}
+			if (b.type == BuildingType.GRAVEYARD && RESTLESS_SECONDS > 0 && phase == Phase.PLAYING && !duelMode) alivePop += restless(f, b);
 			UnitType front = b.queue.peek();
 			if (front == null) continue;
 			if (f.levelling && b.type.isConstructionYard()) continue; // busy upgrading
@@ -2648,6 +2680,8 @@ public class Match {
 			if (f.lowPower()) speed *= 0.5f;
 			speed *= f.speedMult;
 			if (f.side == Side.HEARTH && night && front.isVillager() && !f.research.contains(Research.NIGHT_WATCH)) speed *= 0.65f;
+			if (b.type == BuildingType.GRAVEYARD && f.research.contains(Research.GRAVE_TIDE) || b.type == BuildingType.BROOD_NEST && f.research.contains(Research.BLOODRUSH)) speed *= 1.4f;
+			if ((b.type == BuildingType.BASTION || b.type == BuildingType.HOGLIN_PEN) && f.research.contains(Research.WAR_DRUMS)) speed *= 1.3f;
 			b.queueProgress += speed;
 			if (b.queueProgress >= front.buildTicks) {
 				b.queue.poll();
@@ -2766,7 +2800,7 @@ public class Match {
 							w.owner().research.contains(Research.WITHER_ROSES) ? 2 : 1, false, true));
 				}
 			}
-			if (foe != null) for (Building b : new ArrayList<>(foe.buildings)) if (b.distanceTo(hit) <= 3) damageBuilding(b, 45, w.owner());
+			if (foe != null) for (Building b : new ArrayList<>(foe.buildings)) if (b.distanceTo(hit) <= 3) damageBuilding(b, 45 * SUPER_BLD, w.owner());
 		}
 	}
 
@@ -2801,12 +2835,14 @@ public class Match {
 				}
 			}
 			for (Building b : new ArrayList<>(f.buildings)) {
-				if (b.distanceTo(at) <= 6 && f != s.owner()) damageBuilding(b, 900, s.owner());
+				if (b.distanceTo(at) <= 6 && f != s.owner()) damageBuilding(b, 900 * SUPER_BLD, s.owner());
 			}
 		}
 	}
 
 	/** v0.24: the Eclipse tears at buildings and slows what it catches (before, it only put the lights out). */
+	/** Superweapons against buildings: most of the way up with their health (v0.35), so they still bring some down. */
+	private static final float SUPER_BLD = Tune.f("super.bld", 1.5f);
 	public static final boolean ECLIPSE_TEARS = Tune.f("eclipse.new", 1f) > 0;
 	public static final int ECLIPSE_PULSES = (int) Tune.f("eclipse.pulses", 15f), ECLIPSE_PULSE_TICKS = 40;
 	/** Seconds the dark holds. */
@@ -2848,7 +2884,7 @@ public class Match {
 			for (Building b : new ArrayList<>(foe.buildings)) {
 				double d = b.distanceTo(t.at());
 				if (d > ECLIPSE_TEAR_RADIUS) continue;
-				float dmg = ECLIPSE_BUILDING_DAMAGE * (float) (1 - 0.5 * d / ECLIPSE_TEAR_RADIUS);
+				float dmg = ECLIPSE_BUILDING_DAMAGE * SUPER_BLD * (float) (1 - 0.5 * d / ECLIPSE_TEAR_RADIUS);
 				damageBuilding(b, dmg, t.owner());
 				t.owner().razed.merge("ECLIPSE", dmg, Float::sum);
 			}
@@ -2962,34 +2998,52 @@ public class Match {
 				b.attackCooldown--;
 				continue;
 			}
-			Unit target = null;
 			boolean rods = b.type == BuildingType.BRAZIER && b.faction.research.contains(Research.BLAZE_RODS);
-			double best = b.type.attackRange + (rods ? 4 : 0);
-			for (Unit u : b.faction.enemy().units) {
-				if (!u.alive()) continue;
-				double d = b.distanceTo(u.pos());
-				if (d <= best) {
-					best = d;
-					target = u;
-				}
-			}
-			if (target == null) continue;
+			boolean twin = b.type == BuildingType.BONE_SPIRE && b.faction.research.contains(Research.TWIN_SPINES);
+			double reach = b.type.attackRange + (rods ? 4 : 0) + (twin ? 3 : 0);
+			Unit first = towerTarget(b, reach, null);
+			if (first == null) continue;
 			b.attackCooldown = b.type.attackCooldown;
-			Vec3 from = b.top();
-			Vec3 to = target.pos().add(0, target.mob.getBbHeight() * 0.6, 0);
-			Side bs = b.faction.side;
-			Fx.line(level, bs == Side.HEARTH ? ParticleTypes.END_ROD : bs == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL, from, to, 0.7);
-			Fx.sound(level, from, bs == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : bs == Side.NETHER ? SoundEvents.BLAZE_SHOOT : SoundEvents.SKELETON_SHOOT,
-					1.5f, 1.4f);
-			if (bs == Side.NETHER && !territory.isWet(target.pos().x, target.pos().z)) target.mob.igniteForSeconds(3);
-			((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
-			float before = target.mob.getHealth();
-			// tower.level: towers grow with the tech level (0 = not at all, the shipped rule)
-			float grow = 1f + Tune.f("tower.level", 0f) * b.faction.level;
-			target.mob.hurtServer(level, level.damageSources().magic(), (b.type.attackDamage + (rods ? 2 : 0)) * grow);
-			b.faction.dealt.merge("TOWER", Math.max(0, before - target.mob.getHealth()), Float::sum);
-			if (!target.alive() && target.type.cost > 0) b.faction.killValue.merge("TOWER", target.type.cost, Integer::sum);
+			towerShot(b, first, rods);
+			Unit second = twin ? towerTarget(b, reach, first) : null;
+			if (second != null) towerShot(b, second, false);
 		}
+	}
+
+	/** The nearest enemy unit a tower reaches, other than one it has already picked. */
+	private Unit towerTarget(Building b, double reach, Unit not) {
+		Unit target = null;
+		double best = reach;
+		for (Unit u : b.faction.enemy().units) {
+			if (!u.alive() || u == not) continue;
+			double d = b.distanceTo(u.pos());
+			if (d <= best) {
+				best = d;
+				target = u;
+			}
+		}
+		return target;
+	}
+
+	/** Towers hit this much harder with every level (v0.35; they never grew before). */
+	private static final float TOWER_LEVEL = Tune.f("tower.level", 0.25f);
+
+	private void towerShot(Building b, Unit target, boolean rods) {
+		Vec3 from = b.top();
+		Vec3 to = target.pos().add(0, target.mob.getBbHeight() * 0.6, 0);
+		Side bs = b.faction.side;
+		Fx.line(level, bs == Side.HEARTH ? ParticleTypes.END_ROD : bs == Side.NETHER ? ParticleTypes.FLAME : ParticleTypes.SCULK_SOUL, from, to, 0.7);
+		Fx.sound(level, from, bs == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : bs == Side.NETHER ? SoundEvents.BLAZE_SHOOT : SoundEvents.SKELETON_SHOOT,
+				1.5f, 1.4f);
+		if (bs == Side.NETHER && !territory.isWet(target.pos().x, target.pos().z)) target.mob.igniteForSeconds(3);
+		((EntityAccessor) target.mob).lvb$setInvulnerableTime(0);
+		float before = target.mob.getHealth();
+		float grow = 1f + TOWER_LEVEL * b.faction.level;
+		if (b.type == BuildingType.BONE_SPIRE && b.faction.research.contains(Research.BARBED_SPIRES)) grow *= 1.6f;
+		if (b.type == BuildingType.LANTERN_TOWER && b.faction.research.contains(Research.LANTERN_OIL)) grow *= 1.5f;
+		target.mob.hurtServer(level, level.damageSources().magic(), (b.type.attackDamage + (rods ? 2 : 0)) * grow);
+		b.faction.dealt.merge("TOWER", Math.max(0, before - target.mob.getHealth()), Float::sum);
+		if (!target.alive() && target.type.cost > 0) b.faction.killValue.merge("TOWER", target.type.cost, Integer::sum);
 	}
 
 	private final java.util.Map<Integer, Integer> lastShriek = new java.util.HashMap<>();

@@ -44,9 +44,9 @@ public enum UnitType {
 	// ---------------- Blight ----------------
 	RIFT_SEED(Side.BLIGHT, "Rift Seed", () -> EntityTypes.ENDERMITE, null, 0, 0, 120, 0, 0, 0, 0.28, 8, null, Role.DEPLOYER, 0,
 			"Tears open into The Heart. Select it and press Deploy (G)."),
-	ZOMBIE(Side.BLIGHT, "Zombie", () -> EntityTypes.ZOMBIE, null, 50, 5, 32, 4, 2.2, 20, 0.26, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
+	ZOMBIE(Side.BLIGHT, "Zombie", () -> EntityTypes.ZOMBIE, null, 45, 4, 32, 4, 2.2, 20, 0.26, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
 			"Cheap swarm infantry. Weak in daylight off the creep."),
-	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 80, 7, 24, 5.5f, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
+	SKELETON(Side.BLIGHT, "Skeleton", () -> EntityTypes.SKELETON, null, 70, 6, 24, 5.5f, 13, 30, 0.27, 14, BuildingType.GRAVEYARD, Role.FIGHTER, 1,
 			"Archer. Weak in daylight off the creep."),
 	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 220, 12, 60, 5, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
 			"Fast raider. A skeleton archer on a skeleton horse that shoots while riding past: good for picking off Copper Golems and lone towers."),

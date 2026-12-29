@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class StarshardField {
 	public static final int RIPE = 3;
-	public static final int VALUE = 25;
+	public static final int VALUE = (int) Tune.f("crystal", 19f); // 25 until v0.35: everybody drowned in Starshard
 	/** Seconds a Tap needs to drink one ripe cluster sitting on creep. */
 	public static final int DRAIN_SECONDS = 8;
 	/** Seconds a greedy Tap needs per crystal, whatever its stage. */
@@ -169,7 +169,7 @@ public class StarshardField {
 				Fx.line(match.level, ParticleTypes.SCULK_SOUL, Vec3.atCenterOf(c), tap.center().add(0, 2, 0), 1.5);
 			}
 			if (drain[i] >= (greedy ? GREEDY_DRAIN_SECONDS : DRAIN_SECONDS)) {
-				gained += greedy ? stage[i] * 6 : VALUE;
+				gained += greedy ? stage[i] * VALUE / 4 : VALUE;
 				drain[i] = 0;
 				stage[i] = 0;
 				drankAny = true;

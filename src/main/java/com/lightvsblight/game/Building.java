@@ -46,6 +46,8 @@ public class Building {
 	public Vec3 rally;
 	public int charge;
 	public int attackCooldown;
+	/** Graveyard: ticks towards its next free zombie. */
+	public int restlessTicks;
 	public int lastHurtTick = -1000;
 	/** Being repaired for Starshard (any faction), and the part of a Starshard owed so far. */
 	public boolean repairing;
@@ -54,7 +56,7 @@ public class Building {
 	/** What a full repair, from nothing, would cost: 30% of the price (main buildings have none, so 1500 stands in). */
 	public static final float REPAIR_PRICE = 0.3f;
 	/** Health a second, halved for 5 seconds after a hit. An Engineer does 28, for free. */
-	public static final float REPAIR_RATE = Tune.f("repair.rate", 12f);
+	public static final float REPAIR_RATE = Tune.f("repair.rate", 18f);
 
 	public boolean canRepair() {
 		return complete && !destroyed && breachUntil < 0 && type != BuildingType.PORTAL_FRAME && hp < maxHp() - 0.5f;
@@ -80,7 +82,7 @@ public class Building {
 		int h = 0;
 		for (Structures.Placement p : template) h = Math.max(h, p.dy());
 		this.height = h;
-		this.hp = type.maxHp * 0.15f;
+		this.hp = maxHp() * 0.15f;
 	}
 
 	public int minX() { return origin.getX(); }
@@ -124,11 +126,16 @@ public class Building {
 		return new Vec3(x, origin.getY() + 1, z);
 	}
 
+	/** Buildings are this much tougher than their listed health, and gain this share more with every level (v0.35: a middling attack took a whole base). */
+	public static final float TOUGH = Tune.f("bld.tough", 1.7f), TOUGH_LEVEL = Tune.f("bld.level", 0.15f);
+
 	public float maxHp() {
 		if (type.isWall() && faction.side == Side.HEARTH) return Tech.wallHp(type, faction.level);
-		if (type == BuildingType.PORTAL && faction.research.contains(Research.PORTAL_ANCHORS)) return type.maxHp * 1.5f;
-		if (faction.side == Side.HEARTH && faction.research.contains(Research.MASONRY)) return type.maxHp * 1.3f;
-		return type.maxHp;
+		float hp = type.maxHp;
+		if (!type.isWall()) hp *= TOUGH * (1f + TOUGH_LEVEL * faction.level);
+		if (type == BuildingType.PORTAL && faction.research.contains(Research.PORTAL_ANCHORS)) return hp * 1.5f;
+		if (faction.research.contains(Research.MASONRY) || faction.research.contains(Research.BONE_CARAPACE) || faction.research.contains(Research.BLACKSTONE)) hp *= 1.3f;
+		return hp;
 	}
 
 	/** Swap to the faction's current look, a few blocks a tick (called every tick until done). */

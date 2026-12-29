@@ -31,6 +31,12 @@ public class AiCommander {
 	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
 	private final boolean eco, tech, mix, fight, mass;
 
+	/**
+	 * How this AI lays out its base, different every match: 0 = everything packed round the yard, 1 = strung out wide with room
+	 * between the buildings (one superweapon can't take it all), and anything between.
+	 */
+	private final float spread;
+
 	private boolean habit(String name, float shipped) {
 		return difficulty != MatchSettings.Difficulty.EASY && Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
 	}
@@ -89,6 +95,8 @@ public class AiCommander {
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 1f);
 		this.fight = habit("fight", 0f);
+		float s = Tune.f("ai.spread", -1f);
+		this.spread = s >= 0 ? s : random.nextFloat();
 		this.mass = habit("mass", 1f) && !zac && rush <= 0;
 		this.nextWaveCheck = zac ? 20 * 60 : 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
 	}
@@ -793,13 +801,15 @@ public class AiCommander {
 		// the search has to reach the goal: until v0.35 it stopped 60 blocks from home, and every field but the first lies
 		// further out (the Blight put node after node on that edge and never got a second Tap)
 		if (eco && goal != f.basePos) maxR = Math.max(maxR, Math.min(130, Math.hypot(goal.x - home.x, goal.z - home.z) + 8));
+		boolean atHome = goal == f.basePos;
+		double ring = 9 + spread * random.nextDouble() * 24, gap = 1 + spread * 7;
 		List<double[]> candidates = new ArrayList<>();
 		for (int dx = -(int) maxR; dx <= maxR; dx += 2) {
 			for (int dz = -(int) maxR; dz <= maxR; dz += 2) {
 				int cx = (int) Math.floor(home.x) + dx, cz = (int) Math.floor(home.z) + dz;
 				double toGoal = Math.hypot(cx - goal.x, cz - goal.z);
 				double toHome = Math.hypot(cx - home.x, cz - home.z);
-				double score = goal == f.basePos ? toHome + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
+				double score = atHome ? Math.abs(toHome - ring) + crowding(type, cx, cz, gap) + random.nextDouble() * 3 : toGoal + random.nextDouble() * 2;
 				if (homeField != null) score += Math.hypot(cx - homeField.core.getX(), cz - homeField.core.getZ()) * 0.5;
 				if (type == BuildingType.PYLON && !toOpenField) score = -toHome * 0.6 + toGoal * 0.4 + random.nextDouble() * 4; // push the grid outward
 				if (goal == f.basePos && toHome < 7) score += 20; // keep the yard surroundings free
@@ -821,6 +831,15 @@ public class AiCommander {
 			}
 		}
 		return best;
+	}
+
+	/** How far short of the wanted gap a spot leaves the nearest of our own buildings. */
+	private double crowding(BuildingType type, int cx, int cz, double gap) {
+		if (spread < 0.15f) return 0;
+		double nearest = 99;
+		Vec3 p = new Vec3(cx + 0.5, 0, cz + 0.5);
+		for (Building b : f.buildings) if (!b.destroyed && !b.type.isWall() && b.type != BuildingType.PYLON) nearest = Math.min(nearest, b.distanceTo(p) - type.sizeX / 2.0);
+		return Math.max(0, gap - nearest) * 1.5;
 	}
 
 	private boolean creepReaches(StarshardField field) {
