@@ -35,10 +35,12 @@ public class Unit {
 	/** Smite: Militia, Crossbowmen and Iron Golems hit the undead (Zombies, Skeletons, Skeleton Horsemen) this much harder. */
 	public static final float SMITE = Tune.f("smite", 1.5f);
 	/** Iron Golems had the bonus too until v0.35: a stream of them walked over the Blight before it had anything big. */
+	/** Lab knob gold.bite: what piglins' and hoglins' blows do to the undead. */
+	private static final float GOLD_BITE = Tune.f("gold.bite", 1f);
 	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
 	private float smite() {
-		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : 1f;
+		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : type.zombifies() ? GOLD_BITE : 1f;
 	}
 
 	public Mob mob;
