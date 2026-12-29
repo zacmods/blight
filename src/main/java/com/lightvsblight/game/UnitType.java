@@ -175,7 +175,7 @@ public enum UnitType {
 	public double scale() {
 		return switch (this) {
 			case SIEGE_GOLEM -> 2.0;
-			case GIANT -> 0.28; // 12 blocks tall in vanilla: this makes it 3.4, and just under a block wide
+			case GIANT -> Tune.f("giant.scale", 0.245f); // 12 blocks tall in vanilla: this makes it 2.9, and 0.9 wide. At 0.28 it was a hair over a block wide and over 3 tall, and snagged on everything
 			case EMBER_CORE -> 3.2; // magma cubes come at their smallest size: the scale makes them
 			case EMBER_GLUTTON -> 1.8;
 			case MAGMA_CUBE -> 1.9; // under a block wide: bigger cubes wedge between trees
