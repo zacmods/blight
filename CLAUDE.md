@@ -150,8 +150,8 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.35** (Dec 29 2026): Zac's and his son's play of v0.34: smoother camera for the guest, a far smarter AI with four difficulty levels, a stronger Blight,
-  14 more upgrades, tougher buildings, slower money. Jar: run 52453984774 (`shardfall-0.35.0.jar`).
+- **Version v0.36** (Dec 29 2026, overnight from AI games; Zac had no time to play v0.35): Giants, Endermen and big units at gaps walk properly, harvesters flee to a safe Depot, Gilded +7% income.
+  v0.35 (same day) was the big one: guest's camera, smarter AI with four difficulty levels, stronger Blight, 14 upgrades, tougher buildings, slower money, no bamboo. Jar: run 52479688873 (`shardfall-0.36.0.jar`).
   Ask: is Normal / Hard about right for him (the AI's income: 60% / 80% / Expert 100%); does the Blight survive an early rush now; do games last long enough; is 10,000+ in the bank gone?
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
@@ -159,7 +159,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 142 after v0.35; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 143 after v0.36; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -511,8 +511,16 @@ v0.35 came from an AI that played the Hearth badly. `X.in` knobs multiply an inc
 setting, and huge mushrooms unless it's Natural. The survey took a stand for a cliff (93% walkable, 99% after). Test with `map.bamboo=1` (lab, full games, screenshots have a `tune` input). What still stops units in a jungle:
 pits and ledges. Also fixed there: a unit a hair over the map's edge was ordered back every tick and never moved.
 Self-tests 5 of 6 on the shipped build (6 of 6 on the one before; only the map-edge fix and screenshots changed): seed 7 (1), three Hoglins on a slope opened a 2-wide gap in a wall and then stood beside it
-(`goal=-`, `noPath=3`) for the rest of the minute. Not chased; look at `Unit.atBreach` and the "close enough" rule if Zac sees big units stop at a gap. A clear picture of the Giant is still missing (it stood under a tree).
-Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set beside The Heart at 235 s.
+(`goal=-`, `noPath=3`) for the rest of the minute. Not chased; look at `Unit.atBreach` and the "close enough" rule if Zac sees big units stop at a gap. (Fixed in v0.36.)
+Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set by The Heart at 235 s.
+
+v0.36 (Dec 29 2026, AI games only, ~2,000). v0.35's own numbers first, pooled over 609 games (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 47/59/59, a game 23-52 minutes, median 34; the AI holds ~270 Starshard on average.
+(1) **Giant** stopped 100-460 times a game: at scale 0.28 it was 1.008 wide (the pathfinder then wants 2 blocks, `Unit.wide()` said 1) and 3.4 tall. 0.245 = 0.88 x 2.9: stops down two thirds, win rates unchanged. New big units:
+keep the width under 1.0 or over 1.1. (2) **Enderman**: vanilla `teleport()` fires in daylight and on any hit without a living attacker (our towers do magic damage), up to 64 blocks: `EndermanMixin` returns false in the arena. The class is
+`monster.Enderman` in 26.3, not EnderMan. (3) `walk.stall`: a partial path that ends where the unit stands counted as a way, so it stood there forever (the Hoglins at the gap; `fight()` never calls `unstuck`). (4) `flee.safe`: harvesters ran to the
+nearest Depot, the one being raided; now to `Match.safeDepot`. Hearth-Gilded went to ~72% with it, so `GILDED_YIELD` 1.4 -> 1.5 (1.55: 62/53/35, 1.7: 48/35/32). (5) Tried, off: `smart.wary` (harvesters keep away from soldiers: half as many die, but
+the Hearth won 20% against 44%: hiding costs more than golems do), `smart.post`, `mass.near` 90. So golem losses are NOT why the Hearth fades late; that is still open (24% of Hearth-Blight games over 35 minutes).
+Final check, seeds 689-692, both starts, ~96 a pairing (+-10): 55/59/45. Stops a game 386 -> 309. Self-tests 6 of 6, both two-player tests pass. Seeds used so far: up to 692. Pictures: scene 13a shows the Giant beside a Zombie by day.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
