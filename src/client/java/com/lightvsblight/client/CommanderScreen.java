@@ -1057,7 +1057,7 @@ public class CommanderScreen extends Screen {
 				color = ownerColor(s.owner());
 				status = ClientMatch.mine(s.owner()) ? "yours" : "enemy";
 				if (s.kind() == 2 && ClientMatch.mine(s.owner())) {
-					String animal = com.lightvsblight.game.Sites.denAnimal(ClientMatch.side).label;
+					String animal = com.lightvsblight.game.Sites.denAnimal(ClientMatch.side).displayName;
 					status = s.guards() == 0 ? "yours (" + com.lightvsblight.game.Sites.denMax(ClientMatch.side) + " alive, no room for more)" : "yours, next " + animal + " in " + s.guards() + "s";
 				}
 				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
@@ -1113,7 +1113,7 @@ public class CommanderScreen extends Screen {
 	}
 
 	private static String denText(Side side) {
-		return "the " + side.displayName + " a " + com.lightvsblight.game.Sites.denAnimal(side).label + " every " + com.lightvsblight.game.Sites.time(com.lightvsblight.game.Sites.denSeconds(side))
+		return "the " + side.displayName + " a " + com.lightvsblight.game.Sites.denAnimal(side).displayName + " every " + com.lightvsblight.game.Sites.time(com.lightvsblight.game.Sites.denSeconds(side))
 				+ " (up to " + com.lightvsblight.game.Sites.denMax(side) + " alive)";
 	}
 

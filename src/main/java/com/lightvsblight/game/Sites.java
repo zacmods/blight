@@ -668,7 +668,7 @@ public class Sites {
 				UnitType t = denAnimal(side);
 				Fx.burst(level, side == Side.HEARTH ? ParticleTypes.HEART : side == Side.BLIGHT ? ParticleTypes.SCULK_SOUL : ParticleTypes.FLAME, s.pos().add(0, 1, -2), 20, 2, 0.05);
 				Fx.sound(level, s.pos(), side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : side == Side.BLIGHT ? SoundEvents.SPIDER_AMBIENT : SoundEvents.HOGLIN_ANGRY, 2.5f, 0.8f);
-				match.announce(f, "Beast Den taken: it gives us a " + t.label + " every " + time(denSeconds(side)) + ", up to " + denMax(side) + " at a time", "entity.player.levelup");
+				match.announce(f, "Beast Den taken: it gives us a " + t.displayName + " every " + time(denSeconds(side)) + ", up to " + denMax(side) + " at a time", "entity.player.levelup");
 				if (enemy != null) match.announce(enemy, before == enemy.side ? "We've lost a Beast Den: it works for the enemy now" : "The enemy has taken a Beast Den", "");
 			}
 		}

@@ -649,7 +649,7 @@ public final class MatchManager {
 
 	private static void checkDen(Sites.Site den, Side side, boolean animals) {
 		if (den == null) return;
-		String made = den.volunteers.stream().map(u -> u.type.label).toList().toString();
+		String made = den.volunteers.stream().map(u -> u.type.displayName).toList().toString();
 		LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} for {}: owner={} progress={} animals={}", den.index, side, den.owner, den.progress, made);
 		if (den.owner != side) unitProblems.add(side + " units holding a den didn't take it");
 		else if (animals && den.volunteers.stream().noneMatch(u -> u.type == Sites.denAnimal(side))) unitProblems.add("the den " + side + " holds made none of its animals");
