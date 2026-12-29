@@ -1260,7 +1260,8 @@ public class CommanderScreen extends Screen {
 			int c = s.owner() < 0 ? (s.kind() == 1 && (s.flags() & MatchView.SiteEntry.RUINED) != 0 ? 0xFF505050
 					: s.kind() == 1 && (s.flags() & MatchView.SiteEntry.HOSTILE) != 0 ? 0xFF903020 : 0xFFE0E0E0) : ownerColor(s.owner());
 			if (s.kind() == 2) {
-				if (s.guards() > 0 || s.owner() >= 0) g.fill(sx - 1, sz - 1, sx + 2, sz + 2, s.owner() >= 0 ? c : 0xFF8A6A48);
+				g.fill(sx - 2, sz - 2, sx + 3, sz + 3, 0xFF000000); // dens: a smaller square, brown until someone holds it
+				g.fill(sx - 1, sz - 1, sx + 2, sz + 2, s.owner() >= 0 ? c : 0xFFC08A50);
 			} else {
 				g.fill(sx - 3, sz - 3, sx + 4, sz + 4, 0xFF000000);
 				g.fill(sx - 2, sz - 2, sx + 3, sz + 3, c);

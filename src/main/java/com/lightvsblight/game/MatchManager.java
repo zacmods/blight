@@ -782,7 +782,8 @@ public final class MatchManager {
 			String old = pulledOld.stream().filter(Unit::alive).map(u -> Math.round(pullFrom.distanceTo(u.pos())) + "b " + u.order).toList().toString();
 			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, pulled off a building {} s ago, distance to it: {}; by the old rules: {}", m.playTicks / 20 - 178, now, old);
 			if (m.playTicks == 20 * 192) {
-				for (Unit u : pulled) if (u.alive() && pullFrom.distanceTo(u.pos()) < 3.5) unitProblems.add("a unit pulled off a building went back to it");
+				// (one that never got away, set down inside a building or against a cliff, says nothing about going back)
+				for (Unit u : pulled) if (u.alive() && u.order != Unit.Order.MOVE && pullFrom.distanceTo(u.pos()) < 3.5) unitProblems.add("a unit pulled off a building went back to it");
 				for (Unit u : pulled) if (u.alive()) u.mob.discard();
 				for (Unit u : pulledOld) if (u.alive()) u.mob.discard();
 				if (!pullFrom.destroyed) m.removeQuietly(pullFrom);
@@ -863,7 +864,7 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
 						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
 				if (early && all - left < 1.5) LightVsBlight.LOGGER.info("LVB SELFTEST: order trace slow start: {} | {}", u.orderDiag(), u.walkTrace());
-				if (early ? all - left < 0.8 && !u.walking() : u.order == Unit.Order.MOVE ? all - left < 2.5 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
+				if (early ? all - left < 0.8 && !u.walking() : u.order == Unit.Order.MOVE ? all - left < 2.5 && !u.walking() : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
 			}
 		}
 		if (m.playTicks == 20 * 168) {

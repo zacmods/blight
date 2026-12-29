@@ -486,6 +486,10 @@ public class Sites {
 
 	private void tickSite(Site s) {
 		s.guards.removeIf(u -> !u.alive() || u.faction != match.neutral);
+		if (MatchManager.DIAG && s.kind == Kind.DEN) for (Unit u : s.volunteers) if (!u.alive()) {
+			LightVsBlight.LOGGER.info("LVB AI: den {} lost its {} {} blocks away ({}): {} by {}, order {}", s.index, u.type, Math.round(s.distanceTo(u.pos())), u.mob.getRemovalReason(),
+					u.mob.getLastDamageSource() == null ? "no damage" : u.mob.getLastDamageSource().getMsgId(), u.lastAttacker == null ? "nobody" : u.lastAttacker.type, u.order);
+		}
 		s.volunteers.removeIf(u -> !u.alive());
 		if (s.kind == Kind.OUTPOST && !s.cleared && s.guards.isEmpty()) {
 			s.cleared = true;
