@@ -101,6 +101,7 @@ public final class ClientShots {
 			return false;
 		}, 40));
 		SCENES.add(new Scene(280, "13b_blight_final", (mc, v) -> base(v, false, 36, 0), 40));
+		SCENES.add(new Scene(283, "13c_enemy_base_again", (mc, v) -> base(v, false, 28, 0), 30));
 		SCENES.add(new Scene(285, "14_final_battle", (mc, v) -> battle(mc, v, 24), 40));
 		SCENES.add(new Scene(292, "15_options_panel", (mc, v) -> {
 			CommanderScreen.optionsOpen = true;

@@ -291,6 +291,16 @@ public final class MatchManager {
 			}
 			Lobby.tick(server);
 			if (current == null) return;
+			if (AUTOPILOT && current.playTicks == 20 * 277) {
+				Faction n = current.faction(Side.NETHER);
+				if (n != null && n.enemy() != null && n.enemy().basePos != null) current.showWither(n, n.enemy().basePos);
+			}
+			if (AUTOPILOT && current.playTicks == 20 * 60) {
+				// talked to an outpost, so the Units tab shows the bands
+				for (Faction t : current.factions()) for (Sites.Site s : current.sites.list) {
+					if (t.side != Side.BLIGHT && s.kind == Sites.Kind.OUTPOST) current.sites.forceContact(s, t.side);
+				}
+			}
 			if (AUTOPILOT && current.playTicks == 20 * 235) {
 				// something new to look at: a Giant beside the Blight's yard, whatever the AI built by then
 				Faction b = current.faction(Side.BLIGHT);

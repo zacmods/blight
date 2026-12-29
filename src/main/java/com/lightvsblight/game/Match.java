@@ -2845,6 +2845,11 @@ public class Match {
 
 	private final List<WitherRaid> withers = new ArrayList<>();
 
+	/** Screenshot runs only. */
+	void showWither(Faction f, Vec3 at) {
+		startWither(f, at);
+	}
+
 	private void startWither(Faction f, Vec3 at) {
 		Mob boss = EntityTypes.WITHER.create(level, EntitySpawnReason.TRIGGERED);
 		if (boss != null) {
