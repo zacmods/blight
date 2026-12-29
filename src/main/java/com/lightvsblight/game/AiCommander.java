@@ -29,7 +29,7 @@ public class AiCommander {
 	 */
 	private final boolean zac;
 	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
-	private final boolean eco, tech, mix, fight;
+	private final boolean eco, tech, mix, fight, mass;
 
 	private boolean habit(String name, float shipped) {
 		return difficulty != MatchSettings.Difficulty.EASY && Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
@@ -89,6 +89,7 @@ public class AiCommander {
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 0f);
 		this.fight = habit("fight", 0f);
+		this.mass = habit("mass", 0f) && !zac && rush <= 0;
 		this.nextWaveCheck = zac ? 20 * 60 : 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
 	}
 
@@ -938,6 +939,7 @@ public class AiCommander {
 		int reserve = 0;
 		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
 		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f(f.side.name() + ".ai.army", Tune.f("ai.army", 0f)) * match.playTicks / 1200f));
+		if (mass) wantArmy = Math.max(wantArmy, Math.min(40, 4 + (int) (Tune.f("mass.army", 1.2f) * match.playTicks / 1200)));
 		if (rushing() && f.buildings.size() >= 5) wantArmy = 30;
 		if (zac && match.playTicks < 20 * 900) {
 			// five soldiers to hold the door, everything else goes into the way to Iron Golems, and then into those
@@ -1262,6 +1264,14 @@ public class AiCommander {
 			double mine = worth(home), foe = t == null ? 0 : strengthAt(f.enemy(), t, 40);
 			if (goodTime && mine > 700 && mine > foe * 1.3) go = true;
 			else if (go && mine < foe * 0.7 && worth(home) < 4000) go = false;
+		}
+		if (mass && f.enemy().basePos != null) {
+			// one army that can win instead of a handful of units every minute
+			Vec3 t = pickTarget();
+			double mine = worth(home), foe = t == null ? 0 : strengthAt(f.enemy(), t, 40), minutes = match.playTicks / 1200.0;
+			double need = Math.max(Math.min(6000, Tune.f("mass.base", 500f) + Tune.f("mass.rise", 170f) * minutes), foe * 1.2);
+			go = mine >= (goodTime ? need : need * 1.5)
+					|| goodTime && match.playTicks - lastWaveAt > 20 * 300 && mine >= Math.max(700, foe * 0.9);
 		}
 		if (!go && goodTime && PRESS_MINUTES > 0 && wave >= 2 && home.size() >= 6 && match.playTicks - lastWaveAt >= 1200 * PRESS_MINUTES) {
 			// clearly the stronger army and no attack for minutes: go now. (The head count above grows with every wave while
