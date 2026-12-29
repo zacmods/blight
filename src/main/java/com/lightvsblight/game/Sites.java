@@ -129,6 +129,8 @@ public class Sites {
 		/** The units a village or den has given its holder and that are still alive. */
 		public final List<Unit> volunteers = new ArrayList<>();
 		public int nextVolunteerTick;
+		/** Den: animals made since it last changed hands (self-test). */
+		public int made;
 		/** Outpost: all guards are gone. */
 		public boolean cleared;
 		final List<Mob> decor = new ArrayList<>();
@@ -587,6 +589,7 @@ public class Sites {
 		s.volunteers.add(u);
 		u.anchor = s.pos().add(r.nextDouble() * 5 - 2.5, 0, r.nextDouble() * 3);
 		animals.merge(owner.side, 1, Integer::sum);
+		s.made++;
 		Fx.burst(match.level, ParticleTypes.POOF, u.pos().add(0, 0.6, 0), 12, 0.5, 0.03);
 		Fx.sound(match.level, u.pos(), owner.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME
 				: owner.side == Side.BLIGHT ? SoundEvents.SPIDER_AMBIENT : SoundEvents.HOGLIN_AMBIENT, 1.5f, 0.9f);
@@ -618,6 +621,7 @@ public class Sites {
 		s.capturing = null;
 		s.progress = 0;
 		captures++;
+		s.made = 0;
 		s.volunteers.clear(); // the last holder keeps the units it was given; they don't count against the new one
 		match.event(side + " took a " + s.kind + (before != null ? " from " + before : ""));
 		Faction f = match.faction(side), enemy = f.enemy();
