@@ -110,7 +110,7 @@ public class Sites {
 
 	/** How many of a den's animals can be alive at once. */
 	public static int denMax(Side side) {
-		return side == Side.NETHER ? 2 : 3;
+		return (int) Tune.f(side + ".denmax", side == Side.NETHER ? 2 : 3);
 	}
 
 	public static final class Site {

@@ -88,6 +88,8 @@ public final class ClientShots {
 		}, 40));
 		SCENES.add(new Scene(258, "12x_village_late", (mc, v) -> site(v, 0, 1, 30), 50));
 		SCENES.add(new Scene(266, "12y_outpost_late", (mc, v) -> site(v, 1, 1, 32), 50));
+		SCENES.add(new Scene(270, "12z_beast_den_a", (mc, v) -> site(v, 2, 0, 20), 40));
+		SCENES.add(new Scene(273, "12z_beast_den_b", (mc, v) -> site(v, 2, 1, 20), 40));
 		SCENES.add(new Scene(275, "13_final_base", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(278, "13a_giant", (mc, v) -> {
 			for (MatchView.UnitEntry u : v.units) {
