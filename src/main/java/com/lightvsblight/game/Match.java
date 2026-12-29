@@ -3035,7 +3035,7 @@ public class Match {
 	}
 
 	/** The Heart's own Starshard a second, whatever the creep: it carries the Blight through its first minutes and hardly counts later (v0.35). */
-	public static final float HEART_INCOME = Tune.f("heart.flow", 2.5f);
+	public static final float HEART_INCOME = Tune.f("heart.flow", 3f);
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);
