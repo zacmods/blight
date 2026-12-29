@@ -84,7 +84,7 @@ public class Match {
 	 * What a Tap gets for a crystal, as a share of what a harvester brings home for it. Its roots reach nearly the whole
 	 * field since v0.28 (they used to reach about two fifths of it, at full pay).
 	 */
-	public static final float TAP_PAY = Tune.f("taps.pay", 0.66f);
+	public static final float TAP_PAY = Tune.f("taps.pay", 0.55f);
 
 	/** The field a Tap is rooted in, or null. */
 	public StarshardField tapField(Building b) {
@@ -2886,7 +2886,7 @@ public class Match {
 	}
 
 	/** The Heart's own Starshard a second, whatever the creep: it carries the Blight through its first minutes and hardly counts later (v0.35). */
-	public static final float HEART_INCOME = Tune.f("heart.flow", 0f);
+	public static final float HEART_INCOME = Tune.f("heart.flow", 2f);
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);

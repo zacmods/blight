@@ -16,7 +16,7 @@ public enum UnitType {
 	// ---------------- Hearth ----------------
 	CARAVAN(Side.HEARTH, "Llama Caravan", () -> EntityTypes.LLAMA, null, 0, 0, 120, 0, 0, 0, 0.26, 8, null, Role.DEPLOYER, 0,
 			"Unpacks into a Town Hall. Select it and press Deploy (G)."),
-	COPPER_GOLEM(Side.HEARTH, "Copper Golem", () -> EntityTypes.COPPER_GOLEM, null, 150, 12, 70, 0, 0, 0, 0.30, 8, BuildingType.TOWN_HALL, Role.HARVESTER, 1,
+	COPPER_GOLEM(Side.HEARTH, "Copper Golem", () -> EntityTypes.COPPER_GOLEM, null, 200, 12, 70, 0, 0, 0, 0.30, 8, BuildingType.TOWN_HALL, Role.HARVESTER, 1,
 			"Harvester. Picks ripe Starshard and carries it to a Depot."),
 	MILITIA(Side.HEARTH, "Militia", () -> EntityTypes.VILLAGER, VillagerProfession.WEAPONSMITH, 100, 8, 45, 5, 2.4, 20, 0.30, 12, BuildingType.MILITIA_HALL, Role.FIGHTER, 1,
 			"Spear infantry. Cheap and sturdy. Hits the undead and cavalry 50% harder."),

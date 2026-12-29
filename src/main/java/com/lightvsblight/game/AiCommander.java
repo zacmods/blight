@@ -87,9 +87,9 @@ public class AiCommander {
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
 		this.eco = habit("eco", 1f) || zac;
 		this.tech = habit("tech", 0f) || zac;
-		this.mix = habit("mix", 0f);
+		this.mix = habit("mix", 1f);
 		this.fight = habit("fight", 0f);
-		this.mass = habit("mass", 0f) && !zac && rush <= 0;
+		this.mass = habit("mass", 1f) && !zac && rush <= 0;
 		this.nextWaveCheck = zac ? 20 * 60 : 20 * (rush > 0 ? rush : difficulty.firstWaveSeconds);
 	}
 
