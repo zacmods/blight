@@ -771,9 +771,19 @@ public final class MatchManager {
 				double all = Math.hypot(orderTo.x - from.x, orderTo.z - from.z), left = Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z);
 				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
 						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
-				if (early ? all - left < 0.8 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
+				if (early ? all - left < 0.8 : u.order == Unit.Order.MOVE ? all - left < 6 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
 			}
-			if (!early) {
+		}
+		if (m.playTicks == 20 * 168) {
+			int there = 0, alive = 0;
+			for (Unit u : orderSquad) {
+				if (!u.alive()) continue;
+				alive++;
+				if (Math.hypot(orderTo.x - u.pos().x, orderTo.z - u.pos().z) < 9) there++;
+			}
+			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, 16 s after the order {} of {} still at the new spot", there, alive);
+			if (alive > 0 && there == 0) unitProblems.add("units ordered out of a fight went back to it");
+			{
 				for (Unit u : orderSquad) if (u.alive()) u.mob.discard();
 				for (Unit u : orderFoes) if (u.alive()) u.mob.discard();
 			}
@@ -1000,7 +1010,7 @@ public final class MatchManager {
 						cells++;
 						if (m.territory.isRack((int) Math.floor(b.rally.x) + dx, (int) Math.floor(b.rally.z) + dz)) rack++;
 					}
-				LightVsBlight.LOGGER.info("LVB SELFTEST: apron check, {} of {} blocks where {} units gather are netherrack", rack, cells, b.type);
+				LightVsBlight.LOGGER.info("LVB SELFTEST: apron check, {} of {} blocks where {} units gather are netherrack (ground radius {})", rack, cells, b.type, Math.round(m.territory.sourceRadius(b)));
 			}
 		}
 		if (m.playTicks == 20 * (135 + 90 + 10) && zombifyTest != null) { // 90: the Rackwalkers research may be in

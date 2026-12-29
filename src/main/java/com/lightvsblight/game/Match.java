@@ -1860,6 +1860,31 @@ public class Match {
 		return best;
 	}
 
+	/**
+	 * The enemy wall block to break to make a gap near p wider: one right beside the gap. Big units used to take whatever
+	 * block stood nearest to each of them, and a ring of walls ended up with three holes that none of them fitted through.
+	 */
+	public Building wallBesideGap(Faction f, Vec3 p, double radius) {
+		if (f.enemy() == null || walk == null) return null;
+		double[] gap = null;
+		double bestD = radius;
+		for (double[] g : walk.gaps) {
+			double d = Math.hypot(g[0] - p.x, g[1] - p.z);
+			if (d < bestD - 0.01) {
+				bestD = d;
+				gap = g;
+			}
+		}
+		if (gap == null) return null;
+		Building best = null;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed || !b.type.isWall()) continue;
+			double d = b.distanceTo(new Vec3(gap[0], 0, gap[1]));
+			if (d <= 0.6 && (best == null || b.hp < best.hp)) best = b;
+		}
+		return best;
+	}
+
 	/** The most battered wall block close to this one (or itself), so a squad opens one gap instead of scratching at five. */
 	public Building weakestWallNear(Faction f, Building wall, double radius) {
 		if (!wall.type.isWall() || f.enemy() == null) return wall;

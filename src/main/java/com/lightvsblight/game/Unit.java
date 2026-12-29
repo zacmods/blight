@@ -608,6 +608,9 @@ public class Unit {
 				&& type.role != UnitType.Role.HARVESTER && (order == Order.ATTACK_MOVE || order == Order.ATTACK || order == Order.IDLE);
 	}
 
+	/** Lab knob walls.widen: 0 = big units break the block nearest to them, not the one beside the gap (before v0.37). */
+	private static final boolean GAP_WIDEN = Tune.f("walls.widen", 1f) > 0;
+
 	private void breakThrough(Building b) {
 		inTheWay = b;
 		inTheWayUntil = match.tick + 20 * 25;
@@ -635,7 +638,11 @@ public class Unit {
 		if (near == null || !match.walk.takeRouteBudget()) return null;
 		java.util.List<int[]> way = match.walk.route((int) Math.floor(pos().x), (int) Math.floor(pos().z), (int) Math.floor(to.x), (int) Math.floor(to.z), 10,
 				false, faction.side, true);
-		if (way != null && match.walk.breach == null) return wide() ? near : null; // an opening: only the big ones may need it wider
+		if (way != null && match.walk.breach == null) { // an opening: only the big ones may need it wider
+			if (!wide()) return null;
+			Building beside = GAP_WIDEN ? match.wallBesideGap(faction, pos(), 9) : null;
+			return beside != null ? beside : near;
+		}
 		if (match.walk.breach != null) {
 			Building at = match.buildingAt(match.walk.breach[0], match.walk.breach[1]);
 			if (at != null && at.distanceTo(pos()) <= range() + 3) return at;
@@ -1368,15 +1375,13 @@ public class Unit {
 		lastLeg = leg;
 		boolean found = mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0);
 		if (MatchManager.DIAG) traceWalk(here, leg, found);
-		net.minecraft.world.level.pathfinder.Path got = mob.getNavigation().getPath();
-		if (WALK_STALL && found && got != null && !got.canReach() && got.getEndNode() != null && here.distanceTo(new Vec3(leg.x, here.y, leg.z)) > 2.5
-				&& Math.hypot(got.getEndNode().x + mob.getBbWidth() / 2 - here.x, got.getEndNode().z + mob.getBbWidth() / 2 - here.z) < 1.5) {
-			found = false; // "as close as you can get" is where we stand: that's no way at all, and used to count as one forever
-		}
+		// "as close as you can get" is where we stand: that's no way at all, and used to count as one forever
+		if (WALK_STALL && found && endsHere(here, leg)) found = false;
 		if (!found) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
-			if (noPathStreak > 2 || !mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)) {
+			if (noPathStreak > 2 || !mob.getNavigation().moveTo(half.x, match.surfaceY((int) Math.floor(half.x), (int) Math.floor(half.z)), half.z, 1.0)
+					|| WALK_STALL && endsHere(here, leg)) {
 				// The pathfinder found nothing at all (big mobs in tight spots): just walk straight at it.
 				noPathCount++;
 				routeAim = 0;
@@ -1394,6 +1399,13 @@ public class Unit {
 		net.minecraft.world.level.pathfinder.Path way = mob.getNavigation().getPath();
 		if (way != null && !way.canReach()) routeAim = 0; // no way to that one: choose again
 		if (WALK_AIR && noPathStreak > 0 && way != null && way.getNodeCount() > 2) noPathStreak = 0;
+	}
+
+	/** The path just found gets us no closer to {@code leg} than we are. */
+	private boolean endsHere(Vec3 here, Vec3 leg) {
+		net.minecraft.world.level.pathfinder.Path got = mob.getNavigation().getPath();
+		return got != null && !got.canReach() && got.getEndNode() != null && here.distanceTo(new Vec3(leg.x, here.y, leg.z)) > 2.5
+				&& Math.hypot(got.getEndNode().x + mob.getBbWidth() / 2 - here.x, got.getEndNode().z + mob.getBbWidth() / 2 - here.z) < 1.5;
 	}
 
 	/** Lab knob walk.air: 0 = searches in mid-air count as failures (before v0.29). */

@@ -148,6 +148,8 @@ public class WalkMap {
 	private final byte[] gate;
 	/** Goes up whenever a wall or gate comes down: walks that had to go through a wall are worked out again. */
 	public int openings;
+	/** Where walls have fallen, the latest first. */
+	public final java.util.ArrayDeque<double[]> gaps = new java.util.ArrayDeque<>();
 
 	/** A building went up: planned walks go around it from now on. */
 	public void addBuilding(Building b) {
@@ -159,7 +161,11 @@ public class WalkMap {
 	public void removeBuilding(Building b) {
 		if (b.type != BuildingType.GATE) mark(b, -1);
 		else if (match.inArena(b.minX(), b.minZ())) gate[idx(b.minX(), b.minZ())] = 0;
-		if (b.type.isWall()) openings++;
+		if (b.type.isWall()) {
+			openings++;
+			gaps.addFirst(new double[]{b.centerX(), b.centerZ()});
+			if (gaps.size() > 60) gaps.removeLast();
+		}
 		if (mainComp < 0) return;
 		for (int x = b.minX(); x <= b.maxX(); x++) {
 			for (int z = b.minZ(); z <= b.maxZ(); z++) {

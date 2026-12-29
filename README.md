@@ -1,4 +1,4 @@
-# Shardfall (v0.36)
+# Shardfall (v0.37)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -12,7 +12,7 @@ Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod jar ends up in `build/libs/shardfall-0.36.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+The mod jar ends up in `build/libs/shardfall-0.37.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
 
 To test straight from the dev environment: `./gradlew runClient`.
 
@@ -76,6 +76,9 @@ Both players need the same version of Shardfall (and Fabric API), and a Minecraf
 | P | Pause / resume the match |
 | - and = | Slower / faster game speed, a quarter step at a time |
 
+A move order is obeyed at once, even in the middle of a fight (v0.37), and units pulled back that way hold their new spot: they hit what comes
+close, and only go after the enemy again when hurt there or once none has been in sight for five seconds. Use Attack-move (F) to send them back in.
+
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
 
@@ -97,7 +100,7 @@ your last setup is remembered.
 
 | AI difficulty | Easy | Normal | Hard | Expert |
 | --- | --- | --- | --- | --- |
-| AI income, compared with yours | Blight 70%, Gilded 60%, Hearth 50% | 60% | 80% | the same |
+| AI income, compared with yours | Blight 70%, Gilded 60%, Hearth 50% | 70% | 85% | the same |
 | AI build, train and research speed | 25% slower | as yours | as yours | as yours |
 | First attack | after 8 minutes | after 5 minutes | after 4 minutes | after 3.5 minutes |
 | How it attacks | small waves (5, +2 each time, at most 14), every 2 minutes | saves up one army and goes when it's worth more than yours | the same, bigger | the same, bigger |
@@ -129,7 +132,7 @@ on purpose: taking ground takes boots).
 | --- | --- | --- |
 | Village | Recruit it: +1 Starshard a second, light that stops the creep, and up to 3 Militia volunteers who defend it | Infect it: +1 Starshard a second, and up to 3 zombies rise there to defend it |
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
-| Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 300, 2 Vindicators 350, a Ravager 700), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+500) |
+| Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+500) |
 | Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
 | Wolf den | Hold it for about 6 seconds to tame its 3 wolves | Wolves hunt the undead: kill them for the bounty |
 
@@ -148,7 +151,7 @@ under your Starshard.
 | Hearth Stone | Militia Hall | 600, 45 s | Stables, Lantern Tower, Golem Forge; Clerics, Lancers, Snow Golems | +15% health, +10% damage |
 | Hearth Iron | Golem Forge | 1200, 60 s | Ghast Dock; Iron and Siege Golems, Camel Riders | +30%, +20% |
 | Hearth Redstone | Ghast Dock or Stables | 2000, 90 s | Redstone Engine, Beacon Lance | +45%, +30% |
-| Blight Caves | Brood Nest | 900, 60 s | Web Nest, Coven (Witches, Endermen, Phantoms); Skeleton Horsemen, Giants; Storm Call | +22%, +15% |
+| Blight Caves | Brood Nest | 900, 60 s | Web Nest, Coven (Witches, Endermen, Phantoms); Skeleton Horsemen, Giants (after an upgrade); Storm Call | +22%, +15% |
 | Blight Deep Dark | Coven | 2000, 90 s | Deep Shrieker (Warden), Eclipse Altar | +44%, +30% |
 
 Units you already have get the bonus too, and show it: Lancers get barding, wolves armour, undead chainmail then iron.
@@ -156,7 +159,7 @@ The base is rebuilt in the new materials (wood, stone, iron, redstone and copper
 walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 
 - **Camel Rider** (Hearth, Stables, Iron): heavy cavalry. A crossbowman shoots from the back; up close the front rider's spear joins in.
-- **Giant** (Blight, Graveyard, Caves, v0.35): the horde's heavy, a towering zombie with 215 health for 400 Starshard. It stands up to Iron Golems and cavalry; spears and bolts hurt it like any undead.
+- **Giant** (Blight, Graveyard, Caves and the Raise Giants upgrade): the horde's heavy, a towering zombie with 185 health for 475 Starshard. The Blight starts with one. It stands up to Iron Golems and cavalry; spears and bolts hurt it like any undead.
 - **Skeleton Horseman** (Blight, Graveyard, Caves): fast mounted archer that shoots on the move.
 - **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
 - **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
@@ -164,7 +167,8 @@ walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 ### The Gilded (v0.16, first pass)
 
 The third side. Its Ember Core deploys into the **Great Portal**, which hurls fire at enemies within 15 blocks; **netherrack** spreads from it and from **Portals**,
-and every Gilded building must stand on netherrack. Gilded units heal and speed up on it, and enemies are slowed on it.
+and every other Gilded building must touch netherrack and then spreads its own around itself (Bastions and Hoglin Pens also out in front, where their
+units gather). Gilded units heal and speed up on it, and enemies are slowed on it.
 
 - **Economy:** Ember Gluttons (magma cubes that swallow crystals whole, 5 a trip like a golem) bring Starshard home
   to the Great Portal or a Bastion Vault. They never turn zombified. Gilded units walk around water rather than
@@ -190,7 +194,7 @@ and every Gilded building must stand on netherrack. Gilded units heal and speed 
   enemy can smash it. The first is ready 2 minutes after you reach the Fortress, then one every 6 minutes.
 - **Levels** at the Great Portal: Wastes, Fortress (800, needs a Bastion: Blazes, Wither Skeletons, Brutes), Soul Valley
   (1800, needs a Nether Fortress: Ghasts, the Wither Altar).
-- **Superweapon:** the Wither Altar calls the Wither down on a target: 20 seconds of withering skulls over a wide circle.
+- **Superweapon:** the Wither Altar calls the Wither down on a target: 20 seconds of withering skulls, while it roams over a wide circle.
 
 | Building | Makes or does |
 | --- | --- |
@@ -259,7 +263,7 @@ on top of the level's own bonus.
 | Side | Research (where, level) |
 | --- | --- |
 | Hearth | Night Watch (Militia Hall); Copper Carts (Depot, Stone), Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns, Lantern Oil (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron), Tempered Plates (Golem Forge, Iron); Repeaters, Observers (Town Hall, Redstone) |
-| Blight | Iron Helms, Grave Tide (Graveyard), Barbed Spires (Bone Spire), Bloodrush (Brood Nest), Greedy Roots (Tap), Creeping Rot (Heart); Bone Bows, Rotten Hide (Graveyard, Caves), Twin Spines (Bone Spire, Caves), Venom, Volatile Hearts (Brood Nest, Caves), Bone Carapace, Hungering Dark (Heart, Caves); Grave Lords (Graveyard, Deep Dark), Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark) |
+| Blight | Iron Helms, Grave Tide (Graveyard), Barbed Spires (Bone Spire), Bloodrush (Brood Nest), Greedy Roots (Tap), Creeping Rot (Heart); Raise Giants, Bone Bows, Rotten Hide (Graveyard, Caves), Twin Spines (Bone Spire, Caves), Venom, Volatile Hearts (Brood Nest, Caves), Bone Carapace, Hungering Dark (Heart, Caves); Grave Lords (Graveyard, Deep Dark), Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark), Long Night (Eclipse Altar, Deep Dark) |
 | Gilded | Gilded Blades, War Drums (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress), Blackstone (Great Portal, Fortress); Soul Fire (Fortress, Soul Valley), Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
 
 Hover a research button for what it does.
@@ -338,6 +342,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.37**: units obey a move order at once, even mid-fight, and stay where you pull them back to; right-clicking open ground near a building no longer counts as clicking the building; Giants cost 475 (was 400), are a little weaker and need the new Raise Giants upgrade, but the Blight starts with one; the Eclipse Altar gets an upgrade, Long Night; the Wither roams over its target; Gilded buildings only have to touch netherrack and spread their own, also where new units gather; mercenaries cost more and each band has a wait before it can be hired again; an outpost pays the Blight 1,000; the AI earns 70% of your income on Normal and 85% on Hard.
 - **v0.36**: Giants no longer snag on everything (a little smaller, so they fit where a Zombie does); Endermen stay with the army instead of teleporting at random by day or when a tower hits them; big units go through a gap in a wall instead of stopping beside it; harvesters under attack run to a Depot that isn't being raided; units that stray over the map's edge come back; the Gilded earn 7% more from crystals.
 - **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; bamboo is cleared from every battlefield; the camera no longer jumps for a player who joined someone else's game.
 - **v0.34**: one on one against another person, on a home network (Open to LAN) or a server: a lobby where you each pick a faction, shared pause and game speed, and a match that waits when someone loses connection.

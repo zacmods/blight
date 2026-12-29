@@ -21,6 +21,7 @@ loom {
 			name = "Selftest"
 			vmArg "-Dlvb.selftest=true"
 			vmArg "-Dlvb.selftest.seed=${project.findProperty('lvb.seed') ?: '42'}"
+			vmArg "-Dlvb.tune=${project.findProperty('lvb.tune') ?: ''}"
 			runDir "run-selftest"
 		}
 		fullgame {
