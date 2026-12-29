@@ -93,7 +93,7 @@ your last setup is remembered.
 | Starting Starshard | 1000, 2000 or 5000 for both sides |
 | Fog of war | On or off |
 | Game speed | A slider from half speed to double (0.5x to 2x); change it during the match in the options (O) |
-| Forests | Thinned (default: about a third of the trees stay, none right around bases, fields and sites), Natural (as Minecraft made them) or Cleared (no trees) |
+| Forests | Thinned (default: about a third of the trees stay, none right around bases, fields and sites), Natural (as Minecraft made them) or Cleared (no trees). Bamboo, cactus and berry bushes are always cleared |
 
 | AI difficulty | Easy | Normal | Hard | Expert |
 | --- | --- | --- | --- | --- |
@@ -338,7 +338,7 @@ changes the music.
 
 ## Changelog
 
-- **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; the camera no longer jumps for a player who joined someone else's game.
+- **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; bamboo is cleared from every battlefield; the camera no longer jumps for a player who joined someone else's game.
 - **v0.34**: one on one against another person, on a home network (Open to LAN) or a server: a lobby where you each pick a faction, shared pause and game speed, and a match that waits when someone loses connection.
 - **v0.33**: the population limit is 200 a side (it was 100). Big armies look for their paths over a few ticks instead of all in one, so ordering everybody at once no longer makes the game hitch.
 - **v0.32**: a Tap earns 10% more a crystal and the Gilded 4% less a crystal: over many more AI games the Blight was the weakest side. Units stop far less on long walks: they hop off a leaf, bamboo or fence corner that snags them, keep to the waypoint they chose instead of turning back and forth, wait their turn at a Portal Breach, and settle for "close enough" when something stands on the spot (these were in the v0.31 download too). Long messages wrap instead of running under the side menu.

@@ -68,6 +68,6 @@ jobs:
           for n in $(seq 1 $n); do
             echo "=== errors $n"; grep -E "ERROR|Exception" full$n.log | head -10
             echo "=== game $n"
-            grep -E "LVB IDLE|LVB FULL|LVB EVENT|LVB AI: \w+ (wave|pulls|placing|found|gives)|LVB AI: (base sites|no good)|battlefield is walkable|LVB PERF" full$n.log | cut -c1-1500
+            grep -E "LVB IDLE|LVB FULL|LVB EVENT|LVB AI: \w+ (wave|pulls|placing|found|gives)|LVB AI: (base sites|no good|bamboo|[0-9]+ blocks of)|battlefield is walkable|LVB PERF" full$n.log | cut -c1-1500
           done
           for f in full[0-9].log; do grep -q "LVB FULL DONE" $f || exit 1; done

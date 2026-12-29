@@ -110,8 +110,8 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	 */
 	public enum Forests {
 		THINNED("Thinned", 0.65, "About a third of the trees are left, none around bases, fields and sites, and no bushes or low branches."),
-		NATURAL("Natural", 0, "Forests as Minecraft made them: dense woods are slow going and hide units."),
-		CLEARED("Cleared", 1, "Every tree is felled: open ground everywhere.");
+		NATURAL("Natural", 0, "Forests as Minecraft made them, without the bamboo: dense woods are slow going and hide units."),
+		CLEARED("Cleared", 1, "Every tree and huge mushroom is felled: open ground everywhere.");
 
 		public final String label;
 		/** Share of trees felled. */

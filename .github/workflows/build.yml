@@ -17,6 +17,9 @@ on:
         description: Also run the screenshot match
         type: boolean
         default: false
+      tune:
+        description: Lab knobs for the screenshot match (map.bamboo=1 plays in a bamboo jungle)
+        default: ''
 
 concurrency:
   group: build-${{ github.ref }}
@@ -157,7 +160,7 @@ jobs:
           Xvfb :99 -screen 0 1600x900x24 > xvfb.log 2>&1 &
           sleep 2
           glxinfo -B | head -20 || true
-          (timeout -k 30 1200 ./gradlew runShotserver --console=plain --no-daemon > shots/server.log 2>&1 || true) &
+          (timeout -k 30 1200 ./gradlew runShotserver --console=plain --no-daemon -Plvb.tune=${{ inputs.tune }} > shots/server.log 2>&1 || true) &
           for i in $(seq 1 180); do grep -q "Done (" shots/server.log && break; sleep 2; done
           grep -m1 "Done (" shots/server.log || { tail -50 shots/server.log; }
           (timeout -k 30 1100 ./gradlew runShotclient --console=plain --no-daemon > shots/client.log 2>&1 || true) &

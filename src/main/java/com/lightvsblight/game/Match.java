@@ -430,10 +430,13 @@ public class Match {
 	private void setupBattlefield() {
 		int cx = x0 + SIZE / 2, cz = z0 + SIZE / 2;
 		baseY = surfaceY(cx, cz);
+		int thickets = Tune.f("thicket", 1f) > 0 ? Forestry.clearThickets(this, settings.forests().felled > 0) : 0;
 		int felled = Forestry.fell(this, settings.forests().felled, random);
 		int pruned = settings.forests().felled > 0 ? Forestry.pruneLow(this) : 0;
 		walk = new WalkMap(this);
 		walk.build();
+		LightVsBlight.LOGGER.info("LVB AI: {} blocks of bamboo, cactus, berry bushes and huge mushrooms cleared; {}% of the map can be walked", thickets,
+				Math.round(walk.coverage() * 100));
 		LightVsBlight.LOGGER.info("Shardfall: {}% of the battlefield is in the main walkable region ({} powder snow blocks packed)",
 				Math.round(walk.coverage() * 100), walk.packedSnow);
 		Side[] pair = settings.sides();

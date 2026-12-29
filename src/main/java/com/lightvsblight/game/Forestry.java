@@ -62,6 +62,43 @@ final class Forestry {
 		return cleared;
 	}
 
+	/**
+	 * Clears what nobody can walk through and no tree felling touches, whatever the Forests setting: bamboo (the survey took a
+	 * stand of it for a cliff, so nothing could cross it, build on it or get rid of it: Zac gave up a match over it), cactus and
+	 * sweet berry bushes. With {@code mushrooms}, huge mushrooms go too: their caps are walls to the survey. Returns blocks cleared.
+	 */
+	static int clearThickets(Match m, boolean mushrooms) {
+		int cleared = 0;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int x = m.x0; x < m.x0 + Match.SIZE; x++) {
+			for (int z = m.z0; z < m.z0 + Match.SIZE; z++) {
+				int top = m.surfaceY(x, z); // one above the ground, or above a stalk, branch or cap standing over it
+				for (int y = top; y > top - 48; y--) {
+					p.set(x, y, z);
+					BlockState s = m.level.getBlockState(p);
+					if (s.isAir()) continue;
+					if (thicket(s) || mushrooms && hugeMushroom(s)) {
+						m.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
+						clearSnowAbove(m, p);
+						cleared++;
+						continue;
+					}
+					if (s.is(BlockTags.LOGS) || leafLike(s) || hugeMushroom(s)) continue;
+					if (!s.getFluidState().isEmpty() || !s.getCollisionShape(m.level, p).isEmpty()) break; // the ground
+				}
+			}
+		}
+		return cleared;
+	}
+
+	private static boolean thicket(BlockState s) {
+		return s.is(Blocks.BAMBOO) || s.is(Blocks.BAMBOO_SAPLING) || s.is(Blocks.CACTUS) || s.is(Blocks.SWEET_BERRY_BUSH);
+	}
+
+	private static boolean hugeMushroom(BlockState s) {
+		return s.is(Blocks.MUSHROOM_STEM) || s.is(Blocks.RED_MUSHROOM_BLOCK) || s.is(Blocks.BROWN_MUSHROOM_BLOCK);
+	}
+
 	/** Fells every tree whose trunk stands within r of (cx, cz), leaving the site structures alone. */
 	static int clearAround(Match m, int cx, int cz, int r) {
 		int felled = 0;

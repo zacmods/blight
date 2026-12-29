@@ -148,18 +148,18 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 26 2026)
+## Start here (current state, Dec 29 2026)
 
-- **Version v0.34** (Dec 28 2026): v0.34 = one-on-one between two people (Zac said go ahead); v0.33 = population limit 200 (Zac's ask); v0.31 = hover info and scrolling menus (Zac's asks) and fewer stops; v0.32 = Taps +10%, Gilded harvest -4%.
-  Jar: run 52362729809 (`shardfall-0.34.0.jar`). Zac: v0.29 "is pretty good"; he will play v0.30+ next.
-  Ask: does the Blight survive an early Hearth attack; is it too wealthy late (he said it gets quite wealthy; v0.32 adds 10%).
-- Waiting on Zac: how one-on-one plays with his son over LAN (joining, lag for the one who joins, coming back after a drop); can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
+- **Version v0.35** (Dec 29 2026): Zac's and his son's play of v0.34: smoother camera for the guest, a far smarter AI with four difficulty levels, a stronger Blight,
+  14 more upgrades, tougher buildings, slower money. Jar: run RUNID (`shardfall-0.35.0.jar`).
+  Ask: is Normal / Hard about right for him (the AI's income: 60% / 80% / Expert 100%); does the Blight survive an early rush now; do games last long enough; is 10,000+ in the bank gone?
+- Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 137 after v0.34; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 141 after v0.35; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -496,6 +496,18 @@ come from the network thread, so it goes through `server.execute`. Client: `Clie
 home network, the 5 minutes running out. The two sides can't be the same faction (`Match.factions` is keyed by side).
 Self-tests 4 of 6 on the shipped build (6 of 6 on the one before; only the two-client test changed in between): an Ember Glutton stuck on Natural forests (known), and the wall
 check's three Hoglins (seed 7) ran off after something 22 blocks away and turned zombified before they reached the ring: a squad that leaves should be a skipped check, not a failure.
+
+v0.35 (Dec 29 2026, from Zac's v0.34 play; ~2,000 lab games). (1) **Camera**: the server snapped back every commander who wasn't hosting ("moved too quickly", 250 times in 2 minutes).
+`ServerGamePacketListenerMixin.shouldCheckPlayerMovement` is off for commanders; `versus.yml` fails on that log line now. (2) **AI habits** (`AiCommander.habit`, never on Easy): eco (field-side
+Depots, up to 13 golems, building spots up to the goal: it only ever looked within 60 blocks of home, so the Blight had one Tap all game), mass (one army, sent by worth), mix (`smartWeight`). Tried, no gain, off:
+tech first, retreat. The new AI beats the old 9 in 10 on equal terms. `ai.spread`: base layout random per match, no effect on strength. (3) **Difficulty**: Normal 0.6 income, Hard 0.8, Expert 1.0 (= what the lab, self-tests
+and full games play), all speed 1. Old Normal was worth about 0.6 of the new AI, old Hard ~0.7. (4) **Blight**: `heart.flow` 2.5/s, `graves.free`, cheaper Zombies and Skeletons, GIANT, 9 research. Iron Golem's smite dropped.
+(5) **Money**: `StarshardField.VALUE` 19, `TAP_PAY` 0.29, `HEARTH_YIELD` 1.13, `GILDED_YIELD` 1.4. (6) **Buildings**: `TOUGH` 1.7, +15% a level, towers +25% a level, superweapons x1.5 on buildings. Games 26-38 min (were 20-25).
+Zac's Hearth opening (`HEARTH.zac=1`) won 88-100% against the old Blight, 8% of 12 now. Numbers on equal terms, both starts (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 42% of 88 / 58% of 24 / 54% of 24. Games over 35 minutes
+go to the Blight about 7 times in 10: the Hearth's golems die at its field Depots (10 -> 3 by minute 35, 38 lost in one game) while Taps need nobody. The AI doesn't guard them; look there first.
+No clear gain for Hearth-Blight (32 games each): `smite` 1.75, `smite.golem` 1.25, more smite per level (dropped), `blight.lit` 0.5 (53% of 64 pooled: the first to try if the Blight is too strong). All even-looking balance figures before
+v0.35 came from an AI that played the Hearth badly. `X.in` knobs multiply an income source called X: don't name a knob `heart.in`. Seeds used so far: up to 664. /home/claude/tools: `late.py` (both sides every 5 minutes), `habit.py`, `econ.py`.
+Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set beside The Heart at 250 s.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).

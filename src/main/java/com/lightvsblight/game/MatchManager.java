@@ -1429,6 +1429,16 @@ public final class MatchManager {
 	private static int[] findArenaOrigin(ServerLevel level, RandomSource rng) {
 		int bestX = 64_000, bestZ = 64_000;
 		double bestScore = -1e9;
+		if (Tune.f("map.bamboo", 0f) > 0) { // test runs: a battlefield in a bamboo jungle
+			for (int i = 0; i < 6; i++) {
+				var hit = level.findClosestBiome3d(b -> b.is(net.minecraft.world.level.biome.Biomes.BAMBOO_JUNGLE),
+						new BlockPos((64 + rng.nextInt(600)) * 512, 80, (rng.nextInt(1200) - 600) * 512), 6400, 64, 64);
+				if (hit == null) continue;
+				BlockPos at = hit.getFirst();
+				LightVsBlight.LOGGER.info("LVB AI: bamboo jungle at {} {}", at.getX(), at.getZ());
+				return new int[]{(at.getX() - 128) >> 4 << 4, (at.getZ() - 128) >> 4 << 4};
+			}
+		}
 		try {
 			ChunkGenerator gen = level.getChunkSource().getGenerator();
 			RandomState rs = level.getChunkSource().randomState();
