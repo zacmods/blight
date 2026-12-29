@@ -753,8 +753,10 @@ public class Match {
 					u.dropCargo();
 					continue;
 				}
-				if (!inArena(u.pos().x, u.pos().z, 0)) {
-					u.orderMove(center(), false);
+				if (!inArena(u.pos().x, u.pos().z, 0) && (tick + u.mob.getId()) % 40 == 0) {
+					// step back inside. Not every tick: each order starts the walk over, so a unit a hair over the edge stood there for good
+					Vec3 out = u.pos();
+					u.orderMove(withSurface(new Vec3(Math.clamp(out.x, x0 + 10, x0 + SIZE - 10), out.y, Math.clamp(out.z, z0 + 10, z0 + SIZE - 10))), false);
 				}
 				u.tick();
 				if (tick % 20 == 0) u.tickEffects(night);
