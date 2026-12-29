@@ -184,7 +184,8 @@ public class Building {
 			Structures.Placement p = template.get(i);
 			BlockPos pos = origin.offset(p.dx(), p.dy(), p.dz());
 			if (p.dy() == 0) {
-				level.setBlock(pos, (level.getRandom().nextBoolean() ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState(), 3);
+				// gravel over a frozen lake fell through and left a water hole in the breach
+				level.setBlock(pos, (level.getRandom().nextBoolean() && !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty() ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState(), 3);
 			} else if (p.dy() == 1 && !type.isWall() && level.getRandom().nextInt(4) == 0) { // a lump in a breach stops big units
 				level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
 			} else {

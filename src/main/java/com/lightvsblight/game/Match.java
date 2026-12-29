@@ -84,7 +84,7 @@ public class Match {
 	 * What a Tap gets for a crystal, as a share of what a harvester brings home for it. Its roots reach nearly the whole
 	 * field since v0.28 (they used to reach about two fifths of it, at full pay).
 	 */
-	public static final float TAP_PAY = Tune.f("taps.pay", 0.55f);
+	public static final float TAP_PAY = Tune.f("taps.pay", 0.29f);
 
 	/** The field a Tap is rooted in, or null. */
 	public StarshardField tapField(Building b) {
@@ -2620,7 +2620,7 @@ public class Match {
 	}
 
 	/** The restless dead (v0.35): a Graveyard raises a zombie for nothing every so often while the army is small, so the Blight can always come back. */
-	public static final int RESTLESS_SECONDS = (int) Tune.f("graves.free", 25f), RESTLESS_ARMY = (int) Tune.f("graves.army", 16f);
+	public static final int RESTLESS_SECONDS = (int) Tune.f("graves.free", 25f), RESTLESS_ARMY = (int) Tune.f("graves.army", 12f);
 
 	/** One tick of a Graveyard's free zombies; returns the population it added. */
 	private int restless(Faction f, Building b) {
@@ -2922,7 +2922,7 @@ public class Match {
 	}
 
 	/** The Heart's own Starshard a second, whatever the creep: it carries the Blight through its first minutes and hardly counts later (v0.35). */
-	public static final float HEART_INCOME = Tune.f("heart.flow", 2f);
+	public static final float HEART_INCOME = Tune.f("heart.flow", 2.5f);
 
 	private void creepIncome() {
 		Faction blight = faction(Side.BLIGHT);

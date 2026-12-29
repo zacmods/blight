@@ -35,8 +35,8 @@ public class Unit {
 	/** Smite: Militia, Crossbowmen and Iron Golems hit the undead (Zombies, Skeletons, Skeleton Horsemen) this much harder. */
 	public static final float SMITE = Tune.f("smite", 1.5f);
 	/** Iron Golems had the bonus too until v0.35: a stream of them walked over the Blight before it had anything big. */
-	/** Lab knob gold.bite: what piglins' and hoglins' blows do to the undead. */
-	private static final float GOLD_BITE = Tune.f("gold.bite", 1f);
+	/** Gold burns the undead: piglins' and hoglins' blows against them (v0.35; the Blight beat the Gilded two games in three). */
+	private static final float GOLD_BITE = Tune.f("gold.bite", 1.25f);
 	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
 	private float smite() {
@@ -1114,7 +1114,7 @@ public class Unit {
 	// ------------------------------------------------------------ movement
 
 	/** The Hearth's smiths waste less: this much more Starshard out of every crystal (v0.25). */
-	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1f), GILDED_YIELD = Tune.f("gilded.yield", 1.18f);
+	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.13f), GILDED_YIELD = Tune.f("gilded.yield", 1.4f);
 
 	/** Lab option, off (no measurable effect over 288 games): a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
 	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;
