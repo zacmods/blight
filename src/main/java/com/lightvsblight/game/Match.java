@@ -1903,6 +1903,44 @@ public class Match {
 		return best;
 	}
 
+	/** Is an enemy who fights within r of p? */
+	public boolean fighterNear(Faction f, Vec3 p, double r) {
+		if (f.enemy() == null) return false;
+		for (Unit e : f.enemy().units) {
+			if (e.alive() && e.type.damage > 0 && e.type.role != UnitType.Role.HARVESTER && e.pos().distanceToSqr(p) <= r * r) return true;
+		}
+		return false;
+	}
+
+	/** The nearest Depot no enemy is standing at, or the main building: where harvesters under attack run to. */
+	public Building safeDepot(Faction f, Vec3 p) {
+		Building best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Building b : f.buildings) {
+			if (b.destroyed || !b.complete || !b.type.isDepot()) continue;
+			double d = b.distanceTo(p);
+			if (d < bestD && !fighterNear(f, b.center(), 18)) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best != null ? best : f.constructionYard() != null ? f.constructionYard() : nearestDepot(f, p);
+	}
+
+	/** Enemies at a field, looked up once a second for each side (see Faction.wary). */
+	private final java.util.Map<StarshardField, int[]> raids = new java.util.HashMap<>();
+
+	public boolean fieldRaided(Faction f, StarshardField field) {
+		int[] r = raids.computeIfAbsent(field, k -> new int[]{-100, 0, -100, 0, -100, 0, -100, 0});
+		int i = f.side.ordinal() * 2;
+		if (i >= r.length) return false;
+		if (tick - r[i] >= 20) {
+			r[i] = tick;
+			r[i + 1] = fighterNear(f, Vec3.atCenterOf(field.core), 18) ? 1 : 0;
+		}
+		return r[i + 1] > 0;
+	}
+
 	public Unit mostHurtAlly(Unit healer, double range, boolean livingOnly) {
 		Unit best = null;
 		float worst = 0.999f;
@@ -1958,6 +1996,7 @@ public class Match {
 		for (StarshardField f : fields) {
 			// stick to the current field when it has something ripe, otherwise the closest one
 			double fieldBias = f == u.harvestTarget ? -20 : 0;
+			if (u.faction.wary && fieldRaided(u.faction, f)) continue;
 			for (int i = 0; i < f.crystals.size(); i++) {
 				if (!f.isRipe(i) || f.reservedBy[i] != null || !u.canReach(f, i)) continue;
 				Vec3 c = Vec3.atCenterOf(f.crystals.get(i));

@@ -29,7 +29,7 @@ public class AiCommander {
 	 */
 	private final boolean zac;
 	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
-	private final boolean eco, tech, mix, fight, mass;
+	private final boolean eco, tech, mix, fight, mass, post;
 
 	/**
 	 * How this AI lays out its base, different every match: 0 = everything packed round the yard, 1 = strung out wide with room
@@ -95,6 +95,8 @@ public class AiCommander {
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 1f);
 		this.fight = habit("fight", 0f);
+		this.post = habit("post", 1f);
+		f.wary = habit("wary", 1f);
 		float s = Tune.f("ai.spread", -1f);
 		this.spread = s >= 0 ? s : random.nextFloat();
 		this.mass = habit("mass", 1f) && !zac && rush <= 0;
@@ -1147,10 +1149,41 @@ public class AiCommander {
 				if (threat != null) break;
 			}
 		}
-		if (threat == null) return;
+		if (threat == null) {
+			if (post && match.tick >= nextPost) standGuard();
+			return;
+		}
 		for (Unit u : f.units) {
 			if (!isArmy(u) || attackers.contains(u)) continue;
 			if (u.order == Unit.Order.IDLE) u.orderMove(threat, true);
+		}
+	}
+
+	private int nextPost;
+
+	/** Between attacks the army stands at the harvest building nearest the enemy, not in the middle of the base (v0.36). */
+	private void standGuard() {
+		nextPost = match.tick + 100;
+		if (f.basePos == null || f.enemy().basePos == null) return;
+		Building at = null;
+		double nearest = Double.MAX_VALUE;
+		for (Building b : f.buildings) {
+			if (b.destroyed || !b.complete || b.testOnly || b.type != BuildingType.DEPOT && b.type != BuildingType.BASTION_VAULT && b.type != BuildingType.TAP) continue;
+			if (b.distanceTo(f.basePos) > 110) continue;
+			double d = b.distanceTo(f.enemy().basePos);
+			if (d < nearest) {
+				nearest = d;
+				at = b;
+			}
+		}
+		if (at == null) return;
+		Vec3 c = at.center();
+		// a little toward the enemy; the Gilded stay on the vault's own netherrack
+		double out = f.side == Side.NETHER ? 4 : 9, d = Math.max(1, Math.hypot(f.enemy().basePos.x - c.x, f.enemy().basePos.z - c.z));
+		Vec3 stand = c.add((f.enemy().basePos.x - c.x) / d * out, 0, (f.enemy().basePos.z - c.z) / d * out);
+		for (Unit u : f.units) {
+			if (!isArmy(u) || attackers.contains(u) || u.recalled || u.order != Unit.Order.IDLE || u.pos().distanceTo(stand) < 16) continue;
+			u.orderMove(stand.add((random.nextDouble() - 0.5) * 10, 0, (random.nextDouble() - 0.5) * 10), true);
 		}
 	}
 

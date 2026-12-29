@@ -85,6 +85,8 @@ public class Faction {
 	public final java.util.Map<String, Integer> lostTo = new java.util.TreeMap<>();
 	public final java.util.Map<String, Integer> diedWhere = new java.util.TreeMap<>();
 	public final java.util.Map<String, Integer> trained = new java.util.TreeMap<>();
+	/** The AI's harvesters keep away from enemy soldiers (v0.36); a person's own run only once they are hit. */
+	public boolean wary;
 	public int recalls, deliveries, zombified, harvestersLost, harvestWalkTicks, trips;
 	public long tripTicks;
 	public double harvestWalkDist;

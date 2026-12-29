@@ -966,6 +966,8 @@ public class Unit {
 		harvestIndex = -1;
 	}
 
+	/** Lab knob flee.safe: 0 = harvesters run to the nearest Depot even when that is the one under attack (before v0.36). */
+	private static final boolean FLEE_SAFE = Tune.f("flee.safe", 1f) > 0;
 	private static final boolean HARVEST_RESCUE = Tune.f("harvest.rescue", 1f) > 0;
 
 	private void tickHarvest() {
@@ -973,12 +975,15 @@ public class Unit {
 			fleeUntil = match.tick + 160; // run home for 8 seconds
 			releaseCrystal();
 		}
+		if (faction.wary && (match.tick + mob.getId()) % 10 == 0 && match.fighterNear(faction, pos(), 11)) {
+			fleeUntil = Math.max(fleeUntil, match.tick + 60); // the AI's harvesters don't wait for the first blow
+			releaseCrystal();
+		}
 		if (match.tick < fleeUntil) {
-			if (carry > 0) deliver();
-			else {
-				Building depot = match.nearestDepot(faction, pos());
-				if (depot != null) navigate(depot.door());
-			}
+			Building near = match.nearestDepot(faction, pos());
+			Building safe = FLEE_SAFE ? match.safeDepot(faction, pos()) : near;
+			if (carry > 0 && safe == near) deliver();
+			else if (safe != null) navigate(safe.door());
 			return;
 		}
 		if (carry >= carryMax()) {
@@ -997,6 +1002,9 @@ public class Unit {
 			if (!match.reserveCrystal(this)) {
 				if (carry > 0) {
 					deliver();
+				} else if (faction.wary && harvestTarget != null && match.fieldRaided(faction, harvestTarget)) {
+					Building safe = match.safeDepot(faction, pos());
+					if (safe != null && safe.distanceTo(pos()) > 5) navigate(safe.door());
 				} else if (harvestTarget != null) {
 					// Wait at the field for something to ripen.
 					Vec3 c = Vec3.atCenterOf(harvestTarget.core);
@@ -1278,6 +1286,11 @@ public class Unit {
 		lastLeg = leg;
 		boolean found = mob.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.0);
 		if (MatchManager.DIAG) traceWalk(here, leg, found);
+		net.minecraft.world.level.pathfinder.Path got = mob.getNavigation().getPath();
+		if (WALK_STALL && found && got != null && !got.canReach() && got.getEndNode() != null && here.distanceTo(new Vec3(leg.x, here.y, leg.z)) > 2.5
+				&& Math.hypot(got.getEndNode().x + mob.getBbWidth() / 2 - here.x, got.getEndNode().z + mob.getBbWidth() / 2 - here.z) < 1.5) {
+			found = false; // "as close as you can get" is where we stand: that's no way at all, and used to count as one forever
+		}
 		if (!found) {
 			// No full path; try a shorter hop in the same direction.
 			Vec3 half = here.add(leg.subtract(here).scale(0.5));
@@ -1303,6 +1316,8 @@ public class Unit {
 
 	/** Lab knob walk.air: 0 = searches in mid-air count as failures (before v0.29). */
 	private static final boolean WALK_AIR = Tune.f("walk.air", 1f) > 0;
+	/** Lab knob walk.stall: 0 = a path that ends where the unit stands counts as a way (before v0.36). */
+	private static final boolean WALK_STALL = Tune.f("walk.stall", 1f) > 0;
 	private int airTicks;
 	private int walkWaits;
 	/** Diagnostics: the last walking decisions (where from, which leg, what the pathfinder made of it), printed when stuck. */
