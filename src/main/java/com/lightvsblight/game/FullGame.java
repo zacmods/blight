@@ -35,7 +35,7 @@ public final class FullGame {
 		if (b == null || b == a) b = a == Side.BLIGHT ? Side.HEARTH : Side.BLIGHT;
 		String diff = System.getProperty("lvb.full.difficulty", "NORMAL");
 		MatchSettings d = MatchSettings.defaults(a).withEnemy(b);
-		MatchSettings.Difficulty dd = MatchSettings.Difficulty.NORMAL;
+		MatchSettings.Difficulty dd = MatchSettings.Difficulty.EXPERT; // equal terms
 		try {
 			dd = MatchSettings.Difficulty.valueOf(diff.toUpperCase(java.util.Locale.ROOT));
 		} catch (IllegalArgumentException ignored) {

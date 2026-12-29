@@ -2932,9 +2932,9 @@ public class Match {
 		if (HEART_INCOME > 0 && heart.complete) blight.earn(HEART_INCOME, "heart");
 	}
 
-	/** Blight income from creep, per minute (shown in the sidebar). */
+	/** Blight income from creep and The Heart, per minute (shown in the sidebar). */
 	public int creepIncomePerMinute() {
-		return (int) Math.round(Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD) * 60);
+		return (int) Math.round((Math.min(CREEP_INCOME_CAP, territory.creepCount() / CREEP_PER_SHARD) + HEART_INCOME) * 60);
 	}
 
 	private void setGate(Building b, boolean closed) {

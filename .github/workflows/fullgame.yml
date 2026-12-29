@@ -16,8 +16,8 @@ on:
         description: Time limit in game minutes
         default: '150'
       difficulty:
-        description: AI difficulty for both sides (EASY, NORMAL, HARD)
-        default: 'NORMAL'
+        description: AI difficulty for both sides (EASY, NORMAL, HARD, EXPERT = equal terms)
+        default: 'EXPERT'
 
 concurrency:
   group: fullgame-${{ github.run_id }}

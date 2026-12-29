@@ -170,7 +170,7 @@ public class AiCommander {
 	private int levelTime(int to) {
 		int[] t = tech ? new int[]{0, 100, 240, 420} : switch (difficulty) {
 			case EASY -> new int[]{0, 260, 640, 1000};
-			case HARD -> new int[]{0, 110, 330, 600};
+			case HARD, EXPERT -> new int[]{0, 110, 330, 600};
 			default -> new int[]{0, 160, 440, 760};
 		};
 		if (f.side == Side.BLIGHT && to == 2) return t[2] + 60;

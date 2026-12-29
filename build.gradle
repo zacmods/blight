@@ -28,7 +28,7 @@ loom {
 			name = "Full game"
 			vmArg "-Dlvb.full=${project.findProperty('lvb.full') ?: 'hearth:blight'}"
 			vmArg "-Dlvb.full.minutes=${project.findProperty('lvb.full.minutes') ?: '150'}"
-			vmArg "-Dlvb.full.difficulty=${project.findProperty('lvb.full.difficulty') ?: 'NORMAL'}"
+			vmArg "-Dlvb.full.difficulty=${project.findProperty('lvb.full.difficulty') ?: 'EXPERT'}"
 			vmArg "-Dlvb.full.games=${project.findProperty('lvb.full.games') ?: '1'}"
 			vmArg "-Dlvb.full.seed=${project.findProperty('lvb.full.seed') ?: '0'}"
 			vmArg "-Dlvb.tune=${project.findProperty('lvb.tune') ?: ''}"
@@ -46,7 +46,7 @@ loom {
 		shotserver {
 			server()
 			name = "Shot Server"
-			vmArg "-Dlvb.shots=hearth:nether"
+			vmArg "-Dlvb.shots=${project.findProperty('lvb.pair') ?: 'blight:hearth'}"
 			vmArg "-Dlvb.autopilot=true"
 			vmArg "-Dlvb.tune=${project.findProperty('lvb.tune') ?: ''}"
 			runDir "run-shots-server"
@@ -91,7 +91,7 @@ loom {
 			client()
 			name = "Speed Test"
 			vmArg "-Dlvb.speedtest=true"
-			vmArg "-Dlvb.shots=hearth:nether"
+			vmArg "-Dlvb.shots=${project.findProperty('lvb.pair') ?: 'blight:hearth'}"
 			programArgs "--quickPlaySingleplayer", "world", "--width", "1600", "--height", "900"
 			runDir "run-speedtest"
 		}

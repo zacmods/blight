@@ -792,7 +792,7 @@ public class CommanderScreen extends Screen {
 		} else if (side == Side.NETHER) {
 			g.text(font, "Netherrack " + view.groundCells + " blocks", x + 4, y, 0xFFE8603A);
 		} else {
-			g.text(font, "Creep income +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
+			g.text(font, "Heart and creep +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
 		y += 11;
 		{

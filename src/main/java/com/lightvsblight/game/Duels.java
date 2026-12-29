@@ -103,7 +103,7 @@ public final class Duels {
 			}
 			case BLIGHT -> {
 				shares.put("early", Map.of(UnitType.ZOMBIE, 0.50, UnitType.SKELETON, 0.40, UnitType.SPIDER, 0.10));
-				shares.put("mid", Map.of(UnitType.ZOMBIE, 0.30, UnitType.SKELETON, 0.25, UnitType.SPIDER, 0.15, UnitType.CREEPER, 0.15,
+				shares.put("mid", Map.of(UnitType.ZOMBIE, 0.30, UnitType.SKELETON, 0.25, UnitType.SPIDER, 0.15, UnitType.GIANT, 0.15,
 						UnitType.SKELETON_HORSEMAN, 0.15));
 				shares.put("late", Map.of(UnitType.WARDEN, 0.40, UnitType.ENDERMAN, 0.15, UnitType.SKELETON, 0.15, UnitType.WITCH, 0.15,
 						UnitType.CREEPER, 0.15));

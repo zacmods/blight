@@ -179,7 +179,7 @@ public class SkirmishScreen extends Screen {
 		row(g, rx, ry, rw, "Against", foe.the(), foe.color, () -> cycleEnemy(1), () -> cycleEnemy(-1), blurb(foe));
 		ry += 16;
 		Difficulty d = settings.difficulty();
-		row(g, rx, ry, rw, "AI difficulty", d.label, d == Difficulty.EASY ? 0xFF5BD16A : d == Difficulty.HARD ? 0xFFE0524A : C_TEXT,
+		row(g, rx, ry, rw, "AI difficulty", d.label, d == Difficulty.EASY ? 0xFF5BD16A : d == Difficulty.HARD ? 0xFFE8963C : d == Difficulty.EXPERT ? 0xFFE0524A : C_TEXT,
 				() -> cycleDifficulty(1), () -> cycleDifficulty(-1), "How hard the AI plays. " + d.describe() + " Left-click for the next choice, right-click for the previous one.");
 		ry += 16;
 		DayLength day = settings.dayLength();
