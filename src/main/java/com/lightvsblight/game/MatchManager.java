@@ -294,7 +294,12 @@ public final class MatchManager {
 			if (AUTOPILOT && current.playTicks == 20 * 235) {
 				// something new to look at: a Giant beside the Blight's yard, whatever the AI built by then
 				Faction b = current.faction(Side.BLIGHT);
-				if (b != null && b.constructionYard() != null) current.spawnUnit(b, UnitType.GIANT, b.constructionYard().center().add(0, 0, 9));
+				if (b != null && b.constructionYard() != null) {
+					Unit g = current.spawnUnit(b, UnitType.GIANT, b.constructionYard().center().add(9, 0, 9));
+					Unit z = current.spawnUnit(b, UnitType.ZOMBIE, b.constructionYard().center().add(11, 0, 9)); // for size
+					if (g != null) g.aiIgnore = true;
+					if (z != null) z.aiIgnore = true;
+				}
 			}
 			tickMissing(server);
 			if (current == null) return;
