@@ -51,7 +51,7 @@ public class CommanderScreen extends Screen {
 		return ClientMatch.mine(side) ? Side.values()[side].color : C_BAD;
 	}
 
-	private static final String[] SITE_NAMES = {"Village", "Pillager Outpost", "Wolf Den"};
+	private static final String[] SITE_NAMES = {"Village", "Pillager Outpost", "Beast Den"};
 	/** Tooltip for a site label under the mouse (sites aren't buttons: clicks go through to the ground). */
 	private String siteTip;
 
@@ -1046,7 +1046,7 @@ public class CommanderScreen extends Screen {
 	private void drawSites(GuiGraphicsExtractor g, MatchView view) {
 		for (MatchView.SiteEntry s : view.sites) {
 			int ringColor = s.owner() < 0 ? 0x40FFFFFF : (ownerColor(s.owner()) & 0x00FFFFFF) | 0x60000000;
-			if (s.kind() != 2 || s.guards() > 0) circle(g, s.x() + 0.5, s.y() + 1, s.z() + 0.5, s.radius(), ringColor);
+			circle(g, s.x() + 0.5, s.y() + 1, s.z() + 0.5, s.radius(), ringColor);
 			double[] p = project(new Vec3(s.x() + 0.5, s.y() + (s.kind() == 1 ? 13.5 : 4.5), s.z() + 0.5));
 			if (p == null || p[0] > sidebarX() - 30) continue;
 			int px = (int) p[0], py = (int) p[1];
@@ -1055,7 +1055,11 @@ public class CommanderScreen extends Screen {
 			int color;
 			if (s.owner() >= 0) {
 				color = ownerColor(s.owner());
-				status = s.kind() == 2 ? "tamed" : ClientMatch.mine(s.owner()) ? "yours" : "enemy";
+				status = ClientMatch.mine(s.owner()) ? "yours" : "enemy";
+				if (s.kind() == 2 && ClientMatch.mine(s.owner())) {
+					String animal = com.lightvsblight.game.Sites.denAnimal(ClientMatch.side).label;
+					status = s.guards() == 0 ? "yours (" + com.lightvsblight.game.Sites.denMax(ClientMatch.side) + " alive, no room for more)" : "yours, next " + animal + " in " + s.guards() + "s";
+				}
 				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
 			} else if (s.kind() == 1) {
 				boolean ruined = (s.flags() & MatchView.SiteEntry.RUINED) != 0;
@@ -1074,10 +1078,6 @@ public class CommanderScreen extends Screen {
 					color = 0xFFE0E0E0;
 					status = ClientMatch.side == Side.BLIGHT ? "neutral (hold it to consume)" : "neutral (walk up to talk)";
 				}
-			} else if (s.kind() == 2) {
-				if (s.guards() == 0) continue;
-				color = C_NEUTRAL;
-				status = s.guards() + (s.guards() == 1 ? " wolf" : " wolves");
 			} else {
 				color = 0xFFE0E0E0;
 				status = "unclaimed";
@@ -1112,6 +1112,11 @@ public class CommanderScreen extends Screen {
 		}
 	}
 
+	private static String denText(Side side) {
+		return "the " + side.displayName + " a " + com.lightvsblight.game.Sites.denAnimal(side).label + " every " + com.lightvsblight.game.Sites.time(com.lightvsblight.game.Sites.denSeconds(side))
+				+ " (up to " + com.lightvsblight.game.Sites.denMax(side) + " alive)";
+	}
+
 	private String siteTip(MatchView.SiteEntry s) {
 		return switch (s.kind()) {
 
@@ -1124,7 +1129,9 @@ public class CommanderScreen extends Screen {
 					: "Pillager outpost. The raiders keep to themselves unless attacked. Walk a unit up to talk, then hire bands from the "
 							+ "Units tab and pick their target. Attack them instead and their fighters defend it; beat them all for their "
 							+ "Starshard (+500), but then there are no more mercenaries to hire.";
-			default -> "Wolf den. Wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.";
+			default -> "Beast Den. Hold the ground inside the ring for a few seconds (your units there, no enemies) to claim it. It pays no "
+					+ "Starshard, but gives whoever holds it animals: " + denText(Side.HEARTH) + ", " + denText(Side.BLIGHT) + ", " + denText(Side.NETHER)
+					+ " (safe from turning there).";
 		};
 	}
 

@@ -54,7 +54,7 @@ public final class ClientShots {
 		SCENES.add(new Scene(48, "05_forest_pan3", (mc, v) -> forest(mc, v, 9), 6));
 		SCENES.add(new Scene(60, "05x_village", (mc, v) -> site(v, 0, 0, 30), 60));
 		SCENES.add(new Scene(68, "05y_outpost", (mc, v) -> site(v, 1, 0, 32), 60));
-		SCENES.add(new Scene(76, "05z_wolf_den", (mc, v) -> site(v, 2, 0, 24), 50));
+		SCENES.add(new Scene(76, "05z_beast_den", (mc, v) -> site(v, 2, 0, 24), 50));
 		SCENES.add(new Scene(110, "06_base_2min", (mc, v) -> base(v, true, 40, 0), 60));
 		SCENES.add(new Scene(120, "06b_song_name", (mc, v) -> {
 			com.lightvsblight.client.music.MusicDirector.announceSong("dead_reckoning"); // CI has no soundtrack

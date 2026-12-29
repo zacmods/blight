@@ -32,14 +32,16 @@ import net.minecraft.world.phys.Vec3;
  * Nether) talks to them by walking up, then hires bands for a few minutes at a time and sends them at a target. Attack
  * them instead and their fighters defend the place; beat them all and their Starshard is yours. The Blight doesn't
  * bargain: holding the ground consumes the outpost and takes the Starshard.</li>
- * <li>Wolf dens: wild wolves that hunt the undead. The Hearth tames them by holding the den; the Blight can only kill them.</li>
+ * <li>Beast Dens (v0.38; wolf dens before): whoever holds one gets an animal of its own kind every so often: wolves for
+ * the Hearth, spiders for the Blight, hoglins for the Gilded. No Starshard, and nothing is used up: the other side takes
+ * the den by holding the ground and it makes theirs instead.</li>
  * </ul>
  */
 public class Sites {
 	public enum Kind {
 		VILLAGE("Village", 10, 20),
 		OUTPOST("Pillager Outpost", 7, 12),
-		DEN("Wolf Den", 5, 6);
+		DEN("Beast Den", 6, 8);
 
 		public final String label;
 		/** Units within this many blocks of the centre hold the site. */
@@ -57,6 +59,8 @@ public class Sites {
 	public static final double VILLAGE_INCOME = 1.0; // Starshard per second
 	public static final int VILLAGE_VOLUNTEERS = 3;
 	public static final int VOLUNTEER_SECONDS = 45;
+	/** Lab knob: 0 = dens give nothing and the AI leaves them alone. */
+	public static final boolean DENS = Tune.f("den.on", 1f) > 0;
 	public static final int OUTPOST_LOOT = 500;
 	/** The Blight can't hire, so consuming an outpost pays it more (Zac, v0.37). */
 	public static final int OUTPOST_FEAST = (int) Tune.f("outpost.feast", 1000f);
@@ -94,6 +98,21 @@ public class Sites {
 		}
 	}
 
+	/** What a Beast Den makes for the side that holds it. */
+	public static UnitType denAnimal(Side side) {
+		return side == Side.HEARTH ? UnitType.WOLF : side == Side.BLIGHT ? UnitType.SPIDER : UnitType.HOGLIN;
+	}
+
+	/** Seconds between animals: a hoglin is worth more than two wolves, so it takes that much longer. */
+	public static int denSeconds(Side side) {
+		return Math.round((side == Side.NETHER ? 140 : 60) * Tune.f("den.wait", 1f) * Tune.f(side + ".den", 1f));
+	}
+
+	/** How many of a den's animals can be alive at once. */
+	public static int denMax(Side side) {
+		return side == Side.NETHER ? 2 : 3;
+	}
+
 	public static final class Site {
 		public final int index;
 		public final Kind kind;
@@ -105,15 +124,18 @@ public class Sites {
 		public Side capturing;
 		public double progress;
 		public boolean contested;
-		/** Outpost guards or den wolves (neutral units). */
+		/** Outpost guards (neutral units). */
 		public final List<Unit> guards = new ArrayList<>();
+		/** The units a village or den has given its holder and that are still alive. */
 		public final List<Unit> volunteers = new ArrayList<>();
 		public int nextVolunteerTick;
-		/** Outpost: all guards are gone. Den: no wolves left (tamed or killed). */
+		/** Outpost: all guards are gone. */
 		public boolean cleared;
 		final List<Mob> decor = new ArrayList<>();
 		BlockPos flag;
 		BlockPos chest;
+		/** Den: the floor in the middle of the hollow. */
+		BlockPos den;
 		/** Footprints of the site's structures (minX, minZ, maxX, maxZ), kept free of buildings and creep. */
 		final List<int[]> footprints = new ArrayList<>();
 		boolean clericHintGiven;
@@ -149,6 +171,8 @@ public class Sites {
 	public int captures;
 	/** Mercenary bands hired (self-test). */
 	public int hires;
+	/** Animals the Beast Dens have given each side. */
+	public final java.util.EnumMap<Side, Integer> animals = new java.util.EnumMap<>(Side.class);
 
 	public Sites(Match match) {
 		this.match = match;
@@ -189,10 +213,10 @@ public class Sites {
 		return best;
 	}
 
-	/** Nether units near a village the Nether holds don't turn zombified. */
+	/** Nether units near a village or den the Nether holds don't turn zombified. */
 	public boolean sheltered(Faction f, Vec3 p) {
 		for (Site s : list) {
-			if (s.kind == Kind.VILLAGE && s.owner == f.side && s.distanceTo(p) <= s.kind.radius + 4) return true;
+			if (s.kind != Kind.OUTPOST && s.owner == f.side && s.distanceTo(p) <= s.kind.radius + 4) return true;
 		}
 		return false;
 	}
@@ -239,7 +263,7 @@ public class Sites {
 		return s;
 	}
 
-	/** Spawns the outpost guards and the den wolves (after the board survey, so they stand on reachable ground). */
+	/** Spawns the outpost guards (after the board survey, so they stand on reachable ground). */
 	public void populate() {
 		for (Site s : list) {
 			if (s.kind == Kind.OUTPOST) {
@@ -252,14 +276,8 @@ public class Sites {
 						s.guards.add(u);
 					}
 				}
-			} else if (s.kind == Kind.DEN) {
-				for (int i = 0; i < 3; i++) {
-					double a = i * Math.PI * 2 / 3;
-					Unit u = match.spawnUnit(match.neutral, UnitType.WOLF, s.pos().add(Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5));
-					if (u != null) s.guards.add(u);
-				}
+				LightVsBlight.LOGGER.info("LVB AI: site {} {} has {} guards", s.index, s.kind, s.guards.size());
 			}
-			if (s.kind != Kind.VILLAGE) LightVsBlight.LOGGER.info("LVB AI: site {} {} has {} {}", s.index, s.kind, s.guards.size(), s.kind == Kind.DEN ? "wolves" : "guards");
 		}
 	}
 
@@ -367,17 +385,48 @@ public class Sites {
 		set(lx + 1, ly + 1, cz - 1, Blocks.TARGET);
 	}
 
+	public static String time(int seconds) {
+		return seconds == 60 ? "minute" : seconds % 60 == 0 ? seconds / 60 + " minutes" : seconds < 60 ? seconds + " seconds"
+				: seconds / 60 + ":" + String.format("%02d", seconds % 60) + " minutes";
+	}
+
+	/** A low rocky mound with a hollow in it, open to the south; the ground in front of its mouth is what you hold. */
 	private void buildDen(Site s) {
 		int cx = s.center.getX(), cz = s.center.getZ();
-		int[][] rocks = {{-3, -1}, {-2, -2}, {3, 1}, {2, 3}, {0, -3}};
-		for (int[] r : rocks) {
-			int x = cx + r[0], z = cz + r[1];
-			int y = match.groundBlockY(x, z);
-			set(x, y + 1, z, Math.abs(r[0] + r[1]) % 2 == 0 ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE);
+		int y0 = pad(s, cx - 3, cz - 6, 7, 5, Blocks.COARSE_DIRT, Blocks.DIRT);
+		Block[] rock = {Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.STONE, Blocks.MOSSY_COBBLESTONE, Blocks.ANDESITE};
+		int[] height = {2, 3, 4, 4, 4, 3, 1}; // west to east, uneven on purpose
+		for (int dx = -3; dx <= 3; dx++) {
+			for (int dz = -6; dz <= -3; dz++) {
+				boolean hollow = Math.abs(dx) <= 1 && dz > -6;
+				int top = height[dx + 3] - (dz == -6 || dz == -3 && Math.abs(dx) > 1 ? 1 : 0);
+				for (int y = 1; y <= top; y++) {
+					if (hollow && y <= 2) continue;
+					set(cx + dx, y0 + y, cz + dz, rock[Math.floorMod(dx * 7 + dz * 3 + y * 5, rock.length)]);
+				}
+			}
 		}
-		int bx = cx + 1, bz = cz - 2;
-		set(bx, match.groundBlockY(bx, bz) + 1, bz, Blocks.BONE_BLOCK);
-		set(cx - 1, match.groundBlockY(cx - 1, cz + 2) + 1, cz + 2, Blocks.SPRUCE_LOG);
+		set(cx - 3, y0 + 1, cz - 2, Blocks.BONE_BLOCK);
+		// the owner's flag on a post beside the mouth
+		for (int y = 1; y <= 3; y++) set(cx + 3, y0 + y, cz - 2, Blocks.OAK_FENCE);
+		s.flag = new BlockPos(cx + 3, y0 + 4, cz - 2);
+		s.den = new BlockPos(cx, y0, cz - 4);
+		dressDen(s);
+		setFlag(s);
+	}
+
+	/** The den's bedding and a few blocks round its mouth show whose animals live in it. */
+	private void dressDen(Site s) {
+		if (s.den == null) return;
+		int x = s.den.getX(), y = s.den.getY(), z = s.den.getZ();
+		Block bed = s.owner == Side.HEARTH ? Blocks.HAY_BLOCK : s.owner == Side.BLIGHT ? Blocks.SCULK : s.owner == Side.NETHER ? Blocks.CRIMSON_NYLIUM : Blocks.COARSE_DIRT;
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 2; dz++) set(x + dx, y, z + dz, bed);
+		Block side = s.owner == Side.HEARTH ? Blocks.HAY_BLOCK : s.owner == Side.BLIGHT ? Blocks.SCULK : s.owner == Side.NETHER ? Blocks.GILDED_BLACKSTONE : Blocks.MOSSY_COBBLESTONE;
+		Block light = s.owner == Side.HEARTH ? Blocks.LANTERN : s.owner == Side.BLIGHT ? Blocks.COBWEB : s.owner == Side.NETHER ? Blocks.SHROOMLIGHT : Blocks.AIR;
+		set(x - 2, y + 1, z + 2, side);
+		set(x + 2, y + 1, z + 2, side);
+		set(x - 2, y + 2, z + 2, light);
+		set(x + 2, y + 2, z + 2, light);
 	}
 
 	private void setFlag(Site s) {
@@ -438,9 +487,9 @@ public class Sites {
 	private void tickSite(Site s) {
 		s.guards.removeIf(u -> !u.alive() || u.faction != match.neutral);
 		s.volunteers.removeIf(u -> !u.alive());
-		if (s.kind != Kind.VILLAGE && !s.cleared && s.guards.isEmpty()) {
+		if (s.kind == Kind.OUTPOST && !s.cleared && s.guards.isEmpty()) {
 			s.cleared = true;
-			if (s.kind == Kind.OUTPOST) clearOutpost(s, null);
+			clearOutpost(s, null);
 		}
 		if (s.kind == Kind.OUTPOST && !s.cleared) {
 			// walking up opens talks (the Blight doesn't talk)
@@ -470,7 +519,6 @@ public class Sites {
 		s.contested = present.size() > 1;
 		Side taker = present.size() == 1 ? present.keySet().iterator().next() : null;
 		if (s.kind == Kind.OUTPOST && (s.cleared || taker != Side.BLIGHT)) taker = null; // only the Blight consumes an outpost
-		if (s.kind == Kind.DEN && (s.cleared || taker != Side.HEARTH)) taker = null; // only the Hearth tames wolves
 		if (s.kind == Kind.VILLAGE && taker == Side.HEARTH && s.owner == Side.BLIGHT && !cleric) {
 			taker = null;
 			if (!s.clericHintGiven) {
@@ -512,11 +560,47 @@ public class Sites {
 				}
 			}
 		}
+		if (s.kind == Kind.DEN && s.owner != null && DENS) tickDen(s, match.faction(s.owner));
 		// infected villagers keep their hats (so they don't burn in the sun)
 		for (Mob m : s.decor) {
 			ItemStack hat = m.getItemBySlot(EquipmentSlot.HEAD);
 			if (!hat.isEmpty()) hat.setDamageValue(0);
 		}
+	}
+
+	/** The wait only runs while there's room for another animal, so a lost one takes the full time to replace. */
+	private void tickDen(Site s, Faction owner) {
+		UnitType t = denAnimal(owner.side);
+		if (s.volunteers.size() >= denMax(owner.side)) {
+			s.nextVolunteerTick = match.tick + 20 * denSeconds(owner.side);
+			return;
+		}
+		if (match.tick < s.nextVolunteerTick || owner.pop() + t.pop > Faction.POP_CAP) return;
+		var r = match.level.getRandom();
+		Unit u = match.spawnUnit(owner, t, s.pos().add(r.nextDouble() * 2 - 1, 0, -1));
+		if (u == null) return;
+		s.nextVolunteerTick = match.tick + 20 * denSeconds(owner.side);
+		s.volunteers.add(u);
+		u.anchor = s.pos().add(r.nextDouble() * 5 - 2.5, 0, r.nextDouble() * 3);
+		animals.merge(owner.side, 1, Integer::sum);
+		Fx.burst(match.level, ParticleTypes.POOF, u.pos().add(0, 0.6, 0), 12, 0.5, 0.03);
+		Fx.sound(match.level, u.pos(), owner.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME
+				: owner.side == Side.BLIGHT ? SoundEvents.SPIDER_AMBIENT : SoundEvents.HOGLIN_AMBIENT, 1.5f, 0.9f);
+	}
+
+	/** For the side that holds a den: seconds until its next animal, 0 when it has all it can. */
+	public int denWait(Site s) {
+		if (s.kind != Kind.DEN || s.owner == null || s.volunteers.size() >= denMax(s.owner)) return 0;
+		return Math.max(1, (s.nextVolunteerTick - match.tick + 19) / 20);
+	}
+
+	/** Self-test only: nobody holds the site again. */
+	void release(Site s) {
+		s.owner = null;
+		s.capturing = null;
+		s.progress = 0;
+		if (s.kind == Kind.DEN) dressDen(s);
+		setFlag(s);
 	}
 
 	/** Self-test only: as if one of the side's units had walked up to the outpost. */
@@ -530,6 +614,7 @@ public class Sites {
 		s.capturing = null;
 		s.progress = 0;
 		captures++;
+		s.volunteers.clear(); // the last holder keeps the units it was given; they don't count against the new one
 		match.event(side + " took a " + s.kind + (before != null ? " from " + before : ""));
 		Faction f = match.faction(side), enemy = f.enemy();
 		ServerLevel level = match.level;
@@ -577,16 +662,14 @@ public class Sites {
 				if (enemy != null) match.announce(enemy, "The Blight consumed a pillager outpost", "");
 			}
 			case DEN -> {
-				int tamed = 0;
-				for (Unit w : new ArrayList<>(s.guards)) {
-					if (match.changeOwner(w, f) != null) tamed++;
-				}
-				s.guards.clear();
-				s.cleared = true;
-				Fx.burst(level, ParticleTypes.HEART, s.pos().add(0, 1, 0), 10, 2, 0.05);
-				Fx.sound(level, s.pos(), SoundEvents.AMETHYST_BLOCK_CHIME, 2f, 0.7f);
-				match.announce(f, tamed + (tamed == 1 ? " wild wolf joins you" : " wild wolves join you"), "entity.player.levelup");
-				LightVsBlight.LOGGER.info("LVB AI: {} tamed {} wolves at site {}", side, tamed, s.index);
+				dressDen(s);
+				setFlag(s);
+				s.nextVolunteerTick = match.tick + 20 * 20;
+				UnitType t = denAnimal(side);
+				Fx.burst(level, side == Side.HEARTH ? ParticleTypes.HEART : side == Side.BLIGHT ? ParticleTypes.SCULK_SOUL : ParticleTypes.FLAME, s.pos().add(0, 1, -2), 20, 2, 0.05);
+				Fx.sound(level, s.pos(), side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME : side == Side.BLIGHT ? SoundEvents.SPIDER_AMBIENT : SoundEvents.HOGLIN_ANGRY, 2.5f, 0.8f);
+				match.announce(f, "Beast Den taken: it gives us a " + t.label + " every " + time(denSeconds(side)) + ", up to " + denMax(side) + " at a time", "entity.player.levelup");
+				if (enemy != null) match.announce(enemy, before == enemy.side ? "We've lost a Beast Den: it works for the enemy now" : "The enemy has taken a Beast Den", "");
 			}
 		}
 		LightVsBlight.LOGGER.info("LVB AI: {} took site {} ({}) from {}", side, s.index, s.kind, before == null ? "nobody" : before);

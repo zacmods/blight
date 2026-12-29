@@ -130,9 +130,9 @@ public class Match {
 		this.sites = new Sites(this);
 	}
 
-	/** Outpost guards and wild wolves. Not one of the two sides: never wins, never loses, has no buildings. */
+	/** Outpost guards and turned piglins. Not one of the two sides: never wins, never loses, has no buildings. */
 	public final Faction neutral;
-	/** Villages, pillager outposts and wolf dens. */
+	/** Villages, pillager outposts and Beast Dens. */
 	public final Sites sites;
 
 	/** The two sides, then the neutrals: everything that owns units. */
@@ -159,15 +159,13 @@ public class Match {
 
 	/**
 	 * Whether units {@code a} and {@code b} are foes (it works both ways). The two sides always fight; outpost guards
-	 * fight only sides that attacked their outpost; wild wolves and the Blight fight (wolves hunt the undead, as in vanilla), but wild wolves and the
-	 * Hearth leave each other alone unless one attacks the other (then it hits back on its own). Turned piglins and the Blight are both undead: no fight.
+	 * fight only sides that attacked their outpost; Turned piglins and the Blight are both undead: no fight.
 	 */
 	public boolean hostile(Unit a, Unit b) {
 		if (a.faction == b.faction) return false;
 		Unit wild = a.faction == neutral ? a : b.faction == neutral ? b : null;
 		if (wild == null) return true;
 		Unit other = wild == a ? b : a;
-		if (wild.type == UnitType.WOLF) return other.faction.side == Side.BLIGHT;
 		// a piglin that has turned is undead: the Blight's own kind, whatever it was sent here to do
 		if (UNDEAD_KIN && other.faction.side == Side.BLIGHT && (wild.type == UnitType.ZOMBIFIED_PIGLIN || wild.type == UnitType.ZOGLIN)) return false;
 		if (wild.guardOf != null) return wild.guardOf.provoked.contains(other.faction.side); // outposts keep the peace until attacked
@@ -450,7 +448,7 @@ public class Match {
 
 		// The map is mirrored through its centre so neither side gets the better half. Each side has a home field near
 		// its base and, out on its own flank, a village with a field beside it; a pillager outpost sits on each half and
-		// a wolf den on each far flank; the big Motherlode is in the middle, between the bases.
+		// a Beast Den on each far flank; the big Motherlode is in the middle, between the bases.
 		taken.clear();
 		taken.add(new double[]{hearthBase.x, hearthBase.z, 24});
 		taken.add(new double[]{blightBase.x, blightBase.z, 24});
@@ -2203,18 +2201,6 @@ public class Match {
 				u.mob.isVehicle(), inside == null ? "-" : inside.type, walk == null || walk.reachable(feet.getX(), feet.getZ()), around, near);
 	}
 
-	/** Hands a unit (the same mob) to another faction: tamed wolves. Returns the new unit, or null. */
-	public Unit changeOwner(Unit u, Faction to) {
-		if (!u.alive()) return null;
-		u.faction.units.remove(u);
-		Unit n = new Unit(u.mob, u.type, to, this);
-		n.anchor = u.pos();
-		to.units.add(n);
-		unitsByEntity.put(u.mob.getId(), n);
-		equipForLevel(n);
-		return n;
-	}
-
 	private static final boolean FIRE_FADES = Tune.f("fire.fades", 0f) > 0;
 
 	public void damageBuilding(Building b, float amount, Faction attacker) {
@@ -3279,7 +3265,7 @@ public class Match {
 		for (Sites.Site s : sites.list) {
 			v.sites.add(new MatchView.SiteEntry(s.kind.ordinal(), s.center.getX(), s.center.getY(), s.center.getZ(),
 					s.owner == null ? -1 : s.owner.ordinal(), s.capturing == null ? -1 : s.capturing.ordinal(),
-					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.guards.size(), (float) s.kind.radius,
+					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.kind == Sites.Kind.DEN && s.owner == f.side ? sites.denWait(s) : s.guards.size(), (float) s.kind.radius,
 					(s.contacted.contains(f.side) ? MatchView.SiteEntry.TALKED : 0) | (s.provoked.contains(f.side) ? MatchView.SiteEntry.HOSTILE : 0)
 							| (s.kind == Sites.Kind.OUTPOST && s.cleared ? MatchView.SiteEntry.RUINED : 0)));
 		}

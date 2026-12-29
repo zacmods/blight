@@ -240,19 +240,19 @@ public class AiCommander {
 	/** Lab knob: 0 = the Gilded AI of v0.24, which called its village squads home halfway through the capture. */
 	private static final boolean SITE_SENSE = Tune.f("ai.sites", 1f) > 0;
 
-	/** Can this piglin or hoglin reach the village its squad is taking, and hold it until it is ours, before it turns? */
+	/** Can this piglin or hoglin reach the village or den its squad is taking, and hold it until it is ours, before it turns? */
 	private boolean canTakeVillage(Unit u) {
-		if (siteTarget == null || siteTarget.kind != Sites.Kind.VILLAGE || !siteSquad.contains(u)) return false;
+		if (siteTarget == null || siteTarget.kind == Sites.Kind.OUTPOST || !siteSquad.contains(u)) return false;
 		double walk = Math.max(0, siteTarget.distanceTo(u.pos()) - siteTarget.kind.radius) / 3.5;
 		double hold = siteTarget.kind.seconds - (siteTarget.capturing == f.side ? siteTarget.progress : 0);
 		return u.zombifyLimit() - u.offRackTicks > 20 * (walk + hold + 3);
 	}
 
-	/** Sends a squad to hold a village, an outpost or (Hearth) a wolf den, then leaves it there on guard. */
+	/** Sends a squad to hold a village, an outpost or a Beast Den, then leaves it there on guard. */
 	private void manageSites() {
 		siteSquad.removeIf(u -> !u.alive());
 		if (siteTarget != null) {
-			boolean taken = siteTarget.owner == f.side || (siteTarget.kind == Sites.Kind.DEN && siteTarget.cleared)
+			boolean taken = siteTarget.owner == f.side
 					|| (siteTarget.kind == Sites.Kind.OUTPOST && (siteTarget.cleared || siteTarget.contacted.contains(f.side)));
 			if (taken || siteSquad.size() < 2 || match.playTicks - siteSince > 20 * 150) {
 				// whoever is left keeps guarding it (their post is there now) but is free for attack waves again
@@ -279,7 +279,7 @@ public class AiCommander {
 		double bestScore = Double.MAX_VALUE;
 		for (Sites.Site s : match.sites.list) {
 			if (s.owner == f.side) continue;
-			if (s.kind == Sites.Kind.DEN && (f.side != Side.HEARTH || s.cleared)) continue;
+			if (s.kind == Sites.Kind.DEN && !Sites.DENS) continue;
 			if (s.kind == Sites.Kind.OUTPOST) {
 				// the Hearth walks up to talk (then hires there); the Blight walks in to consume it
 				if (!difficulty.tricks || s.cleared) continue;
@@ -299,7 +299,7 @@ public class AiCommander {
 		int want = target.kind == Sites.Kind.DEN ? 3 : target.kind == Sites.Kind.OUTPOST ? (f.side == Side.HEARTH || SITE_SENSE && f.side == Side.NETHER ? 2 : 4) : 5;
 		if (target.owner != null && target.owner != Side.NEUTRAL) {
 			// taking a site from the enemy is a fight: go in strength, and the Blight goes at night
-			want = 8;
+			want = target.kind == Sites.Kind.DEN ? 6 : 8;
 			if (f.side == Side.BLIGHT && !match.night) return;
 			int defenders = 0;
 			for (Unit e : f.enemy().units) if (e.alive() && e.type.damage > 0 && target.distanceTo(e.pos()) < 24) defenders++;

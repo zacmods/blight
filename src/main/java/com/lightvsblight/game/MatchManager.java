@@ -227,7 +227,7 @@ public final class MatchManager {
 	}
 
 	private static final java.util.Map<Side, Float> repairFrom = new java.util.EnumMap<>(Side.class);
-	private static Sites.Site testVillageH, testVillageB, testDen;
+	private static Sites.Site testVillageH, testVillageB, testDen, testDenB;
 	private static final java.util.Map<Unit, Vec3> testMarchers = new java.util.HashMap<>();
 	/** Tech check: the new mounted units and when the Storm Call test ran. */
 	private static final java.util.Map<Unit, Vec3> testRiders = new java.util.HashMap<>();
@@ -586,21 +586,25 @@ public final class MatchManager {
 	}
 
 	/**
-	 * Holding the ground: three Militia walk into the Hearth's village and three zombies into the Blight's, and two
-	 * Militia into the Hearth's wolf den; by 65 s the villages should be recruited and infected and the wolves tamed.
+	 * Holding the ground: three basic fighters of each side walk into the village and the Beast Den nearest its base. By
+	 * 65 s the villages and dens should be theirs, by 100 s each den should have made its owner's animal. Then the first
+	 * side takes the second side's den, and by 135 s that den must make the first side's animals instead.
 	 */
 	private static void selftestSites(Match m) {
 		Faction[] fs = pair(m);
-		Faction a = fs[0], b = fs[1], hearth = m.faction(Side.HEARTH);
+		Faction a = fs[0], b = fs[1];
 		if (m.playTicks == 20 * 32) {
 			testVillageH = nearestSite(m, Sites.Kind.VILLAGE, a.basePos);
 			testVillageB = nearestSite(m, Sites.Kind.VILLAGE, b.basePos);
-			testDen = hearth == null ? null : nearestSite(m, Sites.Kind.DEN, hearth.basePos);
+			testDen = nearestSite(m, Sites.Kind.DEN, a.basePos);
+			testDenB = nearestSite(m, Sites.Kind.DEN, b.basePos);
+			if (testDenB == testDen) testDenB = null;
 			if (testVillageH != null) for (int i = 0; i < 3; i++) testSquad(m.spawnUnit(a, basicFighter(a.side), testVillageH.pos().add(i * 1.5 - 1.5, 0, 2)));
 			if (testVillageB != null && testVillageB != testVillageH) {
 				for (int i = 0; i < 3; i++) testSquad(m.spawnUnit(b, basicFighter(b.side), testVillageB.pos().add(i * 1.5 - 1.5, 0, 2)));
 			}
-			if (testDen != null) for (int i = 0; i < 2; i++) testSquad(m.spawnUnit(hearth, UnitType.MILITIA, testDen.pos().add(i * 1.5, 0, 1.5)));
+			if (testDen != null) for (int i = 0; i < 2; i++) testSquad(m.spawnUnit(a, basicFighter(a.side), testDen.pos().add(i * 1.5, 0, 1.5)));
+			if (testDenB != null) for (int i = 0; i < 2; i++) testSquad(m.spawnUnit(b, basicFighter(b.side), testDenB.pos().add(i * 1.5, 0, 1.5)));
 			LightVsBlight.LOGGER.info("LVB SELFTEST: site check, squads sent to villages {} ({}) and {} ({}), den {}", testVillageH == null ? -1 : testVillageH.index,
 					a.side, testVillageB == null ? -1 : testVillageB.index, b.side, testDen == null ? -1 : testDen.index);
 		}
@@ -615,13 +619,40 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, {} village {} owner={} progress={}", b.side, testVillageB.index, testVillageB.owner, testVillageB.progress);
 				if (testVillageB.owner != b.side) unitProblems.add(b.side + " units holding a village didn't take it");
 			}
-			if (testDen != null) {
-				int wolves = hearth.countUnits(UnitType.WOLF);
-				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} owner={} cleared={} Hearth wolves={}", testDen.index, testDen.owner, testDen.cleared, wolves);
-				if (testDen.owner != Side.HEARTH && !testDen.cleared) unitProblems.add("Hearth militia holding a wolf den didn't tame the wolves");
-			}
+			checkDen(testDen, a.side, false);
+			checkDen(testDenB, b.side, false);
 			for (Unit u : siteSquads) u.aiIgnore = false;
 		}
+		if (m.playTicks == 20 * 100) {
+			checkDen(testDen, a.side, true);
+			checkDen(testDenB, b.side, true);
+			denRaid.clear();
+			if (testDenB != null && testDenB.owner == b.side) {
+				for (Unit u : new java.util.ArrayList<>(b.units)) if (testDenB.distanceTo(u.pos()) < 16) u.mob.discard();
+				for (int i = 0; i < 3; i++) {
+					Unit u = m.spawnUnit(a, basicFighter(a.side), testDenB.pos().add(i * 1.5 - 1.5, 0, 2));
+					if (u == null) continue;
+					u.aiIgnore = true;
+					denRaid.add(u);
+				}
+			}
+		}
+		if (m.playTicks == 20 * 135 && !denRaid.isEmpty()) {
+			if (denRaid.stream().anyMatch(Unit::alive)) checkDen(testDenB, a.side, true);
+			for (Unit u : denRaid) if (u.alive()) u.mob.discard();
+			for (Unit u : new java.util.ArrayList<>(testDenB.volunteers)) if (u.alive()) u.mob.discard();
+			m.sites.release(testDenB);
+		}
+	}
+
+	private static final java.util.List<Unit> denRaid = new java.util.ArrayList<>();
+
+	private static void checkDen(Sites.Site den, Side side, boolean animals) {
+		if (den == null) return;
+		String made = den.volunteers.stream().map(u -> u.type.label).toList().toString();
+		LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} for {}: owner={} progress={} animals={}", den.index, side, den.owner, den.progress, made);
+		if (den.owner != side) unitProblems.add(side + " units holding a den didn't take it");
+		else if (animals && den.volunteers.stream().noneMatch(u -> u.type == Sites.denAnimal(side))) unitProblems.add("the den " + side + " holds made none of its animals");
 	}
 
 	/** Site-test units stay put (the AI would march them off) until the check is done. */

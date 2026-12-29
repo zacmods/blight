@@ -45,7 +45,7 @@ public class MatchView {
 	public final List<UnitEntry> units = new ArrayList<>();
 	public final List<BuildingEntry> buildings = new ArrayList<>();
 	public final List<FieldEntry> fields = new ArrayList<>();
-	/** Villages, outposts and wolf dens. */
+	/** Villages, outposts and Beast Dens. */
 	public final List<SiteEntry> sites = new ArrayList<>();
 	/** Game speed (1 = normal) and whether the match is paused. */
 	public float speed = 1f;
@@ -117,7 +117,7 @@ public class MatchView {
 
 	/**
 	 * A neutral site. kind = Sites.Kind ordinal; owner and capturing = Side ordinal or -1; progress 0..1 toward the
-	 * capturing side taking it; guards = outpost guards or den wolves left; radius = how close units must be to hold it.
+	 * capturing side taking it; guards = outpost guards left, or for a den you hold the seconds until its next animal (0 = it has all it can); radius = how close units must be to hold it.
 	 */
 	public record DarkZoneEntry(float x, float z, float radius, int secondsLeft) {}
 

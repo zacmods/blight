@@ -5,7 +5,7 @@ public enum Side {
 	BLIGHT("Blight", 0xFFA45CE0),
 	/** The Gilded (named by Zac, v0.24): piglins and fire. The code still says NETHER, its working name. */
 	NETHER("Gilded", 0xFFE8603A),
-	/** Outpost guards, wild wolves and zombified piglins: not a player side, never one of a match's two factions. */
+	/** Outpost guards and zombified piglins: not a player side, never one of a match's two factions. */
 	NEUTRAL("Neutral", 0xFFC8B89A);
 
 	/** The sides a match can be played between (any two of them). */

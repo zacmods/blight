@@ -1,4 +1,4 @@
-# Shardfall (v0.37)
+# Shardfall (v0.38)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -121,7 +121,7 @@ Every battlefield is laid out the same way, mirrored through its centre so neith
 - **Home field** (14 crystals) near each base.
 - **A village** out on each side's flank, with an 18-crystal field beside it.
 - **The Motherlode** in the middle: 26 crystals that grow faster than anywhere else.
-- **A pillager outpost** on each half, and **a wolf den** on each far flank.
+- **A pillager outpost** on each half, and **a Beast Den** on each far flank.
 
 Sites are claimed by **holding the ground**: have units inside the ring around the site and none of the enemy's,
 and a bar fills (about 20 seconds for a village with one unit; more units go faster, up to 1.6x). If both sides are
@@ -132,11 +132,15 @@ on purpose: taking ground takes boots).
 | --- | --- | --- |
 | Village | Recruit it: +1 Starshard a second, light that stops the creep, and up to 3 Militia volunteers who defend it | Infect it: +1 Starshard a second, and up to 3 zombies rise there to defend it |
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
-| Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+500) |
-| Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
-| Wolf den | Hold it for about 6 seconds to tame its 3 wolves | Wolves hunt the undead: kill them for the bounty |
+| Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+1000) |
+| Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500, or +1000 for the Blight); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
+| Beast Den | Hold it for about 8 seconds: a Wolf every minute, up to 3 alive | The same: a Spider every minute, up to 3 alive |
 
-Hover a site's name for a reminder. The AI goes for sites too: it sends squads to villages and (Hearth) dens, the
+The **Gilded** hold villages (piglins) and dens (a Hoglin every 2:20, up to 2 alive) the same way, and theirs don't turn while they
+stay there. A den pays no Starshard and is never used up: take it from the other side and it makes your animals instead.
+The units it already gave them stay theirs.
+
+Hover a site's name for a reminder. The AI goes for sites too: it sends squads to villages and dens, the
 Hearth AI talks to outposts and hires bands there, and the Blight AI consumes them.
 
 ### Tech levels (v0.15)
@@ -342,6 +346,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.38**: Beast Dens replace the wolf dens. Any side can hold one and gets its own animals from it every so often (wolves, spiders or hoglins); the other side can take it. A village or den that changes hands no longer counts the old holder's units against the new one.
 - **v0.37**: units obey a move order at once, even mid-fight, and stay where you pull them back to; right-clicking open ground near a building no longer counts as clicking the building; Giants cost 475 (was 400), are a little weaker and need the new Raise Giants upgrade, but the Blight starts with one; the Eclipse Altar gets an upgrade, Long Night; the Wither roams over its target; Gilded buildings only have to touch netherrack and spread their own, also where new units gather; mercenaries cost more and each band has a wait before it can be hired again; an outpost pays the Blight 1,000; big units widen one gap in a wall instead of making several too narrow for them; The Heart earns 3 a second (was 2.5); the AI earns 70% of your income on Normal and 85% on Hard.
 - **v0.36**: Giants no longer snag on everything (a little smaller, so they fit where a Zombie does); Endermen stay with the army instead of teleporting at random by day or when a tower hits them; big units go through a gap in a wall instead of stopping beside it; harvesters under attack run to a Depot that isn't being raided; units that stray over the map's edge come back; the Gilded earn 7% more from crystals.
 - **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; bamboo is cleared from every battlefield; the camera no longer jumps for a player who joined someone else's game.
