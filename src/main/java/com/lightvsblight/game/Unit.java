@@ -263,15 +263,16 @@ public class Unit {
 	/**
 	 * Pulled out of a fight by a person: hold the new spot. Before v0.37 a unit went looking for the enemy (up to 30
 	 * blocks away) the moment it arrived, so a short retreat undid itself. It hits what comes close; it is its old self
-	 * again once someone hurts it here, or after five seconds with no enemy in sight.
+	 * again once a soldier hurts it here, or after five seconds with no enemy unit or building in sight.
 	 */
 	private boolean tickPulledBack() {
-		if (lastHurtTick > postedAt + 30) {
+		if (lastHurtTick > postedAt + 30 && lastAttacker != null && lastAttacker.alive()) {
 			pulledBack = false;
 			return false;
 		}
 		if ((match.tick + mob.getId()) % 10 == 0) {
-			if (match.nearestEnemyUnit(this, type.sight + 6, java.util.Set.of()) != null) quietSince = match.tick;
+			if (match.nearestEnemyUnit(this, type.sight + 6, java.util.Set.of()) != null
+					|| match.nearestEnemyBuilding(faction, pos(), type.sight + 4) != null) quietSince = match.tick;
 			else if (match.tick - quietSince > 100) {
 				pulledBack = false;
 				return false;

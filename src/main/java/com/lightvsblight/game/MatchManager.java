@@ -713,7 +713,51 @@ public final class MatchManager {
 
 	private static final java.util.List<Unit> orderSquad = new java.util.ArrayList<>(), orderFoes = new java.util.ArrayList<>();
 	private static final java.util.List<Vec3> orderFrom = new java.util.ArrayList<>();
-	private static Vec3 orderTo;
+	private static Vec3 orderTo, orderAt;
+	private static Building pullFrom;
+	private static final java.util.List<Unit> pulled = new java.util.ArrayList<>(), pulledOld = new java.util.ArrayList<>();
+
+	/**
+	 * Pulled off a building: at 172 s two pairs of Iron Golems attack an enemy building; at 178 s both are told to go 12
+	 * blocks away, one pair as a commander does it, the other by the rules before v0.37. Fourteen seconds later the first
+	 * pair must still be there (the other goes straight back to the building: Zac's "locked on that task").
+	 */
+	private static void selftestPullBack(Match m, Faction a) {
+		if (a.side != Side.HEARTH || orderAt == null) return;
+		if (m.playTicks == 20 * 172) {
+			pulled.clear();
+			pulledOld.clear();
+			pullFrom = m.place(a.enemy(), a.enemy().side == Side.BLIGHT ? BuildingType.SHRIEKER : BuildingType.FORTRESS, (int) Math.floor(orderAt.x), (int) Math.floor(orderAt.z));
+			pullFrom.testOnly = true;
+			while (!pullFrom.complete) pullFrom.tickRise(m.level);
+			pullFrom.hp = 20000;
+			for (int i = 0; i < 4; i++) {
+				Unit u = m.spawnUnit(a, UnitType.IRON_GOLEM, pullFrom.door().add(i * 1.6 - 2.4, 0, 1));
+				if (u == null) continue;
+				u.aiIgnore = true;
+				u.orderAttack(pullFrom);
+				(i % 2 == 0 ? pulled : pulledOld).add(u);
+			}
+		}
+		if (pullFrom == null) return;
+		if (m.playTicks == 20 * 178) {
+			Vec3 dir = orderTo.subtract(orderAt).normalize(), to = orderAt.add(dir.scale(12));
+			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("move", "", pulled.stream().filter(Unit::alive).mapToInt(u -> u.mob.getId()).toArray(), to.x, to.y, to.z, -1, -1));
+			for (Unit u : pulledOld) u.orderMove(to, false);
+		}
+		if (m.playTicks == 20 * 181 || m.playTicks == 20 * 185 || m.playTicks == 20 * 192) {
+			String now = pulled.stream().filter(Unit::alive).map(u -> Math.round(pullFrom.distanceTo(u.pos())) + "b " + u.order).toList().toString();
+			String old = pulledOld.stream().filter(Unit::alive).map(u -> Math.round(pullFrom.distanceTo(u.pos())) + "b " + u.order).toList().toString();
+			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, pulled off a building {} s ago, distance to it: {}; by the old rules: {}", m.playTicks / 20 - 178, now, old);
+			if (m.playTicks == 20 * 192) {
+				for (Unit u : pulled) if (u.alive() && pullFrom.distanceTo(u.pos()) < 5) unitProblems.add("a unit pulled off a building went back to it");
+				for (Unit u : pulled) if (u.alive()) u.mob.discard();
+				for (Unit u : pulledOld) if (u.alive()) u.mob.discard();
+				if (!pullFrom.destroyed) m.removeQuietly(pullFrom);
+				pullFrom = null;
+			}
+		}
+	}
 
 	/**
 	 * Orders in the middle of a fight: at 150 s three heavies of the first side are set among four enemies; two seconds
@@ -752,6 +796,7 @@ public final class MatchManager {
 				Unit u = m.spawnUnit(a, heavy, at.add(i * 2 - 2, 0, 0));
 				if (u == null) continue;
 				u.aiIgnore = true;
+				orderAt = at;
 				orderSquad.add(u);
 			}
 			for (int i = 0; i < 4; i++) {
@@ -762,6 +807,7 @@ public final class MatchManager {
 			}
 		}
 		if (orderTo == null) return;
+		selftestPullBack(m, a);
 		if (m.playTicks == 20 * 152) {
 			int fighting = 0;
 			for (Unit u : orderSquad) {
