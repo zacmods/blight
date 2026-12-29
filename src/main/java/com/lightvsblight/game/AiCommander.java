@@ -95,8 +95,8 @@ public class AiCommander {
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 1f);
 		this.fight = habit("fight", 0f);
-		this.post = habit("post", 1f);
-		f.wary = habit("wary", 1f);
+		this.post = habit("post", 0f);
+		f.wary = habit("wary", 0f);
 		float s = Tune.f("ai.spread", -1f);
 		this.spread = s >= 0 ? s : random.nextFloat();
 		this.mass = habit("mass", 1f) && !zac && rush <= 0;
@@ -1320,7 +1320,7 @@ public class AiCommander {
 		if (mass && f.enemy().basePos != null) {
 			// one army that can win instead of a handful of units every minute
 			Vec3 t = pickTarget();
-			double mine = worth(home), foe = t == null ? 0 : strengthAt(f.enemy(), t, 40), minutes = match.playTicks / 1200.0;
+			double mine = worth(home), foe = t == null ? 0 : strengthAt(f.enemy(), t, Tune.f("mass.near", 40f)), minutes = match.playTicks / 1200.0;
 			double need = Math.max(Math.min(6000, Tune.f("mass.base", 500f) + Tune.f("mass.rise", 170f) * minutes), foe * 1.2);
 			go = mine >= (goodTime ? need : need * 1.5)
 					|| goodTime && match.playTicks - lastWaveAt > 20 * 300 && mine >= Math.max(700, foe * 0.9);

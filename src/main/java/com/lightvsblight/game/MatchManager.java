@@ -207,7 +207,7 @@ public final class MatchManager {
 					}
 					LightVsBlight.LOGGER.info("LVB SELFTEST: wall check gap at {},{}: heights around it{} (x: not walkable)", b.minX(), b.minZ(), ground);
 				}
-				for (Unit u : testBreakers) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: wall check unit {}", u.stallDiag());
+				for (Unit u : testBreakers) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: wall check unit {} | {}", u.stallDiag(), u.walkTrace());
 			}
 			boolean done = ringStage == 2 ? ringed.destroyed || ringed.hp <= 0 : hit;
 			int most = ringStage == 0 ? 4 : 10;
