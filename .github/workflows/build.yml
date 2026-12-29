@@ -59,6 +59,8 @@ jobs:
           COMMON=$(find .gradle/loom-cache ~/.gradle/caches -name "minecraft-common-*.jar" 2>/dev/null | head -1)
           echo "common: $COMMON"
           javap -p -cp "${COMMON:-$JAR}" net.minecraft.server.network.ServerGamePacketListenerImpl | grep -iE "shouldCheck|handleMovePlayer| player;" || true
+          EM=$(unzip -l "${COMMON:-$JAR}" | grep -oE "net/minecraft/[a-z/]*/EnderMan.class" | head -1 | sed 's/.class//; s#/#.#g'); echo "== $EM"
+          javap -p -cp "${COMMON:-$JAR}" $EM | grep -iE "class|teleport|AiStep|hurt" || true
           for c in net.minecraft.sounds.SoundEvent net.minecraft.sounds.Music net.minecraft.sounds.SoundSource; do
             echo "== $c"; javap -p -cp "${COMMON:-$JAR}" $c 2>&1 | head -40
           done
