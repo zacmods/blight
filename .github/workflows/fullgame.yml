@@ -18,6 +18,9 @@ on:
       difficulty:
         description: AI difficulty for both sides (EASY, NORMAL, HARD, EXPERT = equal terms)
         default: 'EXPERT'
+      tune:
+        description: Lab knobs (map.bamboo=1 plays in a bamboo jungle)
+        default: ''
 
 concurrency:
   group: fullgame-${{ github.run_id }}
@@ -46,7 +49,7 @@ jobs:
           echo "eula=true" > run-full/eula.txt
           printf "pause-when-empty-seconds=0\ndifficulty=normal\nonline-mode=false\n" > run-full/server.properties
           timeout -k 30 19800 ./gradlew runFullgame --console=plain --no-daemon -Plvb.full=${{ matrix.pair }} \
-            -Plvb.full.minutes=${{ inputs.minutes }} -Plvb.full.difficulty=${{ inputs.difficulty }} > full.log 2>&1 || true
+            -Plvb.full.minutes=${{ inputs.minutes }} -Plvb.full.difficulty=${{ inputs.difficulty }} "-Plvb.tune=${{ inputs.tune }}" > full.log 2>&1 || true
           echo "=== errors"; grep -E "ERROR|Exception" full.log | head -20
           echo "=== game"
           grep -E "LVB FULL|LVB EVENT|LVB STATUS|LVB STUCK|LVB AI: \w+ wave|LVB AI: .*(Breach|Rainstorm|tamed|to take site)|LVB PERF" full.log | cut -c1-2000
