@@ -77,7 +77,7 @@ Both players need the same version of Shardfall (and Fabric API), and a Minecraf
 | - and = | Slower / faster game speed, a quarter step at a time |
 
 A move order is obeyed at once, even in the middle of a fight (v0.37), and units pulled back that way hold their new spot: they hit what comes
-close, and only go after the enemy again when hurt there or once none has been in sight for five seconds. Use Attack-move (F) to send them back in.
+close, and only go after the enemy again when shot at from further off, or once none has been in sight for five seconds. Use Attack-move (F) to send them back in.
 
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.

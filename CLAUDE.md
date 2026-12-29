@@ -151,7 +151,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 ## Start here (current state, Dec 29 2026)
 
 - **Version v0.37** (Dec 29 2026, from Zac's v0.36 play): orders heard at once, Giants behind an upgrade, Long Night for the Eclipse, a roaming Wither, Gilded ground, dearer mercenaries with waits,
-  AI income 70% / 85%. Jar: run RUNID (`shardfall-0.37.0.jar`).
+  AI income 70% / 85%. Jar: run 52618182723 (`shardfall-0.37.0.jar`).
   Ask: do units now go where they're told; is hiring a real choice against training; are the Gilded easier to run; Normal at 70%.
 - **Wolf dens: waiting for Zac's pick.** He finds them useless (Hearth only) and asked for ideas; offered: a Trial Vault (recommended), a watchtower, or dens that serve all three sides.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
@@ -525,12 +525,14 @@ Final check, seeds 689-692, both starts, ~96 a pairing (+-10): 55/59/45. Stops a
 
 v0.37 (Dec 29 2026, from Zac's v0.36 play). (1) **Orders**: "units seem locked on their task". `Match.handleAction` now ends in `Unit.heed(wasFighting)` for a person's orders: drops the old path, wall, failed-search waits and queue place;
 `stepToward` while the path waits. The real cause, reproduced in the self-test (`selftestPullBack`, a pair by the old rules beside it): an idle unit attacks any enemy building in sight, so units pulled off a building walked back to it the moment they arrived.
-`pulledBack` holds the spot until a soldier hurts them there or 5 s pass with no enemy unit or building in sight. AI orders don't use it. Also `CommanderScreen.buildingAt` now needs the mouse ray to meet the building's box: its screen rectangle took in open ground, so
+`pulledBack` holds the spot until someone shoots them from further off or 5 s pass with no enemy unit or building in sight. AI orders don't use it. Also `CommanderScreen.buildingAt` now needs the mouse ray to meet the building's box: its screen rectangle took in open ground, so
 "move there" could mean "attack that". (2) **Giant**: 475, 185 hp, 11.5 dmg, 20 s, after `Research.RAISE_GIANTS` (400, Caves; `Research.needed(type)` is general), one at the start (`blight.giant`). (3) **Superweapons**: enemy buildings lost within 45 s of a cast, 3,600 casts:
 Lance 1.77, Wither 1.56, Eclipse 1.18. So the Eclipse kept its strength and got LONG_NIGHT (40 s of tearing, 3 minutes of dark) as the other two have an upgrade. The Wither roams (`witherAt`, `wither.roam`). (4) **Gilded ground**: touching is enough (`rack.touch`), own radius
 half the size + 4, an apron in front of Bastions and Hoglin Pens (`Territory.apron`: the rally point used to lie outside the building's own ground). It lifted the Gilded ~11 points in both pairings. (5) **Mercenaries**: 375/450/900, waits 2/3/5 minutes per side and band
 (`Sites.hireAgain`, `MatchView.mercWait`); outposts pay the Blight 1000. (6) **Walls**: the three-Hoglin failure was each breaking its own one-wide hole; `Match.wallBesideGap` makes them widen one. A half-way search that ends where the unit stands is no way either.
-(7) `GILDED_YIELD` 1.46, `HEART_INCOME` 3. Same maps, ~70 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): v0.36 rules 69/60/40, v0.37 before incomes 59/49/29. FINALLINE
+(7) `GILDED_YIELD` 1.46, `HEART_INCOME` 3. Same maps, ~70 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): v0.36 rules 69/60/40, v0.37 before incomes 59/49/29. Final rules: 42/49/39 over ~71 (seeds 706-708);
+with the batch at almost the same incomes (704-705: 50/58/61) 45/53/47 over ~118. Games over 35 minutes still go to the Blight against the Hearth (29% of 41). Seeds used so far: up to 708. Self-tests 5 of 6 on the shipped build: the order check called a Giant
+in mid-jump up a ledge "not moving" (fixed after). `pulledBack` units fight what follows them within 9 blocks of their spot.
 Build workflow inputs: `pair` (who plays the screenshot match) and `tune` (also for the self-tests: old behaviour as a control). `UNIT.cost` knobs are multipliers, not prices.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):

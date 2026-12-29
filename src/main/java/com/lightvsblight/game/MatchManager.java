@@ -832,7 +832,7 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
 						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
 				if (early && all - left < 1.5) LightVsBlight.LOGGER.info("LVB SELFTEST: order trace slow start: {} | {}", u.orderDiag(), u.walkTrace());
-				if (early ? all - left < 0.8 : u.order == Unit.Order.MOVE ? all - left < 2.5 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
+				if (early ? all - left < 0.8 && !u.walking() : u.order == Unit.Order.MOVE ? all - left < 2.5 : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
 			}
 		}
 		if (m.playTicks == 20 * 168) {

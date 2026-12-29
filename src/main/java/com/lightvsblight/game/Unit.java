@@ -1565,6 +1565,11 @@ public class Unit {
 	 * and above, the walk survey against the real ground in the 5x5 around it, and the survey along the line to its
 	 * next route waypoint (s = survey height, g = real ground, r = reachable in the survey).
 	 */
+	/** On a path right now. */
+	public boolean walking() {
+		return !mob.getNavigation().isDone();
+	}
+
 	/** Self-test: what a unit just told to move is up to. */
 	public String orderDiag() {
 		return type + " at " + String.format("%.1f,%.1f,%.1f", pos().x - match.x0, pos().y, pos().z - match.z0) + " " + order + " urgent=" + urgent + " held=" + pulledBack + " ground=" + mob.onGround()
