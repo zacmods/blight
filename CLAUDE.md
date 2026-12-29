@@ -514,7 +514,7 @@ Self-tests 5 of 6 on the shipped build (6 of 6 on the one before; only the map-e
 (`goal=-`, `noPath=3`) for the rest of the minute. Not chased; look at `Unit.atBreach` and the "close enough" rule if Zac sees big units stop at a gap. (Fixed in v0.36.)
 Screenshots play the Blight against the Hearth now (`-Plvb.pair=`), with a Giant set by The Heart at 235 s.
 
-v0.36 (Dec 29 2026, AI games only, ~2,000). v0.35's own numbers first, pooled over 609 games (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 47/59/59, a game 23-52 minutes, median 34; the AI holds ~270 Starshard on average.
+v0.36 (Dec 29 2026, AI games only, ~3,000). v0.35's own numbers first, pooled over 609 games (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 47/59/59, a game 23-52 minutes, median 34; the AI holds ~270 Starshard on average.
 (1) **Giant** stopped 100-460 times a game: at scale 0.28 it was 1.008 wide (the pathfinder then wants 2 blocks, `Unit.wide()` said 1) and 3.4 tall. 0.245 = 0.88 x 2.9: stops down two thirds, win rates unchanged. New big units:
 keep the width under 1.0 or over 1.1. (2) **Enderman**: vanilla `teleport()` fires in daylight and on any hit without a living attacker (our towers do magic damage), up to 64 blocks: `EndermanMixin` returns false in the arena. The class is
 `monster.Enderman` in 26.3, not EnderMan. (3) `walk.stall`: a partial path that ends where the unit stands counted as a way, so it stood there forever (the Hoglins at the gap; `fight()` never calls `unstuck`). (4) `flee.safe`: harvesters ran to the
