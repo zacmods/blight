@@ -1,4 +1,4 @@
-# Shardfall (v0.35)
+# Shardfall (v0.36)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -12,7 +12,7 @@ Requirements: **JDK 25** (Minecraft 26.3 needs Java 25).
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod jar ends up in `build/libs/shardfall-0.35.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
+The mod jar ends up in `build/libs/shardfall-0.36.0.jar`. Drop it into your `mods` folder next to Fabric API (0.169.0+26.3 or newer) and Fabric Loader 0.20.1+.
 
 To test straight from the dev environment: `./gradlew runClient`.
 
@@ -324,7 +324,7 @@ changes the music.
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
-- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 21, an Ember Glutton about 27.
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 21, an Ember Glutton about 28.
 - **The Blight's own income (v0.35):** The Heart brings 2.5 Starshard a second by itself. While the Blight has fewer than 12 soldiers, each Graveyard raises a free Zombie every 25 seconds.
 - **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (half the time, on Normal and Hard worlds alike; never on Easy). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
@@ -338,6 +338,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.36**: Giants no longer snag on everything (a little smaller, so they fit where a Zombie does); Endermen stay with the army instead of teleporting at random by day or when a tower hits them; big units go through a gap in a wall instead of stopping beside it; harvesters under attack run to a Depot that isn't being raided; units that stray over the map's edge come back; the Gilded earn 7% more from crystals.
 - **v0.35**: a far smarter AI and a new difficulty, Expert; a stronger Blight early on (income from The Heart, free Zombies while its army is small, cheaper and faster Zombies and Skeletons, the Giant); 14 new upgrades, 9 of them the Blight's, two for Bone Spires; buildings about twice as tough, towers that grow with their side's level; Starshard comes in about a quarter slower; Copper Golems cost 200 and Copper Carts need Stone; AI bases laid out differently every match; bamboo is cleared from every battlefield; the camera no longer jumps for a player who joined someone else's game.
 - **v0.34**: one on one against another person, on a home network (Open to LAN) or a server: a lobby where you each pick a faction, shared pause and game speed, and a match that waits when someone loses connection.
 - **v0.33**: the population limit is 200 a side (it was 100). Big armies look for their paths over a few ticks instead of all in one, so ordering everybody at once no longer makes the game hitch.

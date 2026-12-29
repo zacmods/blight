@@ -60,6 +60,8 @@ of a kit, not a person's.
 | `smart.eco/mass/mix/tech/fight` (`SIDE.smart.*`) | v0.35 AI habits: field Depots and more harvesters (1), one army by worth (1), counter-picking (1), level first (0, no gain), retreat (0, no gain) |
 | `mass.base`, `mass.rise`, `mass.army` | army worth the AI waits for (500), more each minute (170), and how much stronger than the enemy (1.2) |
 | `SIDE.zac=1` | Zac's Hearth opening: Windmill, Depot, golem, Copper Carts, Depot by the field, then Iron Golems |
+| `smart.wary`, `smart.post`, `mass.near` | tried in v0.36: AI harvesters keep away from soldiers (0: halves their losses and loses the game), army stands at the outer Depot (0, no gain), how far around the target the AI counts defenders (40; 90 no clear gain) |
+| `flee.safe`, `walk.stall`, `giant.scale` | 0 = harvesters flee to the nearest Depot even if it is the one raided; 0 = a path ending where the unit stands counts as a way; the Giant's size (0.245, was 0.28) |
 | `ai.spread` | base layout from huddled (0) to spread (1); random for each match otherwise |
 | `crystal`, `heart.flow`, `graves.free`, `graves.army` | Starshard a crystal (19); The Heart's own a second (2.5); seconds per free Zombie (25) while the army is under 12 |
 | `giant.level`, `carts.level` | tech level of the Giant (1) and of Copper Carts (1) |
