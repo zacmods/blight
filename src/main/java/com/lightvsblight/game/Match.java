@@ -3282,6 +3282,8 @@ public class Match {
 		v.mercs = sites.canHire(f);
 		if (v.mercs) {
 			v.mercWait = new int[Sites.Band.values().length];
+			v.harvesters = f.harvesters();
+			v.harvesterRoom = Faction.HARVESTER_ROOM > 0 && f.side != Side.BLIGHT ? f.harvesterRoom() : 0;
 			for (Sites.Band b : Sites.Band.values()) v.mercWait[b.ordinal()] = sites.hireWait(f, b);
 		}
 		v.speed = speed;
@@ -3413,6 +3415,10 @@ public class Match {
 				for (int i = 0; i < times; i++) {
 					if (f.pop() + t.pop > Faction.POP_CAP) {
 						announce(f, "Population limit reached", "entity.villager.no");
+						return;
+					}
+					if (!f.hasRoomFor(t)) {
+						announce(f, "No room for more: each " + (f.side == Side.HEARTH ? "Depot keeps " : "Bastion Vault keeps ") + Faction.HARVESTER_ROOM + " " + t.displayName + "s", "entity.villager.no");
 						return;
 					}
 					Building best = null;

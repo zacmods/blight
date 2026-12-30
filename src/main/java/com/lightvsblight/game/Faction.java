@@ -143,6 +143,29 @@ public class Faction {
 		return type.side == side && type.buildable && level >= Tech.level(type) && prereqsMet(type);
 	}
 
+	/** How many Copper Golems a Depot, and Ember Gluttons a Bastion Vault, has room for (v0.39; lab knob golem.room, 0 = any number). */
+	public static final int HARVESTER_ROOM = (int) Tune.f("golem.room", 5f);
+
+	/** How many harvesters this side can keep. */
+	public int harvesterRoom() {
+		if (HARVESTER_ROOM <= 0) return Integer.MAX_VALUE;
+		int n = 0;
+		for (Building b : buildings) if (b.complete && !b.destroyed && (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT)) n++;
+		return Math.max(1, n) * HARVESTER_ROOM;
+	}
+
+	/** Harvesters alive and in training. */
+	public int harvesters() {
+		int n = 0;
+		for (Unit u : units) if (u.alive() && u.type.role == UnitType.Role.HARVESTER) n++;
+		for (Building b : buildings) if (!b.destroyed) for (UnitType t : b.queue) if (t.role == UnitType.Role.HARVESTER) n++;
+		return n;
+	}
+
+	public boolean hasRoomFor(UnitType t) {
+		return t.role != UnitType.Role.HARVESTER || harvesters() < harvesterRoom();
+	}
+
 	public boolean canTrain(UnitType type) {
 		return type.side == side && type.trainable() && level >= Tech.level(type) && has(type.producer) && (Research.needed(type) == null || research.contains(Research.needed(type)));
 	}

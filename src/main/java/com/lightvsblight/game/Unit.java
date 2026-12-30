@@ -239,6 +239,7 @@ public class Unit {
 		wasFighting |= match.tick - lastFightTick < 40;
 		pulledBack = wasFighting && (order == Order.MOVE || order == Order.IDLE);
 		breakFrom = BREAK_OFF && wasFighting && order == Order.ATTACK_MOVE && !isMedic() ? pos() : null;
+		if (wasFighting && order != Order.IDLE && (Object) mob instanceof Shoulder s) s.lvb$shoulder(level().getGameTime() + 60);
 		postedAt = quietSince = match.tick;
 		inTheWay = null;
 		breachFoe = null;

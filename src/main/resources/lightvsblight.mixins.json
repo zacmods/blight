@@ -5,6 +5,7 @@
 	"mixins": [
 		"EndermanMixin",
 		"EntityAccessor",
+		"LivingEntityMixin",
 		"MobAccessor",
 		"ServerGamePacketListenerMixin"
 	],

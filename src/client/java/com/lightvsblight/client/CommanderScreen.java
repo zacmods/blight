@@ -1010,9 +1010,15 @@ public class CommanderScreen extends Screen {
 			g.text(font, n, x + w - 2 - font.width(n), y + 1, C_WARN);
 		}
 		g.text(font, "✦" + t.cost, x + 2, y + 9, available ? C_CRYSTAL : C_DIM);
+		boolean housed = t.role == UnitType.Role.HARVESTER && view.harvesterRoom > 0;
+		if (housed) {
+			String n = view.harvesters + "/" + view.harvesterRoom;
+			g.text(font, n, x + w - 2 - font.width(n), y + 9, view.harvesters >= view.harvesterRoom ? C_WARN : C_DIM);
+		}
 		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
 				+ (available ? "" : " Requires: " + (Tech.level(t) > view.level ? Tech.name(t.side, Tech.level(t)) + " level, " : "") + t.producer.displayName
 				+ (com.lightvsblight.game.Research.needed(t) != null ? ", " + com.lightvsblight.game.Research.needed(t).displayName + " upgrade" : "") + ".")
+				+ (housed ? " Each " + (t.side == Side.HEARTH ? "Depot" : "Bastion Vault") + " has room for " + com.lightvsblight.game.Faction.HARVESTER_ROOM + "." : "")
 				+ " Shift-click queues 5. Right-click cancels one.";
 		buttons.add(new Btn(x, y, w, h, () -> {
 			if (available) send(new Net.ActionPayload("queue_unit", t.name(), new int[0], 0, 0, 0, shift ? 5 : 1, -1));

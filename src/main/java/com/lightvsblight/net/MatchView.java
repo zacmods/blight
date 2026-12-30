@@ -75,6 +75,8 @@ public class MatchView {
 	public boolean mercs;
 	/** Seconds until each mercenary band can be hired again, in the order of Sites.Band. */
 	public int[] mercWait = new int[0];
+	/** Harvesters alive or in training, and how many our Depots or Bastion Vaults have room for (0 = no limit). */
+	public int harvesters, harvesterRoom;
 	/** Eclipse circles: where the Hearth's lights are out (and the dark drains its units), and for how long. */
 	public final List<DarkZoneEntry> darkZones = new ArrayList<>();
 	/** Fog of war: fogCells x fogCells cells of 4 blocks, 2 bits each (0 unexplored, 1 explored, 2 visible). Empty = no fog. */
@@ -212,6 +214,8 @@ public class MatchView {
 		}
 		buf.writeBoolean(mercs);
 		buf.writeVarIntArray(mercWait);
+		buf.writeVarInt(harvesters);
+		buf.writeVarInt(harvesterRoom);
 		buf.writeFloat(speed);
 		buf.writeBoolean(paused);
 		buf.writeVarInt(darkZones.size());
@@ -288,6 +292,8 @@ public class MatchView {
 		}
 		v.mercs = buf.readBoolean();
 		v.mercWait = buf.readVarIntArray();
+		v.harvesters = buf.readVarInt();
+		v.harvesterRoom = buf.readVarInt();
 		v.speed = buf.readFloat();
 		v.paused = buf.readBoolean();
 		int nd = buf.readVarInt();

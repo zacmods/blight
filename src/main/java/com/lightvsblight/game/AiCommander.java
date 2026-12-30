@@ -1102,7 +1102,7 @@ public class AiCommander {
 	}
 
 	private void queue(UnitType t) {
-		if (f.pop() + t.pop > Faction.POP_CAP || f.shards < t.cost) return;
+		if (f.pop() + t.pop > Faction.POP_CAP || f.shards < t.cost || !f.hasRoomFor(t)) return;
 		Building best = null;
 		for (Building b : f.buildings) {
 			if (b.type == t.producer && b.complete && !b.destroyed && (best == null || b.queue.size() < best.queue.size())) best = b;
