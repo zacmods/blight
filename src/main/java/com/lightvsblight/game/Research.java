@@ -10,7 +10,7 @@ import java.util.List;
 public enum Research {
 	// ---------------- Hearth ----------------
 	NIGHT_WATCH(Side.HEARTH, "Night Watch", BuildingType.MILITIA_HALL, 0, 300, 30, "Villager units train at full speed at night."),
-	COPPER_CARTS(Side.HEARTH, "Copper Carts", BuildingType.DEPOT, (int) Tune.f("carts.level", 1f), 350, 30, "Copper Golems carry 6 crystals a trip instead of 5."),
+	COPPER_CARTS(Side.HEARTH, "Copper Carts", BuildingType.DEPOT, (int) Tune.f("carts.level", 2f), (int) Tune.f("carts.cost", 1000f), 45, "Copper Golems carry 6 crystals a trip instead of 5."),
 	MASONRY(Side.HEARTH, "Masonry", BuildingType.TOWN_HALL, 1, 500, 40, "Buildings get 30% more health; Engineers repair twice as fast."),
 	SHIELD_WALL(Side.HEARTH, "Shield Wall", BuildingType.MILITIA_HALL, 1, 400, 30, "Militia take 30% less damage from arrows, bolts and fire."),
 	BRIGHT_LANTERNS(Side.HEARTH, "Bright Lanterns", BuildingType.LANTERN_TOWER, 1, 400, 30, "Lantern Towers light and hold back creep 4 blocks further."),
@@ -29,8 +29,10 @@ public enum Research {
 	GRAVE_TIDE(Side.BLIGHT, "Grave Tide", BuildingType.GRAVEYARD, 0, 350, 25, "Graveyards raise everything 40% faster, and the free zombies come twice as often."),
 	BARBED_SPIRES(Side.BLIGHT, "Barbed Spires", BuildingType.BONE_SPIRE, 0, 300, 25, "Bone Spires hit 60% harder."),
 	BLOODRUSH(Side.BLIGHT, "Bloodrush", BuildingType.BROOD_NEST, 0, 300, 25, "Spiders bite 40% harder, and Brood Nests hatch 40% faster."),
+	DEEP_ROOTS(Side.BLIGHT, "Deep Roots", BuildingType.TAP, 0, (int) Tune.f("deep.cost", 400f), 30,
+			"All your Taps earn " + Math.round((StarshardField.DEEP_ROOTS - 1) * 100) + "% more from ripe crystals (not while they're greedy)."),
 	GREEDY_ROOTS(Side.BLIGHT, "Greedy Roots", BuildingType.TAP, 0, 400, 30,
-			"Taps can drink crystals before they ripen (toggle per Tap). Each crystal is worth less, but the field is denied to the Hearth. Strip a field bare and it goes dormant for 2 minutes and the creep over it withers."),
+			"Gives every Tap its own switch, off until you turn it on. A greedy Tap drinks crystals before they ripen: it earns less, but the enemy finds nothing to harvest. Strip a field bare and it goes dormant for 2 minutes and the creep over it withers."),
 	CREEPING_ROT(Side.BLIGHT, "Creeping Rot", BuildingType.HEART, 0, 400, 30, "Creep spreads 30% faster, and 2 blocks further from Heart Nodes."),
 	VENOM(Side.BLIGHT, "Venom", BuildingType.BROOD_NEST, 1, 500, 30, "Spider bites poison."),
 	BONE_BOWS(Side.BLIGHT, "Bone Bows", BuildingType.GRAVEYARD, 1, 500, 30, "Skeletons and Skeleton Horsemen shoot 3 blocks further."),

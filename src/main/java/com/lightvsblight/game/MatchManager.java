@@ -774,8 +774,10 @@ public final class MatchManager {
 		if (pullFrom == null) return;
 		if (m.playTicks == 20 * 178) {
 			Vec3 dir = orderTo.subtract(orderAt).normalize(), to = orderAt.add(dir.scale(12));
-			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("move", "", pulled.stream().filter(Unit::alive).mapToInt(u -> u.mob.getId()).toArray(), to.x, to.y, to.z, -1, -1));
-			for (Unit u : pulledOld) u.orderMove(to, false);
+			// one by a plain move, one by an attack-move (F)
+			for (int i = 0; i < pulled.size(); i++) if (pulled.get(i).alive())
+				m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload(i == 0 ? "move" : "amove", "", new int[]{pulled.get(i).mob.getId()}, to.x, to.y, to.z, -1, -1));
+			for (Unit u : pulledOld) u.orderMove(to, true); // F by the old rules: it never leaves the building
 		}
 		if (m.playTicks == 20 * 181 || m.playTicks == 20 * 185 || m.playTicks == 20 * 192) {
 			String now = pulled.stream().filter(Unit::alive).map(u -> Math.round(pullFrom.distanceTo(u.pos())) + "b " + u.order).toList().toString();
@@ -783,7 +785,7 @@ public final class MatchManager {
 			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, pulled off a building {} s ago, distance to it: {}; by the old rules: {}", m.playTicks / 20 - 178, now, old);
 			if (m.playTicks == 20 * 192) {
 				// (one that never got away, set down inside a building or against a cliff, says nothing about going back)
-				for (Unit u : pulled) if (u.alive() && u.order != Unit.Order.MOVE && pullFrom.distanceTo(u.pos()) < 3.5) unitProblems.add("a unit pulled off a building went back to it");
+				for (Unit u : pulled) if (u.alive() && u.order == Unit.Order.IDLE && pullFrom.distanceTo(u.pos()) < 3.5) unitProblems.add("a unit pulled off a building went back to it");
 				for (Unit u : pulled) if (u.alive()) u.mob.discard();
 				for (Unit u : pulledOld) if (u.alive()) u.mob.discard();
 				if (!pullFrom.destroyed) m.removeQuietly(pullFrom);
@@ -794,7 +796,7 @@ public final class MatchManager {
 
 	/**
 	 * Orders in the middle of a fight: at 150 s three heavies of the first side are set among four enemies; two seconds
-	 * later a commander's plain move sends them 16 blocks off. A second on they must be under way, and six seconds after
+	 * later a commander's attack-move (F) sends them 16 blocks off. A second on they must be under way, and six seconds after
 	 * that they must be there, not back in the fight.
 	 */
 	private static void selftestOrders(Match m) {
@@ -848,7 +850,8 @@ public final class MatchManager {
 				if (u.alive() && u.inCombat()) fighting++;
 			}
 			int[] ids = orderSquad.stream().filter(Unit::alive).mapToInt(u -> u.mob.getId()).toArray();
-			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("move", "", ids, orderTo.x, orderTo.y, orderTo.z, -1, -1));
+			// an attack-move (F) is the harder order: until v0.39 a unit in a fight just went on fighting
+			m.handleAction(null, a, new com.lightvsblight.net.Net.ActionPayload("amove", "", ids, orderTo.x, orderTo.y, orderTo.z, -1, -1));
 			LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} of {} fighting when told to move", fighting, orderSquad.size());
 		}
 		if (m.playTicks == 20 * 152 + 3 || m.playTicks == 20 * 152 + 10) {
@@ -864,7 +867,7 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: order check, {} s after the order {} has gone {} of {} blocks ({})", early ? 1 : 7, u.type,
 						String.format("%.1f", all - left), String.format("%.1f", all), u.order);
 				if (early && all - left < 1.5) LightVsBlight.LOGGER.info("LVB SELFTEST: order trace slow start: {} | {}", u.orderDiag(), u.walkTrace());
-				if (early ? all - left < 0.8 && !u.walking() : u.order == Unit.Order.MOVE ? all - left < 2.5 && !u.walking() : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
+				if (early ? all - left < 0.8 && !u.walking() : u.order == Unit.Order.MOVE || u.order == Unit.Order.ATTACK_MOVE ? all - left < 2.5 && !u.walking() : left > 7) unitProblems.add(u.type + (early ? " didn't move at once when ordered out of a fight" : " didn't stay where it was ordered out of a fight"));
 			}
 		}
 		if (m.playTicks == 20 * 168) {

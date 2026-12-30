@@ -211,6 +211,14 @@ public class Unit {
 
 	/** Lab knob order.heed: 0 = a person's orders are taken up like the AI's (before v0.37). */
 	public static final boolean HEED = Tune.f("order.heed", 1f) > 0;
+	/** Lab knob order.break: 0 = an attack-move given in the middle of a fight goes on with that fight (before v0.39). */
+	private static final boolean BREAK_OFF = Tune.f("order.break", 1f) > 0;
+	/**
+	 * Where the unit stood when a person sent it elsewhere on an attack-move in the middle of a fight, or null. It leaves
+	 * that fight behind and stops only for enemies that belong to where it is going (see acquireAhead).
+	 */
+	private Vec3 breakFrom;
+	private int lastFightTick = -1000;
 	/** Ordered away from a fight: holds the new spot instead of running straight back to it (see tickPulledBack). */
 	private boolean pulledBack;
 	private int postedAt, quietSince;
@@ -228,7 +236,9 @@ public class Unit {
 	 */
 	public void heed(boolean wasFighting) {
 		if (!alive()) return;
+		wasFighting |= match.tick - lastFightTick < 40;
 		pulledBack = wasFighting && (order == Order.MOVE || order == Order.IDLE);
+		breakFrom = BREAK_OFF && wasFighting && order == Order.ATTACK_MOVE && !isMedic() ? pos() : null;
 		postedAt = quietSince = match.tick;
 		inTheWay = null;
 		breachFoe = null;
@@ -292,6 +302,7 @@ public class Unit {
 
 	private void clearTargets() {
 		pulledBack = false;
+		breakFrom = null;
 		boardShip = null;
 		targetUnit = null;
 		targetBuilding = null;
@@ -346,13 +357,21 @@ public class Unit {
 						order = Order.IDLE;
 						anchor = dest;
 					}
-				} else if (acquireIfFree(type.sight)) {
+				} else if (breakFrom != null ? acquireAhead(type.sight) : acquireIfFree(type.sight)) {
+					breakFrom = null;
 					fight();
 				} else if (inTheWay != null || atBreach()) {
 					fight();
 				} else if (arrive(dest, 1.6)) {
 					order = Order.IDLE;
 					anchor = dest;
+					if (breakFrom != null) {
+						pulledBack = true;
+						postedAt = quietSince = match.tick;
+						breakFrom = null;
+					}
+				} else if (breakFrom != null) {
+					fireOnTheMove();
 				} else {
 					watchWalls(dest);
 				}
@@ -538,6 +557,36 @@ public class Unit {
 		return fightUnit != null || fightBuilding != null;
 	}
 
+	/**
+	 * Sent out of a fight on an attack-move: the nearest enemy that stands ahead, nearer to the destination than to where
+	 * the order was given. Those it was fighting, and whoever runs after it, don't count. False if there is none.
+	 */
+	private boolean acquireAhead(double radius) {
+		if (scanTimer > 0) return false;
+		scanTimer = 10;
+		java.util.Set<Unit> behind = new java.util.HashSet<>();
+		for (int i = 0; i < 16; i++) {
+			Unit u = match.nearestEnemyUnit(this, radius, behind);
+			if (u == null) break;
+			if (ahead(u.pos())) {
+				fightUnit = u;
+				return true;
+			}
+			behind.add(u);
+		}
+		if (type.damage <= 0 && type.role != UnitType.Role.SAPPER) return false;
+		if (faction.enemy() != null) for (Building b : faction.enemy().buildings) {
+			if (b.destroyed || b.type.isWall() || b.distanceTo(pos()) > radius || !ahead(b.center())) continue;
+			if (fightBuilding == null || b.distanceTo(pos()) < fightBuilding.distanceTo(pos())) fightBuilding = b;
+		}
+		return fightBuilding != null;
+	}
+
+	private boolean ahead(Vec3 p) {
+		double toDest = Math.hypot(p.x - dest.x, p.z - dest.z);
+		return toDest < Math.hypot(p.x - breakFrom.x, p.z - breakFrom.z) && toDest < Math.hypot(pos().x - dest.x, pos().z - dest.z) - 3;
+	}
+
 	// ------------------------------------------------------------ combat
 
 	/**
@@ -667,6 +716,7 @@ public class Unit {
 	}
 
 	private void fight() {
+		lastFightTick = match.tick;
 		if (inTheWay == null) atBreach();
 		if (inTheWay != null) {
 			boolean opened = !Match.WALL_FIXATION && inTheWay.type.isWall() && match.walk != null && match.walk.openings != inTheWayOpenings;

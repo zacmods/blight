@@ -1,4 +1,4 @@
-# Shardfall (v0.38)
+# Shardfall (v0.39)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -56,7 +56,7 @@ Both players need the same version of Shardfall (and Fabric API), and a Minecraf
 | Q / E | Rotate 90 degrees |
 | Left-click / drag | Select (double-click selects all of a type on screen, Shift adds) |
 | Right-click | Move, attack, harvest (Copper Golems on a field), repair (Engineers on your building), stay with and tend one of your units (Clerics or Engineers selected, right-click it), set rally point (building selected) |
-| F | Attack-move |
+| F | Attack-move: go there and fight what stands ahead. Given in the middle of a fight, your units leave that fight first |
 | X | Stop |
 | R | Repair the selected building for Starshard (again to stop); with no building selected, repair everything damaged |
 | G | Deploy Caravan / Rift Seed |
@@ -77,7 +77,7 @@ Both players need the same version of Shardfall (and Fabric API), and a Minecraf
 | - and = | Slower / faster game speed, a quarter step at a time |
 
 A move order is obeyed at once, even in the middle of a fight (v0.37), and units pulled back that way hold their new spot: they hit what comes
-close, and only go after the enemy again when shot at from further off, or once none has been in sight for five seconds. Use Attack-move (F) to send them back in.
+close, and only go after the enemy again when shot at from further off, or once none has been in sight for five seconds. Attack-move (F) pulls units out of a fight the same way, but they stop for enemies nearer to where you sent them. To send them back in, attack-move onto the enemy or right-click a target.
 
 Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
 Units: left-click to queue (Shift for 5), right-click to cancel.
@@ -134,9 +134,9 @@ on purpose: taking ground takes boots).
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
 | Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+1000) |
 | Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500, or +1000 for the Blight); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
-| Beast Den | Hold it for about 8 seconds: a Wolf every minute, up to 3 alive | The same: a Spider every 40 seconds, up to 4 alive |
+| Beast Den | Hold it for about 8 seconds: a Wolf every minute, until 3 are waiting there | The same: a Spider every 40 seconds, until 4 are waiting there |
 
-The **Gilded** hold villages (piglins) and dens (a Hoglin every 2:20, up to 2 alive) the same way, and theirs don't turn while they
+The **Gilded** hold villages (piglins) and dens (a Hoglin every 2:20, until 2 are waiting there) the same way, and theirs don't turn while they
 stay there. A den pays no Starshard and is never used up: take it from the other side and it makes your animals instead.
 The units it already gave them stay theirs.
 
@@ -163,7 +163,7 @@ The base is rebuilt in the new materials (wood, stone, iron, redstone and copper
 walls are rebuilt free and tougher at each level (150, 300, 450, 500 health).
 
 - **Camel Rider** (Hearth, Stables, Iron): heavy cavalry. A crossbowman shoots from the back; up close the front rider's spear joins in.
-- **Giant** (Blight, Graveyard, Caves and the Raise Giants upgrade): the horde's heavy, a towering zombie with 185 health for 475 Starshard. The Blight starts with one. It stands up to Iron Golems and cavalry; spears and bolts hurt it like any undead.
+- **Giant** (Blight, Graveyard, Caves and the Raise Giants upgrade): the horde's heavy, a towering zombie with 215 health for 400 Starshard. The Blight starts with one. It stands up to Iron Golems and cavalry; spears and bolts hurt it like any undead.
 - **Skeleton Horseman** (Blight, Graveyard, Caves): fast mounted archer that shoots on the move.
 - **Redstone Engine** (Hearth, Redstone): 250 power from one building. It blows up when destroyed.
 - **Storm Call** (Blight, at the Heart, Caves): lightning charges up to 3 of your creepers near the spot you pick: twice the blast, double damage to buildings. Every 4 minutes, and never more than 3 charged at once.
@@ -266,8 +266,8 @@ on top of the level's own bonus.
 
 | Side | Research (where, level) |
 | --- | --- |
-| Hearth | Night Watch (Militia Hall); Copper Carts (Depot, Stone), Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns, Lantern Oil (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Barding (Stables, Iron), Tempered Plates (Golem Forge, Iron); Repeaters, Observers (Town Hall, Redstone) |
-| Blight | Iron Helms, Grave Tide (Graveyard), Barbed Spires (Bone Spire), Bloodrush (Brood Nest), Greedy Roots (Tap), Creeping Rot (Heart); Raise Giants, Bone Bows, Rotten Hide (Graveyard, Caves), Twin Spines (Bone Spire, Caves), Venom, Volatile Hearts (Brood Nest, Caves), Bone Carapace, Hungering Dark (Heart, Caves); Grave Lords (Graveyard, Deep Dark), Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark), Long Night (Eclipse Altar, Deep Dark) |
+| Hearth | Night Watch (Militia Hall); Masonry (Town Hall, Stone), Shield Wall (Militia Hall, Stone), Bright Lanterns, Lantern Oil (Lantern Tower, Stone); Iron Armour, Piercing Bolts, Holy Water (Militia Hall, Iron), Copper Carts (Depot, Iron, 1000), Barding (Stables, Iron), Tempered Plates (Golem Forge, Iron); Repeaters, Observers (Town Hall, Redstone) |
+| Blight | Iron Helms, Grave Tide (Graveyard), Barbed Spires (Bone Spire), Bloodrush (Brood Nest), Deep Roots, Greedy Roots (Tap), Creeping Rot (Heart); Raise Giants, Bone Bows, Rotten Hide (Graveyard, Caves), Twin Spines (Bone Spire, Caves), Venom, Volatile Hearts (Brood Nest, Caves), Bone Carapace, Hungering Dark (Heart, Caves); Grave Lords (Graveyard, Deep Dark), Echolocation (Deep Shrieker, Deep Dark), Sculk Catalyst (Heart, Deep Dark), Long Night (Eclipse Altar, Deep Dark) |
 | Gilded | Gilded Blades, War Drums (Bastion), Rackwalkers, Portal Anchors (Great Portal); Blaze Rods (Fortress, Fortress), Fire Aspect (Bastion, Fortress), Hoglin Hides (Hoglin Pen, Fortress), Blackstone (Great Portal, Fortress); Soul Fire (Fortress, Soul Valley), Ghast Tears (Ghast Roost, Soul Valley), Wither Roses (Wither Altar, Soul Valley) |
 
 Hover a research button for what it does.
@@ -290,7 +290,7 @@ Click **Wall** in the Structures tab, click where the wall starts, then click wh
 
 ### Greedy Roots (Blight)
 
-Research it at a Tap. Then select the Tap and toggle **Greedy Roots**: it drinks crystals at any stage (worth less each) and denies the field to the Hearth. Strip a field bare and it goes **dormant** for 2 minutes: nothing grows, and the creep over it withers away.
+Research it at a Tap. That changes nothing by itself: it gives every Tap its own switch, off until you turn it on. Select the Tap you want and turn it on: that one drinks crystals at any stage (worth less each) and denies the field to the Hearth. Strip a field bare and it goes **dormant** for 2 minutes: nothing grows, and the creep over it withers away.
 
 ### Fog of war
 
@@ -346,6 +346,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.39**: an attack-move (F) given in the middle of a fight now pulls your units out of it, where it used to be ignored; a den only counts the animals still waiting at it, so it goes on making more once you take them away; the Giant is back to its old strength and price (it still needs Raise Giants); a new Blight upgrade, Deep Roots, makes all Taps earn 40% more; Copper Carts need Iron and cost 1000; Greedy Roots says clearly that it is switched on Tap by Tap.
 - **v0.38**: Beast Dens replace the wolf dens. Any side can hold one and gets its own animals from it every so often (wolves, spiders or hoglins); the other side can take it. A village or den that changes hands no longer counts the old holder's units against the new one.
 - **v0.37**: units obey a move order at once, even mid-fight, and stay where you pull them back to; right-clicking open ground near a building no longer counts as clicking the building; Giants cost 475 (was 400), are a little weaker and need the new Raise Giants upgrade, but the Blight starts with one; the Eclipse Altar gets an upgrade, Long Night; the Wither roams over its target; Gilded buildings only have to touch netherrack and spread their own, also where new units gather; mercenaries cost more and each band has a wait before it can be hired again; an outpost pays the Blight 1,000; big units widen one gap in a wall instead of making several too narrow for them; The Heart earns 3 a second (was 2.5); the AI earns 70% of your income on Normal and 85% on Hard.
 - **v0.36**: Giants no longer snag on everything (a little smaller, so they fit where a Zombie does); Endermen stay with the army instead of teleporting at random by day or when a tower hits them; big units go through a gap in a wall instead of stopping beside it; harvesters under attack run to a Depot that isn't being raided; units that stray over the map's edge come back; the Gilded earn 7% more from crystals.

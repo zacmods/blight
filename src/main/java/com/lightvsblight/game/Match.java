@@ -806,7 +806,9 @@ public class Match {
 			for (Map.Entry<Building, StarshardField> e : new ArrayList<>(tapFields.entrySet())) {
 				Building tap = e.getKey();
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
-				tap.faction.earn(TAP_PAY * e.getValue().tickDrain(this, tap, tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS)), "taps");
+				boolean greedy = tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS);
+				float pay = TAP_PAY * (!greedy && tap.faction.research.contains(Research.DEEP_ROOTS) ? StarshardField.DEEP_ROOTS : 1);
+				tap.faction.earn(pay * e.getValue().tickDrain(this, tap, greedy), "taps");
 			}
 		}
 		if (tick % 20 == 0) {

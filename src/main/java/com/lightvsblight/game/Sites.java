@@ -108,7 +108,7 @@ public class Sites {
 		return Math.round((side == Side.NETHER ? 140 : side == Side.BLIGHT ? 40 : 60) * Tune.f("den.wait", 1f) * Tune.f(side + ".den", 1f));
 	}
 
-	/** How many of a den's animals can be alive at once. */
+	/** How many of its animals a den has room for: only those waiting at it count. */
 	public static int denMax(Side side) {
 		return (int) Tune.f(side + ".denmax", side == Side.NETHER ? 2 : side == Side.BLIGHT ? 4 : 3);
 	}
@@ -574,10 +574,21 @@ public class Sites {
 		}
 	}
 
-	/** The wait only runs while there's room for another animal, so a lost one takes the full time to replace. */
+	/** Lab knob den.leash: 0 = every living animal counts against the den's limit, wherever it is (v0.38). */
+	private static final double DEN_LEASH = Tune.f("den.leash", 14f);
+
+	/** The den's animals still waiting at it. Those sent off don't count, so it makes more (v0.39, Zac). */
+	private static int denCount(Site s) {
+		if (DEN_LEASH <= 0) return s.volunteers.size();
+		int n = 0;
+		for (Unit u : s.volunteers) if (u.alive() && s.distanceTo(u.pos()) <= DEN_LEASH) n++;
+		return n;
+	}
+
+	/** The wait only runs while there's room for another animal, so one that leaves or dies takes the full time to replace. */
 	private void tickDen(Site s, Faction owner) {
 		UnitType t = denAnimal(owner.side);
-		if (s.volunteers.size() >= denMax(owner.side)) {
+		if (denCount(s) >= denMax(owner.side)) {
 			s.nextVolunteerTick = match.tick + 20 * denSeconds(owner.side);
 			return;
 		}
@@ -597,7 +608,7 @@ public class Sites {
 
 	/** For the side that holds a den: seconds until its next animal, 0 when it has all it can. */
 	public int denWait(Site s) {
-		if (s.kind != Kind.DEN || s.owner == null || s.volunteers.size() >= denMax(s.owner)) return 0;
+		if (s.kind != Kind.DEN || s.owner == null || denCount(s) >= denMax(s.owner)) return 0;
 		return Math.max(1, (s.nextVolunteerTick - match.tick + 19) / 20);
 	}
 

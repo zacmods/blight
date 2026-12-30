@@ -22,6 +22,8 @@ public class StarshardField {
 	public static final int VALUE = (int) Tune.f("crystal", 19f); // 25 until v0.35: everybody drowned in Starshard
 	/** Seconds a Tap needs to drink one ripe cluster sitting on creep. */
 	public static final int DRAIN_SECONDS = 8;
+	/** What the Deep Roots upgrade multiplies a Tap's pay by (v0.39). */
+	public static final float DEEP_ROOTS = Tune.f("deep.roots", 1.4f);
 	/** Seconds a greedy Tap needs per crystal, whatever its stage. */
 	public static final int GREEDY_DRAIN_SECONDS = 4;
 	public static final int DORMANT_TICKS = 20 * 120;

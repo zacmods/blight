@@ -541,7 +541,7 @@ public class CommanderScreen extends Screen {
 		String hint = switch (mode) {
 			case PLACE -> "Left-click to place, right-click or Esc to cancel";
 			case WALL -> wallType.displayName + (wallStart == null ? ": click where it starts" : ": click where it ends (Esc to stop)");
-			case ATTACK_MOVE -> "Attack-move: left-click a destination";
+			case ATTACK_MOVE -> "Attack-move: left-click a destination (right-click the ground instead to just move)";
 			case SUPERWEAPON -> "Choose a target for the superweapon";
 			case STORM -> "Storm Call: click among your creepers";
 			case RAIN -> "Rainstorm: click where the rain should fall";
@@ -1058,7 +1058,7 @@ public class CommanderScreen extends Screen {
 				status = ClientMatch.mine(s.owner()) ? "yours" : "enemy";
 				if (s.kind() == 2 && ClientMatch.mine(s.owner())) {
 					String animal = com.lightvsblight.game.Sites.denAnimal(ClientMatch.side).displayName;
-					status = s.guards() == 0 ? "yours (" + com.lightvsblight.game.Sites.denMax(ClientMatch.side) + " alive, no room for more)" : "yours, next " + animal + " in " + s.guards() + "s";
+					status = s.guards() == 0 ? "yours (" + com.lightvsblight.game.Sites.denMax(ClientMatch.side) + " waiting there, no room for more)" : "yours, next " + animal + " in " + s.guards() + "s";
 				}
 				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
 			} else if (s.kind() == 1) {
@@ -1114,7 +1114,7 @@ public class CommanderScreen extends Screen {
 
 	private static String denText(Side side) {
 		return "the " + side.displayName + " a " + com.lightvsblight.game.Sites.denAnimal(side).displayName + " every " + com.lightvsblight.game.Sites.time(com.lightvsblight.game.Sites.denSeconds(side))
-				+ " (up to " + com.lightvsblight.game.Sites.denMax(side) + " alive)";
+				+ " (up to " + com.lightvsblight.game.Sites.denMax(side) + " waiting there)";
 	}
 
 	private String siteTip(MatchView.SiteEntry s) {
@@ -1424,8 +1424,8 @@ public class CommanderScreen extends Screen {
 				}
 				if (t == BuildingType.TAP && view.research.contains(Research.GREEDY_ROOTS.name())) {
 					boolean on = (sel.flags() & MatchView.BuildingEntry.FLAG_GREEDY) != 0;
-					labels.add(on ? "Greedy Roots: ON" : "Greedy Roots: OFF");
-					tips.add(Research.GREEDY_ROOTS.description);
+					labels.add(on ? "This Tap greedy: ON" : "This Tap greedy: OFF");
+					tips.add("Only this Tap. It drinks crystals before they ripen: it earns less, but the enemy finds nothing to harvest. Strip the field bare and it goes dormant for 2 minutes.");
 					actions.add(() -> send(new Net.ActionPayload("toggle_greedy", "", new int[0], 0, 0, 0, -1, sel.id())));
 				}
 				if (t.isSuperweapon()) {

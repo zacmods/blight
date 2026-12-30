@@ -28,6 +28,11 @@ public class AiCommander {
 	 * the Starshard, then the shortest way to Iron Golems and one after the other at the enemy's yard.
 	 */
 	private final boolean zac;
+	/**
+	 * Lab knob HEARTH.boom=24: a Hearth that grows its harvest as people do: up to that many Copper Golems and a third field
+	 * as soon as it can. The ordinary AI stops at 13, which hid how rich a person gets (v0.39).
+	 */
+	private final int boom;
 	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
 	private final boolean eco, tech, mix, fight, mass, post;
 
@@ -91,6 +96,7 @@ public class AiCommander {
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
+		this.boom = (int) Tune.f(f.side.name() + ".boom", 0f);
 		this.eco = habit("eco", 1f) || zac;
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 1f);
@@ -683,6 +689,7 @@ public class AiCommander {
 		if (zac && (f.count(BuildingType.DEPOT) == 0 || f.countUnits(UnitType.COPPER_GOLEM) < 2)) return null;
 		int have = fieldDepots(), golems = f.countUnits(UnitType.COPPER_GOLEM);
 		int want = have == 0 ? 1 : have == 1 ? golems >= 5 && match.playTicks > 20 * 200 ? 2 : 1 : match.playTicks > 20 * 540 && golems >= 8 ? 3 : 2;
+		if (boom > 0) want = have == 0 ? 1 : have == 1 ? golems >= 5 ? 2 : 1 : golems >= 10 ? 3 : 2;
 		if (have >= want || !f.canBuild(BuildingType.DEPOT) || blockedUntil.getOrDefault(BuildingType.DEPOT, 0) > match.playTicks) return null;
 		StarshardField fl = openField();
 		if (fl == null) return null;
@@ -900,7 +907,7 @@ public class AiCommander {
 				if (zac && r != Research.COPPER_CARTS && match.playTicks < 20 * 600) continue;
 				// without a Tap the Blight earns next to nothing: soldiers, nodes and the Tap come first
 				if (eco && needsFirstTap() && f.shards < r.cost + 1000) continue;
-				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
+				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && r != Research.DEEP_ROOTS && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
 				if (busy) continue;
@@ -933,6 +940,7 @@ public class AiCommander {
 				if (f.research.contains(r) || f.level < r.level) continue;
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
+				if (!busy && r == Research.DEEP_ROOTS) return r; // it pays for the rest
 				if (!busy && (best == null || r.cost < best.cost)) best = r;
 			}
 		}
@@ -946,7 +954,7 @@ public class AiCommander {
 			int golems = f.countUnits(UnitType.COPPER_GOLEM);
 			// three golems a depot (up to 8): with two a depot the Hearth ran its whole game on 3-4 and earned least
 			int fieldSide = eco ? fieldDepots() : 0;
-			int most = eco ? Math.min(13, fieldSide * 4 + (depots - fieldSide) * 2 + 2) : Math.min(8, depots * 3 + 1);
+			int most = boom > 0 ? Math.min(boom, fieldSide * 7 + (depots - fieldSide) * 3 + 2) : eco ? Math.min(13, fieldSide * 4 + (depots - fieldSide) * 2 + 2) : Math.min(8, depots * 3 + 1);
 			if (depots > 0 && golems < most) queue(UnitType.COPPER_GOLEM);
 			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
