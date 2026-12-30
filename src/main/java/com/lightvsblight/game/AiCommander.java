@@ -29,8 +29,9 @@ public class AiCommander {
 	 */
 	private final boolean zac;
 	/**
-	 * Lab knob HEARTH.boom=24: a Hearth that grows its harvest as people do: up to that many Copper Golems and a third field
-	 * as soon as it can. The ordinary AI stops at 13, which hid how rich a person gets (v0.39).
+	 * Grow the harvest as people do (v0.39): up to this many harvesters, as many as the Depots or Vaults have room for, and
+	 * for the Hearth a third field as soon as it can. The AI used to stop at 13, which hid how rich a person gets. Never on
+	 * Easy. Lab knob SIDE.boom=0: the old way.
 	 */
 	private final int boom;
 	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
@@ -96,7 +97,7 @@ public class AiCommander {
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
-		this.boom = (int) Tune.f(f.side.name() + ".boom", 0f);
+		this.boom = (int) Tune.f(f.side.name() + ".boom", habit("eco", 1f) && !zac ? 24f : 0f);
 		this.eco = habit("eco", 1f) || zac;
 		this.tech = habit("tech", 0f) || zac;
 		this.mix = habit("mix", 1f);
@@ -965,7 +966,7 @@ public class AiCommander {
 			}
 			if (f.countUnits(UnitType.STRIDER) < 2 && f.canTrain(UnitType.STRIDER) && f.shards > 600) queue(UnitType.STRIDER);
 			int vaults = f.count(BuildingType.BASTION_VAULT);
-			if (f.countUnits(UnitType.EMBER_GLUTTON) < (eco ? Math.min(12, vaults * 3 + 3) : Math.min(7, vaults * 2 + 3))) queue(UnitType.EMBER_GLUTTON);
+			if (f.countUnits(UnitType.EMBER_GLUTTON) < (boom > 0 ? Math.min(boom, Math.max(1, vaults) * Faction.HARVESTER_ROOM) : eco ? Math.min(12, vaults * 3 + 3) : Math.min(7, vaults * 2 + 3))) queue(UnitType.EMBER_GLUTTON);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
