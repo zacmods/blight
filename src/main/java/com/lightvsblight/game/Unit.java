@@ -1175,7 +1175,10 @@ public class Unit {
 		mob.getLookControl().setLookAt(cp.x, cp.y, cp.z);
 		if (++pickTimer >= 14) {
 			pickTimer = 0;
-			if (harvestTarget.harvest(match, harvestIndex) > 0) carry++;
+			if (harvestTarget.harvest(match, harvestIndex) > 0) {
+				carry++;
+				harvestTarget.book(faction.side, StarshardField.VALUE * (faction.side == Side.HEARTH ? HEARTH_YIELD : GILDED_YIELD));
+			}
 			unstickAttempts = 0;
 			releaseCrystal();
 		}

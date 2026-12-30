@@ -48,6 +48,13 @@ public class StarshardField {
 	/** How many crystals the field tries to grow, and the chance per second that each grows a stage. */
 	public final int size;
 	public final float growth;
+	/** What each side has taken out of this field, in Starshard (test games' log). */
+	public final java.util.EnumMap<Side, Double> taken = new java.util.EnumMap<>(Side.class);
+
+	public void book(Side side, double amount) {
+		if (amount > 0) taken.merge(side, amount, Double::sum);
+	}
+
 	/** The Motherlode: the big, fast-growing field in the middle of the map. */
 	public final boolean rich;
 

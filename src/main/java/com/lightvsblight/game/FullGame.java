@@ -196,6 +196,13 @@ public final class FullGame {
 		startSampler();
 		slowMinute(m);
 		double wall = (System.nanoTime() - wallStart) / 1e9;
+		// what each side has taken out of each field so far: 0 and 1 are the home fields, 2 and 3 the villages', 4 the middle
+		StringBuilder fields = new StringBuilder();
+		for (StarshardField field : m.fields) {
+			fields.append(" | ").append(field.index);
+			field.taken.forEach((s, n) -> fields.append(' ').append(s).append('=').append(Math.round(n)));
+		}
+		LightVsBlight.LOGGER.info("LVB FULL FIELDS t={}m{}", m.playTicks / 1200, fields);
 		for (Side side : m.settings.sides()) {
 			Faction f = m.faction(side);
 			if (f == null) continue;

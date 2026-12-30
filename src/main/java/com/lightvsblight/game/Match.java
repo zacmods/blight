@@ -481,7 +481,9 @@ public class Match {
 			double dx = cx - v.center.getX(), dz = cz - v.center.getZ(), len = Math.max(1, Math.hypot(dx, dz));
 			fieldPlan.add(new double[]{v.center.getX() + dx / len * 22, v.center.getZ() + dz / len * 22, 18, 0.11, 0});
 		}
-		fieldPlan.add(new double[]{cx, cz, 26, 0.15, 1});
+		// lab knobs: 0 crystals = no field in the middle
+		int middle = (int) Tune.f("middle.size", 26f);
+		if (middle > 0) fieldPlan.add(new double[]{cx, cz, middle, Tune.f("middle.growth", 0.15f), middle > 20 ? 1 : 0});
 		for (int i = 0; i < fieldPlan.size(); i++) {
 			double[] plan = fieldPlan.get(i);
 			int size = (int) plan[2];
@@ -808,7 +810,9 @@ public class Match {
 				if (tap.destroyed || !tap.complete || !tap.active) continue;
 				boolean greedy = tap.greedy && tap.faction.research.contains(Research.GREEDY_ROOTS);
 				float pay = TAP_PAY * (!greedy && tap.faction.research.contains(Research.DEEP_ROOTS) ? StarshardField.DEEP_ROOTS : 1);
-				tap.faction.earn(pay * e.getValue().tickDrain(this, tap, greedy), "taps");
+				float got = pay * e.getValue().tickDrain(this, tap, greedy);
+				tap.faction.earn(got, "taps");
+				e.getValue().book(tap.faction.side, got);
 			}
 		}
 		if (tick % 20 == 0) {
