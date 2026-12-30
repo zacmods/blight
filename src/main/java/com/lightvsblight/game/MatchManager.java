@@ -619,13 +619,13 @@ public final class MatchManager {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: site check, {} village {} owner={} progress={}", b.side, testVillageB.index, testVillageB.owner, testVillageB.progress);
 				if (testVillageB.owner != b.side) unitProblems.add(b.side + " units holding a village didn't take it");
 			}
-			checkDen(testDen, a.side, false);
-			checkDen(testDenB, b.side, false);
+			checkDen(testDen, a.side, false, m.tick);
+			checkDen(testDenB, b.side, false, m.tick);
 			for (Unit u : siteSquads) u.aiIgnore = false;
 		}
 		if (m.playTicks == 20 * 100) {
-			checkDen(testDen, a.side, true);
-			checkDen(testDenB, b.side, true);
+			checkDen(testDen, a.side, true, m.tick);
+			checkDen(testDenB, b.side, true, m.tick);
 			denRaid.clear();
 			if (testDenB != null && testDenB.owner == b.side) {
 				for (Unit u : new java.util.ArrayList<>(b.units)) if (testDenB.distanceTo(u.pos()) < 16) u.mob.discard();
@@ -638,7 +638,7 @@ public final class MatchManager {
 			}
 		}
 		if (m.playTicks == 20 * 135 && !denRaid.isEmpty()) {
-			if (denRaid.stream().anyMatch(Unit::alive)) checkDen(testDenB, a.side, true);
+			if (denRaid.stream().anyMatch(Unit::alive)) checkDen(testDenB, a.side, true, m.tick);
 			for (Unit u : denRaid) if (u.alive()) u.mob.discard();
 			for (Unit u : new java.util.ArrayList<>(testDenB.volunteers)) if (u.alive()) u.mob.discard();
 			m.sites.release(testDenB);
@@ -647,12 +647,12 @@ public final class MatchManager {
 
 	private static final java.util.List<Unit> denRaid = new java.util.ArrayList<>();
 
-	private static void checkDen(Sites.Site den, Side side, boolean animals) {
+	private static void checkDen(Sites.Site den, Side side, boolean animals, int tick) {
 		if (den == null) return;
 		String made = den.volunteers.stream().map(u -> u.type.displayName).toList().toString();
 		LightVsBlight.LOGGER.info("LVB SELFTEST: site check, den {} for {}: owner={} progress={} made={} alive={}", den.index, side, den.owner, den.progress, den.made, made);
 		if (den.owner != side) unitProblems.add(side + " units holding a den didn't take it");
-		else if (animals && (den.made == 0 || den.volunteers.stream().anyMatch(u -> u.type != Sites.denAnimal(side)))) unitProblems.add("the den " + side + " holds made none of its animals");
+		else if (animals && (den.made == 0 && tick > den.nextVolunteerTick + 40 || den.volunteers.stream().anyMatch(u -> u.type != Sites.denAnimal(side)))) unitProblems.add("the den " + side + " holds made none of its animals");
 	}
 
 	/** Site-test units stay put (the AI would march them off) until the check is done. */

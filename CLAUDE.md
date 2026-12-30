@@ -150,16 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.38** (Dec 29 2026): Beast Dens replace the wolf dens (Zac's idea and his go-ahead). Jar: run 52648508080 (`shardfall-0.38.0.jar`).
-  Ask: are dens worth fighting over, is the pace of animals right. Still open from v0.37 (he hasn't played it yet): do units now go where they're told; is hiring a real choice
-  against training; are the Gilded easier to run; Normal at 70%.
+- **Version v0.39** (Dec 30 2026, from Zac's v0.38 play, mostly one-on-one with his son): F pulls units out of a fight, dens count only animals still there, Deep Roots, 5 harvesters a Depot or Vault, Copper Carts at Iron for 1000,
+  Giant back to 400/215/13. Jar: run 52703479907 (`shardfall-0.39.0.jar`). Ask: does F work now; is a Hearth with 3 fields still a blowout; is 5 golems a Depot too tight (his idea was dearer carts, the limit is mine); is the Blight still poor early.
+  Asked him: should villages count volunteers the way dens now count animals? Still open from v0.37: is hiring a real choice against training; Normal at 70%.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 146 after v0.38; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 147 after v0.39; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -541,6 +541,15 @@ Balance (Hearth>Blight / Hearth>Gilded / Blight>Gilded): dens off 48/60/50 (~47/
 seeds 720-722: 44/54/49); 30 s with 5: 36/-/49. Hoglin 180 s, or one at a time: no better. Seeds used so far: up to 722. Self-tests 5 of 6 on the shipped build (seed 7: a Lancer stuck crossing the map, known), both two-player tests pass. An earlier build failed the wall
 check once: three Hoglins made two holes with a block between (78,130 and 132) and turned zombified before they widened one; `wallBesideGap` helps but isn't the whole answer. The pull-back check no longer counts a golem set down inside a building.
 Den pictures: scenes 05z (unclaimed), 12z a/b (held). Seen so far: unclaimed and the Hearth's look, not yet the Blight's or the Gilded's.
+
+v0.39 (Dec 30 2026, from Zac's v0.38 play). (1) **Orders, again**: he moves with **F**, which is attack-move; v0.37 only fixed right-click moves. A unit in a fight re-acquired the nearest enemy on the next tick and never left (reproduced: 0-3 blocks from the building 14 s later). `Unit.breakFrom`: an F order given
+in a fight (`inCombat`, or `fight()` ran in the last 2 s) leaves it; `acquireAhead` only takes enemies nearer to the destination than to where the order was given and 3 blocks ahead; on arrival it holds like a pulled-back unit. `LivingEntityMixin`/`Shoulder`: for 3 s nobody can push such a unit aside (four golems jammed each other
+in a gap). `selftestOrders` uses F now; in `selftestPullBack` one unit gets a move, one F, two the old rules. A pair that never moves there is the test building on a ledge or in a hillside. (2) **Dens** (`den.leash` 14): only animals within 14 blocks count. Hearth ~33 -> 40 animals a game, so the waits stayed (x1.25 made no difference).
+(3) **Money. The AI's Hearth stopped at 13 golems; people don't.** `SIDE.boom` = most harvesters the AI grows to; with 24 golems and a third field early the Hearth beat the old Blight 62% of 48, at minute 10 earning 45% more. That is Zac's "blowout with 3 fields", and no earlier balance number could show it. The AI now plays that way (never on Easy).
+Fixes: `Faction.HARVESTER_ROOM` 5 a Depot or Bastion Vault (the one that worked: 62% -> 54%), `Research.DEEP_ROOTS` (Taps x1.4 on ripe crystals, 400, level 0, not on greedy Taps), Copper Carts Iron/1000, `HEARTH_YIELD` 1.10, `GILDED_YIELD` 1.60 (the Gilded fell to 18% of 96 against the booming Hearth). More Heart income
+(4 or 4.5 a second) also works against the Blight's poor start but overshoots (Hearth 38%). Greedy Roots was always a switch per Tap; the texts now say so. Zac doesn't want fields that run dry. (4) Giant's numbers restored, Raise Giants and the free one kept.
+Numbers (Hearth>Blight / Hearth>Gilded / Blight>Gilded), seeds 735-738, both starts, 64 a pairing: `HEARTH_YIELD` 1.13 53/61/47, 1.08 39/56/46; shipped 1.10, in between, itself not run. Hearth>Blight over every 24-golem batch with Deep Roots 1.4 and 5 a Depot: 47% of 240. Seeds used so far: up to 738.
+Self-tests 5 of 6 on the shipped build (6 of 6 on the one before): the den check looked 14 s after a den changed hands, the first animal takes 20 (fixed after). Both two-player tests pass. Two music commits from another session (batch 13, faction stingers) are in this build.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
