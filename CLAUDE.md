@@ -150,16 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.40** (Dec 30 2026, from Zac's v0.39 play: "whoever gets the middle field wins"): no field in the middle, bigger home and village fields, incomes set again. Jar: run 52837215610 (`shardfall-0.40.0.jar`).
-  Ask: are matches still a blowout after the first big fight; is there enough to fight over without the middle; is the Hearth too rich or the Blight too poor with two fields each. He confirmed F works much better now (v0.39).
-  Asked twice, no answer yet: should villages count volunteers the way dens count animals? Still open: is 5 golems a Depot too tight; is hiring a real choice against training; Normal at 70%.
+- **Version v0.41** (Dec 30 2026): the scenery villagers leave a taken village (Zac: "3 zombies stand there like statues"), villages count volunteers like dens (his yes). Jar: run 52852671080 (`shardfall-0.41.0.jar`).
+  Still to hear from v0.40: are matches still a blowout after the first big fight; is there enough to fight over without the middle field; is the Hearth too rich or the Blight too poor with two fields each. He confirmed F works much better now (v0.39).
+  Still open: is 5 golems a Depot too tight; is hiring a real choice against training; Normal at 70%.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 149 after v0.40; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 150 after v0.41; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -556,6 +556,11 @@ it changed hands 0.7 times a game, never in 49%. At a home field's size (14, 0.1
 `/home/claude/tools/middle.py DIR VARIANT` reads it. Just deleting it: Hearth>Blight 4% and 12%: at minute 10 it cost the Hearth 30% of its income, the Gilded ~25%, the Blight 7% (creep and The Heart need no field). So home 18, village 24 (the Gilded gain most: a third Vault), `HEARTH_YIELD` 1.25, `GILDED_YIELD` 1.50. The Gilded's yield is steep:
 1.4 gave Hearth>Gilded 87, 1.55 46, 1.75 21 (Hearth 1.25-1.3). Final numbers, seeds 748-751, both starts, 62-64 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 53/58/45; with 1.55 50/46/32. Median game 38 minutes (was 29); the richer side at minute 10 wins 65% (was 78%). Peak armies the same. Seeds used so far: up to 751.
 Self-tests 6 of 6 on the shipped build; both two-player tests pass (on the build before, which differs only in the Gilded's yield).
+
+v0.41 (Dec 30 2026). (1) **Statues in a village**: `Sites.spawnDecor` stood three NoAI villagers in the square and swapped them for zombie villagers when the Blight took it; they look like units but can't be selected. `clearDecor` on capture for every side now; only an unclaimed village has them. Self-test `checkVillage` (scenery=0, made>0).
+(2) Villages and dens share `tickGifts` / `waiting` / `gift` / `giftSeconds` / `giftMax` / `giftWait`; `village.leash` 16 (0 = old rule), 45 s for everybody, 3 waiting. The label counts down for both (`SiteEntry.guards`). ~36 -> 42-49 volunteers a game. Waits by worth (Militia 74 s, Zombie 36, Piglin 50) tilted it to the Blight: 29/46/54 over 48.
+Balance (Hearth>Blight / Hearth>Gilded / Blight>Gilded): old rule 48/45/38 (48 a pairing), new rule 39/42/46 (112, seeds 752-758), with `HEARTH_YIELD` 1.30 67/56/46 (64). Shipped 1.27, in between, itself not run. Seeds used so far: up to 758.
+Self-tests 6 of 6 on the shipped build. An earlier one failed the order check: an Iron Golem had dropped 9 blocks into a hole in a desert (`below=sandstone`, y 63 against 72) and couldn't get out in 16 s; pits are still what stops units (`unstuck`'s hop reaches 12 up, but comes late).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
