@@ -55,6 +55,7 @@ of a kit, not a person's.
 | `pop.cap`, `path.budget`, `stress.ramp` | population limit a side (200); ms a tick may spend on path searches before other units wait their turn (8; 0 = no limit); 1 = the army-size test of `stress.yml` |
 | `route.skip`, `walk.air` | 0 = the old waypoint counting and mid-jump path searches (before v0.29) |
 | `gilded.last` | extra for the Gilded at their last level, as a share of one Blight level (0) |
+| `den.on`, `den.wait`, `SIDE.den`, `SIDE.denmax` | 0 = Beast Dens give nothing and the AI ignores them; multipliers on the wait between animals, for all or one side (60 / 40 / 140 s); how many can be alive at once (3 / 4 / 2) |
 | `map.swap`, `map.fair`, `ai.depot` | 1 = swap the two bases (the first side always starts in the west otherwise: check both); 0 = home fields placed from the middle of the map (v0.25); 0 = the AI's first Depot anywhere round its base (v0.25) |
 | `creeper.smart`, `creeper.blast`, `golem.sweep`, `zombify.creep` | 0 = creepers go for soldiers (v0.25); building damage (320); share of an Iron Golem's hit on those beside its target (0, no gain); how much faster piglins turn on creep (1, no effect) |
 | `smart.eco/mass/mix/tech/fight` (`SIDE.smart.*`) | v0.35 AI habits: field Depots and more harvesters (1), one army by worth (1), counter-picking (1), level first (0, no gain), retreat (0, no gain) |

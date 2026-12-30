@@ -103,14 +103,14 @@ public class Sites {
 		return side == Side.HEARTH ? UnitType.WOLF : side == Side.BLIGHT ? UnitType.SPIDER : UnitType.HOGLIN;
 	}
 
-	/** Seconds between animals: a hoglin is worth more than two wolves, so it takes that much longer. */
+	/** Seconds between animals: a hoglin is worth more than two wolves, so it takes that much longer. Spiders win the fewest fights, so they come quicker. */
 	public static int denSeconds(Side side) {
-		return Math.round((side == Side.NETHER ? 140 : 60) * Tune.f("den.wait", 1f) * Tune.f(side + ".den", 1f));
+		return Math.round((side == Side.NETHER ? 140 : side == Side.BLIGHT ? 40 : 60) * Tune.f("den.wait", 1f) * Tune.f(side + ".den", 1f));
 	}
 
 	/** How many of a den's animals can be alive at once. */
 	public static int denMax(Side side) {
-		return (int) Tune.f(side + ".denmax", side == Side.NETHER ? 2 : 3);
+		return (int) Tune.f(side + ".denmax", side == Side.NETHER ? 2 : side == Side.BLIGHT ? 4 : 3);
 	}
 
 	public static final class Site {

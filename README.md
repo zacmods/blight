@@ -134,7 +134,7 @@ on purpose: taking ground takes boots).
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
 | Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+1000) |
 | Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500, or +1000 for the Blight); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |
-| Beast Den | Hold it for about 8 seconds: a Wolf every minute, up to 3 alive | The same: a Spider every minute, up to 3 alive |
+| Beast Den | Hold it for about 8 seconds: a Wolf every minute, up to 3 alive | The same: a Spider every 40 seconds, up to 4 alive |
 
 The **Gilded** hold villages (piglins) and dens (a Hoglin every 2:20, up to 2 alive) the same way, and theirs don't turn while they
 stay there. A den pays no Starshard and is never used up: take it from the other side and it makes your animals instead.

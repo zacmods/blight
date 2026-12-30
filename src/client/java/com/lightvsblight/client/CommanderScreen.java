@@ -1047,7 +1047,7 @@ public class CommanderScreen extends Screen {
 		for (MatchView.SiteEntry s : view.sites) {
 			int ringColor = s.owner() < 0 ? 0x40FFFFFF : (ownerColor(s.owner()) & 0x00FFFFFF) | 0x60000000;
 			circle(g, s.x() + 0.5, s.y() + 1, s.z() + 0.5, s.radius(), ringColor);
-			double[] p = project(new Vec3(s.x() + 0.5, s.y() + (s.kind() == 1 ? 13.5 : 4.5), s.z() + 0.5));
+			double[] p = project(new Vec3(s.x() + 0.5, s.y() + (s.kind() == 1 ? 13.5 : s.kind() == 2 ? 8 : 4.5), s.z() + (s.kind() == 2 ? -4.5 : 0.5)));
 			if (p == null || p[0] > sidebarX() - 30) continue;
 			int px = (int) p[0], py = (int) p[1];
 			String name = SITE_NAMES[s.kind()];
