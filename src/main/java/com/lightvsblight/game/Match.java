@@ -448,7 +448,8 @@ public class Match {
 
 		// The map is mirrored through its centre so neither side gets the better half. Each side has a home field near
 		// its base and, out on its own flank, a village with a field beside it; a pillager outpost sits on each half and
-		// a Beast Den on each far flank; the big Motherlode is in the middle, between the bases.
+		// a Beast Den on each far flank. There is no field in the middle (v0.40): the big one there gave more than a side's other
+		// two together, and whoever held it at minute 10 won 83% of 105 games. Its crystals went to the other four.
 		taken.clear();
 		taken.add(new double[]{hearthBase.x, hearthBase.z, 24});
 		taken.add(new double[]{blightBase.x, blightBase.z, 24});
@@ -474,7 +475,7 @@ public class Match {
 		walk.build();
 
 		List<double[]> fieldPlan = new ArrayList<>(); // nominal x, z, crystals, growth, rich
-		double home = Tune.f("home.size", 14f), flank = Tune.f("village.size", 18f);
+		double home = Tune.f("home.size", 18f), flank = Tune.f("village.size", 24f);
 		fieldPlan.add(new double[]{cx - 66, cz + 34, home, 0.11, 0});
 		fieldPlan.add(new double[]{cx + 66, cz - 34, home, 0.11, 0});
 		for (Sites.Site v : villageSites) {
@@ -482,8 +483,8 @@ public class Match {
 			double dx = cx - v.center.getX(), dz = cz - v.center.getZ(), len = Math.max(1, Math.hypot(dx, dz));
 			fieldPlan.add(new double[]{v.center.getX() + dx / len * 22, v.center.getZ() + dz / len * 22, flank, 0.11, 0});
 		}
-		// lab knobs: 0 crystals = no field in the middle
-		int middle = (int) Tune.f("middle.size", 26f);
+		// lab knob: 26 = the middle field of v0.11 to v0.39 (with home.size=14,village.size=18,hearth.yield=1.1,gilded.yield=1.6)
+		int middle = (int) Tune.f("middle.size", 0f);
 		if (middle > 0) fieldPlan.add(new double[]{cx, cz, middle, Tune.f("middle.growth", 0.15f), middle > 20 ? 1 : 0});
 		for (int i = 0; i < fieldPlan.size(); i++) {
 			double[] plan = fieldPlan.get(i);

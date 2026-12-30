@@ -55,7 +55,7 @@ public class StarshardField {
 		if (amount > 0) taken.merge(side, amount, Double::sum);
 	}
 
-	/** The Motherlode: the big, fast-growing field in the middle of the map. */
+	/** The Motherlode: the big, fast-growing field in the middle of the map (gone since v0.40, lab knob middle.size). */
 	public final boolean rich;
 
 	public StarshardField(int index, BlockPos core) {

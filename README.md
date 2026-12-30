@@ -1,4 +1,4 @@
-# Shardfall (v0.39)
+# Shardfall (v0.40)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -118,9 +118,9 @@ Your own side always plays by the normal rules.
 
 Every battlefield is laid out the same way, mirrored through its centre so neither side gets the better half:
 
-- **Home field** (14 crystals) near each base.
-- **A village** out on each side's flank, with an 18-crystal field beside it.
-- **The Motherlode** in the middle: 26 crystals that grow faster than anywhere else.
+- **Home field** (18 crystals) near each base.
+- **A village** out on each side's flank, with a 24-crystal field beside it.
+- **No field in the middle:** each side has two of its own. To get a third you have to take one of the enemy's.
 - **A pillager outpost** on each half, and **a Beast Den** on each far flank.
 
 Sites are claimed by **holding the ground**: have units inside the ring around the site and none of the enemy's,
@@ -346,6 +346,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.40**: the big Starshard field in the middle of the map is gone: it gave more than a side's other two fields together, and whoever held it won. Its crystals went to the four that are left (18 at home, 24 beside the villages), and incomes were set again for it.
 - **v0.39**: an attack-move (F) given in the middle of a fight now pulls your units out of it, where it used to be ignored; a den only counts the animals still waiting at it, so it goes on making more once you take them away; the Giant is back to its old strength and price (it still needs Raise Giants); a new Blight upgrade, Deep Roots, makes all Taps earn 40% more; each Depot or Bastion Vault has room for 5 harvesters; the Hearth earns a little less per crystal and the Gilded a little more; the AI harvests as hard as a person does; Copper Carts need Iron and cost 1000; Greedy Roots says clearly that it is switched on Tap by Tap.
 - **v0.38**: Beast Dens replace the wolf dens. Any side can hold one and gets its own animals from it every so often (wolves, spiders or hoglins); the other side can take it. A village or den that changes hands no longer counts the old holder's units against the new one.
 - **v0.37**: units obey a move order at once, even mid-fight, and stay where you pull them back to; right-clicking open ground near a building no longer counts as clicking the building; Giants cost 475 (was 400), are a little weaker and need the new Raise Giants upgrade, but the Blight starts with one; the Eclipse Altar gets an upgrade, Long Night; the Wither roams over its target; Gilded buildings only have to touch netherrack and spread their own, also where new units gather; mercenaries cost more and each band has a wait before it can be hired again; an outpost pays the Blight 1,000; big units widen one gap in a wall instead of making several too narrow for them; The Heart earns 3 a second (was 2.5); the AI earns 70% of your income on Normal and 85% on Hard.
