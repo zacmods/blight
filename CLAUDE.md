@@ -112,7 +112,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   effects, mercenary `Band`s with `Unit.expiresAt`). Guards are units of `Match.neutral` (Side.NEUTRAL,
   not in `factions`; `Match.unitOwners()` = both sides + neutral). Who fights whom: `Match.hostile(Unit, Unit)` and
   `foesOf(Unit)`; use those, not `faction.enemy().units`, for anything that picks targets. `Faction.enemy()` is null for
-  the neutral faction. Map layout (bases, sites, then a re-survey, then 5 fields) is in `Match.setupBattlefield`, spaced
+  the neutral faction. Map layout (bases, sites, then a re-survey, then 4 fields) is in `Match.setupBattlefield`, spaced
   with `taken`/`spotFor`. Site structures are protected from creep and buildings (`Sites.protects/overlaps`).
 - Client cost (v0.12): the screenshot run logs `LVB FPS ... commander view X ms/frame, see-through trees Y ms/update`
   in `client-latest.log` on the screens branch (software Vulkan: compare runs, not absolute FPS). Keep the commander
@@ -150,16 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.39** (Dec 30 2026, from Zac's v0.38 play, mostly one-on-one with his son): F pulls units out of a fight, dens count only animals still there, Deep Roots, 5 harvesters a Depot or Vault, Copper Carts at Iron for 1000,
-  Giant back to 400/215/13. Jar: run 52703479907 (`shardfall-0.39.0.jar`). Ask: does F work now; is a Hearth with 3 fields still a blowout; is 5 golems a Depot too tight (his idea was dearer carts, the limit is mine); is the Blight still poor early.
-  Asked him: should villages count volunteers the way dens now count animals? Still open from v0.37: is hiring a real choice against training; Normal at 70%.
+- **Version v0.40** (Dec 30 2026, from Zac's v0.39 play: "whoever gets the middle field wins"): no field in the middle, bigger home and village fields, incomes set again. Jar: run 52837215610 (`shardfall-0.40.0.jar`).
+  Ask: are matches still a blowout after the first big fight; is there enough to fight over without the middle; is the Hearth too rich or the Blight too poor with two fields each. He confirmed F works much better now (v0.39).
+  Asked twice, no answer yet: should villages count volunteers the way dens count animals? Still open: is 5 golems a Depot too tight; is hiring a real choice against training; Normal at 70%.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 148 after v0.39; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 149 after v0.40; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -194,7 +194,7 @@ Greedy Roots, creep income, airship boarding and AI raids, playable-board checks
 Shrieker watchtower, terrain-following camera, brighter nights, a day/night cycle that can't stick, custom airship sounds, a music player for the optional soundtrack download and an options panel, and (v0.10) a skirmish
 setup screen with AI difficulty and day length, and route-following for long walks over rough ground, and (v0.11)
 neutral sites (villages, pillager outposts with mercenaries, wolf dens) claimed by holding the ground, with a new
-mirrored field layout (home fields, village fields, a central Motherlode), and (v0.12) Zac's first-playtest fixes:
+mirrored field layout (home fields, village fields, a central Motherlode: gone since v0.40), and (v0.12) Zac's first-playtest fixes:
 lag from the see-through trees, a Forests setting, wide routes for big units, queue cancelling, later first attacks.
 All three self-test seeds pass.
 
@@ -550,6 +550,12 @@ Fixes: `Faction.HARVESTER_ROOM` 5 a Depot or Bastion Vault (the one that worked:
 (4 or 4.5 a second) also works against the Blight's poor start but overshoots (Hearth 38%). Greedy Roots was always a switch per Tap; the texts now say so. Zac doesn't want fields that run dry. (4) Giant's numbers restored, Raise Giants and the free one kept.
 Numbers (Hearth>Blight / Hearth>Gilded / Blight>Gilded), seeds 735-738, both starts, 64 a pairing: `HEARTH_YIELD` 1.13 53/61/47, 1.08 39/56/46; shipped 1.10, in between, itself not run. Hearth>Blight over every 24-golem batch with Deep Roots 1.4 and 5 a Depot: 47% of 240. Seeds used so far: up to 738.
 Self-tests 5 of 6 on the shipped build (6 of 6 on the one before): the den check looked 14 s after a den changed hands, the first animal takes 20 (fixed after). Both two-player tests pass. Two music commits from another session (batch 13, faction stingers) are in this build.
+
+v0.40 (Dec 30 2026, ~1,000 lab games). Zac: whoever holds the middle field wins, he leans to removing it. **True**: 26 crystals at growth 0.15 = 3.9 against 3.5 for a side's other two together; 35% of all field income. Over 143 games of v0.39 its sole holder at minute 10 won 83% of 105 (85% of 27 with level scores), at 12 90%, at 15 92%;
+it changed hands 0.7 times a game, never in 49%. At a home field's size (14, 0.11) the holder at minute 12 still won 75%. So it's gone (`middle.size` 0; the old map = `middle.size=26,home.size=14,village.size=18,hearth.yield=1.1,gilded.yield=1.6`). `LVB FULL FIELDS t=` logs what each side took from each field (0-1 home, 2-3 village, 4 middle);
+`/home/claude/tools/middle.py DIR VARIANT` reads it. Just deleting it: Hearth>Blight 4% and 12%: at minute 10 it cost the Hearth 30% of its income, the Gilded ~25%, the Blight 7% (creep and The Heart need no field). So home 18, village 24 (the Gilded gain most: a third Vault), `HEARTH_YIELD` 1.25, `GILDED_YIELD` 1.50. The Gilded's yield is steep:
+1.4 gave Hearth>Gilded 87, 1.55 46, 1.75 21 (Hearth 1.25-1.3). Final numbers, seeds 748-751, both starts, 62-64 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 53/58/45; with 1.55 50/46/32. Median game 38 minutes (was 29); the richer side at minute 10 wins 65% (was 78%). Peak armies the same. Seeds used so far: up to 751.
+Self-tests 6 of 6 on the shipped build; both two-player tests pass (on the build before, which differs only in the Gilded's yield).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
