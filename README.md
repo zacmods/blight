@@ -1,4 +1,4 @@
-# Shardfall (v0.40)
+# Shardfall (v0.41)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -346,6 +346,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.41**: the villagers standing in a village leave once a side takes it: they were scenery, but looked like units that wouldn't take orders (worst for the Blight, where they turned into zombies). Villages count volunteers the way dens do: only those still waiting there, so more come once you send them off. A village you hold shows when the next one is due.
 - **v0.40**: the big Starshard field in the middle of the map is gone: it gave more than a side's other two fields together, and whoever held it won. Its crystals went to the four that are left (18 at home, 24 beside the villages), and incomes were set again for it.
 - **v0.39**: an attack-move (F) given in the middle of a fight now pulls your units out of it, where it used to be ignored; a den only counts the animals still waiting at it, so it goes on making more once you take them away; the Giant is back to its old strength and price (it still needs Raise Giants); a new Blight upgrade, Deep Roots, makes all Taps earn 40% more; each Depot or Bastion Vault has room for 5 harvesters; the Hearth earns a little less per crystal and the Gilded a little more; the AI harvests as hard as a person does; Copper Carts need Iron and cost 1000; Greedy Roots says clearly that it is switched on Tap by Tap.
 - **v0.38**: Beast Dens replace the wolf dens. Any side can hold one and gets its own animals from it every so often (wolves, spiders or hoglins); the other side can take it. A village or den that changes hands no longer counts the old holder's units against the new one.
