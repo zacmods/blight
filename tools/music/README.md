@@ -35,6 +35,8 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 | `tracks9.py` | Batch 9 (tracks 59-66): the Nether at pace; uses `song()` from `tracks8.py` |
 | `tracks10.py` | Batch 10 (tracks 67-70): one more pass, each track a different corner of C&C |
 | `tracks11.py` | The Nether's own stingers (start/victory/defeat) and cues (Wither ready, enemy Wither, Rainstorm) |
+| `tracks12.py` | The Hearth's and the Blight's own stingers, superweapon cues (Lance, Eclipse) and power warnings |
+| `tracks13.py` | Batch 13 (tracks 71-79): five shared, two Hearth, two Blight, with `song()`; picks pending |
 | `package_pack.py` | Builds the optional music download `light-vs-blight-music-<version>.jar` from the renders |
 | `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
 | `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
@@ -85,12 +87,23 @@ winners right there."
 
 The Nether set, final (Dec 2026), all in `package_pack.py` / `render_all.sh` / `MusicDirector`, for music 1.2.0:
 day Weight, Pyre, Signal, Rite, Brimstone, Bastion (original), Molten (layered, tightened), Tusk, Lava Sea, Warpath,
-Banner; night Low Fire, Soul Valley, Wail, Turning. Still undecided: Basalt (the batch-8 version, `trk50`), not wired.
+Banner; night Low Fire, Soul Valley, Wail, Turning. Basalt (the batch-8 version, `trk50`) was kept later and is wired
+for the next download.
 Nether stingers and cues (`tracks11.py`, Dec 2026), in music 1.2.0: `stinger_start/victory/defeat_nether` play when
 you are the Nether; `cue_wither_ready` replaces Superweapon ready for a Nether player, `cue_enemy_wither` replaces
 Enemy superweapon when the enemy is the Nether, and `cue_rainstorm` plays when a Rainstorm is called on a Nether
 player. A Nether player gets no nightfall/daybreak cue (the Nether ignores day and night). `MusicDirector` falls back
 to the shared sounds when the installed download doesn't have these. Same lengths and shapes as the shared ones.
+Every faction's own set (Dec 29 2026; Zac: "give each their own start/victory/defeat", own superweapon cues, own power
+warning). `tracks12.py`: `stinger_*_hearth` and `stinger_*_blight`; `cue_lance_ready`/`cue_enemy_lance`,
+`cue_eclipse_ready`/`cue_enemy_eclipse`; `cue_power_hearth`/`cue_power_blight`. `MusicDirector.factionVersion` picks
+`<name>_hearth/_blight/_nether` by your side, `superCue` by whose superweapon it is, `powerCue` by your side when
+`MatchView.powersAgainst` rises (an enemy Rainstorm, Portal Breach, or Storm Call you can see; the Gilded's warning
+is `cue_rainstorm`). The shared stingers and cues stay as the fallback for an older download.
+Batch 13 (`tracks13.py`, Dec 29 2026): Zac wanted 5-10 more for long games, "mostly shared with a little extra in
+the hearth and blight categories", cohesive above all. Faction labels are for the sheet only: every track plays for
+every player. The engine gained `tex` textures for the older factions (`anvil`, `bellows`, `heartbeat`) and the
+Blight's out-of-tune piano is `drift=wobble(...)`.
 Superseded and not packaged: batch 6, batch 8's 50-54/56/58, batch 9's 59/62-64/66, Gatecrash in every version.
 
 Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),

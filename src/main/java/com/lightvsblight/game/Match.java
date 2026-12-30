@@ -1453,8 +1453,11 @@ public class Match {
 		Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 6f, 1.3f);
 		announce(f, "Rainstorm called: 30 seconds of rain", "");
 		Faction foe = f.enemy();
-		if (foe != null) announce(foe, foe.side == Side.NETHER ? "Rain! It burns us: get out from under it"
-				: "Rain! It washes the creep away and weakens us like light", "");
+		if (foe != null) {
+			foe.powersAgainst++;
+			announce(foe, foe.side == Side.NETHER ? "Rain! It burns us: get out from under it"
+					: "Rain! It washes the creep away and weakens us like light", "");
+		}
 		return null;
 	}
 
@@ -1508,6 +1511,7 @@ public class Match {
 		announce(f, "Portal Breach: the portal opens in " + Tech.BREACH_OPEN_TICKS / 20 + " seconds", "");
 		Faction foe = f.enemy();
 		if (foe != null) {
+			foe.powersAgainst++;
 			announce(foe, "A Gilded portal is tearing open! It opens in " + Tech.BREACH_OPEN_TICKS / 20 + " seconds: smash it to cut the army off", "block.portal.trigger");
 			focusHint(foe, p);
 		}
@@ -1648,7 +1652,10 @@ public class Match {
 		event(f.side + " used Storm Call (" + n + " creepers)");
 		announce(f, "Storm Call: " + n + (n == 1 ? " creeper" : " creepers") + " charged", "");
 		Faction foe = f.enemy();
-		if (foe != null && vision.canSee(foe.side, at.x, at.z)) announce(foe, "Lightning! Charged creepers spotted", "");
+		if (foe != null && vision.canSee(foe.side, at.x, at.z)) {
+			foe.powersAgainst++;
+			announce(foe, "Lightning! Charged creepers spotted", "");
+		}
 		return null;
 	}
 
@@ -3219,6 +3226,7 @@ public class Match {
 		v.enemySuperTicksLeft = superTicksLeft(f.enemy());
 		v.enemySide = f.enemy() == null ? -1 : f.enemy().side.ordinal();
 		v.rainstorms = rainstorms;
+		v.powersAgainst = f.powersAgainst;
 		v.level = f.level;
 		v.levelProgress = f.levelling ? Math.min(1f, f.levelProgress / (Tech.seconds(f.side, f.level + 1) * 20f)) : -1f;
 		v.stormSeconds = f.side == Side.BLIGHT && f.level >= Tech.STORM_LEVEL ? Math.max(0, (f.stormReadyAt - tick + 19) / 20) : -1;

@@ -583,7 +583,10 @@ dark alien feel), heavier and more militant; not slow, not one treatment for all
 batches 7-10, Basalt undecided) is in music 1.2.0. Countdown now plays once per match.
 Nether stingers and Wither/Rainstorm cues (`tracks11.py`) are picked by faction in `MusicDirector` (MatchView now carries
 `enemySide` and `rainstorms`); see tools/music/README.md;
-`MusicDirector.refill` skips tracks the installed download lacks. Possible next music work: custom sound effects (game sounds are still vanilla; the
+Dec 29 2026 (music thread): every faction has its own stingers, superweapon cues and power warning (`tracks12.py`;
+`MusicDirector.factionVersion/superCue/powerCue`, `Faction.powersAgainst` -> `MatchView.powersAgainst`, raised when an enemy
+Rainstorm, Portal Breach or a seen Storm Call hits that side), Basalt wired, batch 13 (`tracks13.py`, 71-79) waiting on
+Zac's picks; these come with music 1.3.0, the shared sounds are the fallback. `MusicDirector.refill` skips tracks the installed download lacks. Possible next music work: custom sound effects (game sounds are still vanilla; the
 airship's are vanilla sounds behind our own events), an own-faction-only music option, a smaller download (q3 Vorbis).
 
 Open / next candidates (ask Zac which he wants):

@@ -32,6 +32,8 @@ public class Faction {
 	public int breachReadyAt;
 	/** Hearth: match tick when the Rainstorm may be called again. */
 	public int rainReadyAt;
+	/** Enemy powers that hit this side so far (Rainstorm, Portal Breach, Storm Call seen): the music warns on each. */
+	public int powersAgainst;
 	/** Tick each level was reached (self-test and logs). */
 	public final int[] levelReachedAt = new int[4];
 

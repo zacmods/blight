@@ -200,6 +200,15 @@ def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, tri
                                     str(rng_.choice(['oo', 'ah'])), p=rng_.uniform(-0.8, 0.8)))
                 if tx == 'portal' and first:
                     mx.add('portal', mx.bar(b), portal(beat * 8, 0.45, m=g))
+                # the Hearth's forge and the Blight's pulse (batch 13)
+                if tx == 'anvil' and i % 2 == 1:
+                    for k in ((4, 12) if not trip else (3, 9)):
+                        mx.add('anvil', at(b, k), anvil(groot(root) + 36, 0.42 if k < 8 else 0.34, p=-0.4 if k < 8 else 0.4))
+                if tx == 'bellows' and i % 4 == 0:
+                    mx.add('bellows', mx.bar(b), noise_sweep(beat * 4, 0.3, 150, 1500, rising=(i % 8 == 0)))
+                if tx == 'heartbeat':
+                    for k, v in (((0, 0.6), (3, 0.42)) if not trip else ((0, 0.6), (2, 0.42))):
+                        mx.add('heart', at(b, k), soft_kick(v))
                 if tx == 'clicks':
                     for _ in range(i % 3):
                         mx.add('click', at(b, int(rng_.integers(0, grid))), sculk_click(rng_.uniform(0.1, 0.25),
@@ -476,6 +485,7 @@ INSTS = {
     'synth': (lambda m, d: synth_pluck(m, d * 0.95, 0.4, bright=0.6, wave='saw', p=0.1), 'synth'),
     'strings': (_strline, 'sline'),
     'choir': (lambda m, d: choir([m], d, 0.32, 'ah', attack=0.15, release=0.6), 'cline'),
+    'ep': (lambda m, d: epiano(m, 0.5, max(d * 1.2, 0.3)), 'ep'),
 }
 
 PROCS = {
@@ -494,6 +504,8 @@ PROCS = {
     'sline': {'rev': [('big', 0.4)]}, 'cline': {'rev': [('big', 0.45)]},
     'seq': {'lp': 2200, 'sc': 0.25}, 'field': {'lp': 6000, 'rev': [('hall', 0.25)]}, 'boots': {'rev': [('room', 0.2), ('hall', 0.1)]},
     'shout': {'rev': [('hall', 0.35)]}, 'ohit': {'rev': [('hall', 0.3)]}, 'metal': {'rev': [('hall', 0.25)]},
+    'anvil': {'rev': [('hall', 0.3)]}, 'bellows': {'lp': 3000, 'rev': [('big', 0.3)]}, 'heart': {'lp': 2000, 'rev': [('room', 0.2)]},
+    'ep': {'lp': 5000, 'delay': (0.75, 0.25, 0.18), 'rev': [('big', 0.35)]},
 }
 TARGETS = {
     'magma': -28, 'drone': -26, 'kick': -16, 'snare': -18, 'cym': -27, 'hats': -28, 'perc': -19, 'fx': -28,
@@ -501,6 +513,7 @@ TARGETS = {
     'chant': -22, 'brass': -23, 'arp': -22, 'pad': -26, 'pbed': -21, 'wail': -26, 'portal': -24, 'click': -29,
     'piano': -18, 'horns': -18, 'lead': -19, 'synth': -21, 'sline': -20, 'cline': -21,
     'seq': -19, 'field': -27, 'boots': -20, 'shout': -21, 'ohit': -21, 'metal': -24,
+    'anvil': -26, 'bellows': -29, 'heart': -22, 'ep': -20,
 }
 NIGHT_T = {'gtr': -21, 'kick': -20, 'snare': -22, 'cym': -28, 'perc': -21, 'bass': -21, 'pbed': -20}
 NIGHT_P = {'gtr': {'lp': 3500, 'rev': [('big', 0.4)]}, 'kick': {'lp': 4000, 'rev': [('big', 0.3)]},

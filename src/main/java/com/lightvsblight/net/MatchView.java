@@ -34,6 +34,8 @@ public class MatchView {
 	public int enemySide = -1;
 	/** Rainstorms called so far this match (only the Hearth calls them); the music warns a Nether player when it rises. */
 	public int rainstorms;
+	/** Enemy powers that have hit the viewer's side (Faction.powersAgainst); the music warns when it rises. */
+	public int powersAgainst;
 	public String readyBuilding = "";
 	public String buildingInProgress = "";
 	public float buildingProgress;
@@ -145,6 +147,7 @@ public class MatchView {
 		buf.writeInt(enemySuperTicksLeft);
 		buf.writeInt(enemySide);
 		buf.writeVarInt(rainstorms);
+		buf.writeVarInt(powersAgainst);
 		buf.writeUtf(readyBuilding);
 		buf.writeUtf(buildingInProgress);
 		buf.writeFloat(buildingProgress);
@@ -252,6 +255,7 @@ public class MatchView {
 		v.enemySuperTicksLeft = buf.readInt();
 		v.enemySide = buf.readInt();
 		v.rainstorms = buf.readVarInt();
+		v.powersAgainst = buf.readVarInt();
 		v.readyBuilding = buf.readUtf();
 		v.buildingInProgress = buf.readUtf();
 		v.buildingProgress = buf.readFloat();

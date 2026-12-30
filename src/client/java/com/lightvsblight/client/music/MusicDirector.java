@@ -50,7 +50,8 @@ public final class MusicDirector {
 			// the Nether
 			new Track("weight", null), new Track("pyre", null), new Track("signal", null), new Track("rite", null),
 			new Track("brimstone", null), new Track("bastion", null), new Track("molten", "molten_battle"),
-			new Track("tusk", null), new Track("lava_sea", null), new Track("warpath", null), new Track("banner", null));
+			new Track("tusk", null), new Track("lava_sea", null), new Track("warpath", null), new Track("banner", null),
+			new Track("basalt", null));
 	private static final List<Track> NIGHT = List.of(
 			new Track("night_watch", null), new Track("deep_dark", null), new Track("lamplight", null),
 			new Track("embers", null), new Track("hollow_moon", null), new Track("sentry", null), new Track("ashfall", null),
@@ -75,7 +76,7 @@ public final class MusicDirector {
 	private static int lastSuperCharge = -1;
 	private static int lastEnemyLeft = -1;
 	private static boolean enemySeen;
-	private static int lastRainstorms = -1;
+	private static int lastPowers = -1;
 	private static final int[] countdownEndedAt = {-100000, -100000};
 	private static String pendingStinger;
 	private static int pendingStingerAt;
@@ -159,7 +160,7 @@ public final class MusicDirector {
 		if (!soundtrackOn()) return;
 		opening = true;
 		if (Settings.stingers) {
-			stinger = play(netherVersion("stinger_start"), 1f);
+			stinger = play(factionVersion("stinger_start"), 1f);
 			nextStartAt = tick + 160; // the first track fades in as the stinger rings out
 		} else {
 			nextStartAt = tick + 20;
@@ -176,7 +177,7 @@ public final class MusicDirector {
 		battle = null;
 		countdown = null;
 		if (soundtrackOn() && Settings.stingers) {
-			pendingStinger = netherVersion(won ? "stinger_victory" : "stinger_defeat");
+			pendingStinger = factionVersion(won ? "stinger_victory" : "stinger_defeat");
 			pendingStingerAt = tick + 20;
 			return true;
 		}
@@ -198,12 +199,28 @@ public final class MusicDirector {
 		cue = play("cue_" + name, 1f);
 	}
 
-	/** The Nether's own version of a stinger (stinger_start_nether ...) when you play the Nether and the music download
-	 *  has it; otherwise the shared one, so an older download still works. */
-	private static String netherVersion(String name) {
-		if (ClientMatch.side != Side.NETHER) return name;
-		String n = name + "_nether";
+	/** The suffix of a faction's own sounds (the Gilded's keep the old "_nether"). */
+	private static String suffix(Side s) {
+		return s == Side.HEARTH ? "_hearth" : s == Side.BLIGHT ? "_blight" : s == Side.NETHER ? "_nether" : "";
+	}
+
+	/** Your faction's own version of a stinger (stinger_start_hearth ...) when the music download has it; otherwise the
+	 *  shared one, so an older download still works. */
+	private static String factionVersion(String name) {
+		String n = name + suffix(ClientMatch.side);
 		return Minecraft.getInstance().getSoundManager().getSoundEvent(id(n)) != null ? n : name;
+	}
+
+	/** The cue named after a side's superweapon: the Beacon Lance, the Eclipse, the Wither. */
+	private static String superCue(Side s, boolean enemy) {
+		String w = s == Side.HEARTH ? "lance" : s == Side.BLIGHT ? "eclipse" : s == Side.NETHER ? "wither" : null;
+		if (w == null) return enemy ? "enemy_superweapon" : "superweapon_ready";
+		return enemy ? cueOr("enemy_" + w, "enemy_superweapon") : cueOr(w + "_ready", "superweapon_ready");
+	}
+
+	/** The warning a side hears when an enemy power hits it (the Gilded's is the Rainstorm cue). */
+	private static String powerCue(Side s) {
+		return s == Side.NETHER ? cueOr("rainstorm", "under_attack") : cueOr("power" + suffix(s), "under_attack");
 	}
 
 	/** A cue, or its replacement when the download has it (the Wither's cues), falling back to the shared cue. */
@@ -211,23 +228,23 @@ public final class MusicDirector {
 		return Minecraft.getInstance().getSoundManager().getSoundEvent(id("cue_" + special)) != null ? special : shared;
 	}
 
-	/** Nightfall, daybreak, the superweapon moments and Rainstorms, read off the match view. */
+	/** Nightfall, daybreak, the superweapon moments and enemy powers, read off the match view. */
 	private static void watchMoments(MatchView v) {
 		boolean nether = ClientMatch.side == Side.NETHER;
 		// the Nether ignores day and night, so a Nether player gets no nightfall/daybreak cue
 		if (lastNight != null && v.night != lastNight && !nether) playCue(v.night ? "nightfall" : "daybreak");
 		lastNight = v.night;
-		// a Rainstorm called on a Nether player (rain burns the Nether)
-		if (nether && lastRainstorms >= 0 && v.rainstorms > lastRainstorms) playCue(cueOr("rainstorm", "under_attack"));
-		lastRainstorms = v.rainstorms;
-		// your superweapon became ready (the Countdown's own final hit covers the first time); the Wither has its own cue
+		// an enemy power hit you (Rainstorm, Portal Breach, Storm Call seen): your faction's warning
+		if (lastPowers >= 0 && v.powersAgainst > lastPowers) playCue(powerCue(ClientMatch.side));
+		lastPowers = v.powersAgainst;
+		// your superweapon became ready (the Countdown's own final hit covers the first time): its own cue
 		if (lastSuperCharge >= 0 && lastSuperCharge < 100 && v.superCharge >= 100 && tick - countdownEndedAt[0] > 200) {
-			playCue(nether ? cueOr("wither_ready", "superweapon_ready") : "superweapon_ready");
+			playCue(superCue(ClientMatch.side, false));
 		}
 		lastSuperCharge = v.superCharge;
 		// the enemy's superweapon: when it's first known to be charging, and when it comes ready
 		int e = v.enemySuperTicksLeft;
-		String enemyCue = v.enemySide == Side.NETHER.ordinal() ? cueOr("enemy_wither", "enemy_superweapon") : "enemy_superweapon";
+		String enemyCue = superCue(v.enemySide >= 0 && v.enemySide < Side.values().length ? Side.values()[v.enemySide] : null, true);
 		if (e >= 0 && !enemySeen) {
 			enemySeen = true;
 			playCue(enemyCue);
@@ -256,7 +273,7 @@ public final class MusicDirector {
 		lastSuperCharge = -1;
 		lastEnemyLeft = -1;
 		enemySeen = false;
-		lastRainstorms = -1;
+		lastPowers = -1;
 		countdownEndedAt[0] = -100000;
 		countdownEndedAt[1] = -100000;
 	}
