@@ -36,7 +36,7 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 | `tracks10.py` | Batch 10 (tracks 67-70): one more pass, each track a different corner of C&C |
 | `tracks11.py` | The Nether's own stingers (start/victory/defeat) and cues (Wither ready, enemy Wither, Rainstorm) |
 | `tracks12.py` | The Hearth's and the Blight's own stingers, superweapon cues (Lance, Eclipse) and power warnings |
-| `tracks13.py` | Batch 13 (tracks 71-79): five shared, two Hearth, two Blight, with `song()`; picks pending |
+| `tracks13.py` | Batch 13 (tracks 71-82): six shared, three Hearth, three Blight, with `song()`; picks pending |
 | `package_pack.py` | Builds the optional music download `light-vs-blight-music-<version>.jar` from the renders |
 | `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
 | `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
@@ -103,7 +103,10 @@ is `cue_rainstorm`). The shared stingers and cues stay as the fallback for an ol
 Batch 13 (`tracks13.py`, Dec 29 2026): Zac wanted 5-10 more for long games, "mostly shared with a little extra in
 the hearth and blight categories", cohesive above all. Faction labels are for the sheet only: every track plays for
 every player. The engine gained `tex` textures for the older factions (`anvil`, `bellows`, `heartbeat`) and the
-Blight's out-of-tune piano is `drift=wobble(...)`.
+Blight's out-of-tune piano is `drift=wobble(...)`. Three more on request: 80 Curfew (Hearth night), 81 Shrieker (Blight),
+82 Attrition (shared: heartbeat, anvils and the Gilded's guitars in one). `song(ost_fit=True)` fits the string ostinato to
+each chord's own third and fifth; the first renders of 71, 73 and 75-78 ran a minor third under major chords. Earlier
+tracks leave it off, so they still render as Zac approved them.
 Superseded and not packaged: batch 6, batch 8's 50-54/56/58, batch 9's 59/62-64/66, Gatecrash in every version.
 
 Passed on: Hearthlight (too cheerful), Lanternlight (chimes, upbeat parts; its heavy parts became Lantern Line),

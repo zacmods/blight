@@ -55,8 +55,24 @@ def groot(root):
 
 # ---------------------------------------------------------------- the engine
 
+def fit(iv, rel):
+    """A string-ostinato step fitted to the chord (rel: the chord's notes above its root): its own third, and its own
+    fifth when it has no perfect one. Without this a minor third runs under every major chord."""
+    pc = iv % 12
+    if pc == 3 and 4 in rel and 3 not in rel:
+        return iv + 1
+    if pc == 4 and 3 in rel and 4 not in rel:
+        return iv - 1
+    if pc == 7 and 7 not in rel:
+        if 6 in rel:
+            return iv - 1
+        if 8 in rel:
+            return iv + 1
+    return iv
+
+
 def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, trip=False, drift=None, tex=(),
-         procs=None, targets=None, layered=None, fade=4.0):
+         procs=None, targets=None, layered=None, fade=4.0, ost_fit=False):
     """secs: list of (name, bars, cfg). progs: {'A': [(root, voicing), ...]}. mels: {'MA': phrase, ...}.
     cfg keys (all optional): prog, tr, dr (drums), gt (guitar), rf (riff name), bs (bass), st (strings),
     ch (choir), br (brass), arp (brightness), acid, pb (piano bed), pad, mel [(name, inst, transpose)], tex."""
@@ -141,10 +157,13 @@ def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, tri
             if stv in ('spic', 'both') and not (last and nxt is None):
                 o = ost or [0, 0, 12, 0, 0, 0, 12, 0, 3, 3, 15, 3, 5, 5, 7, 5]
                 base = 55 + (root - 55) % 12
+                rel = {(m - root) % 12 for m in voic}
                 for k in range(grid):
                     iv = o[k % len(o)]
                     if iv in (1, 13) and (root - progs['A'][0][0] - tr) % 12:
                         iv -= 1        # the flat second only over the home chord
+                    if ost_fit:        # (batch 13 on; the earlier tracks keep the sound Zac approved)
+                        iv = fit(iv, rel)
                     mx.add('spic', at(b, k), strings([base + iv], unit * 0.9, 0.9 if k % (grid // 4) == 0 else 0.6,
                                                      spic=True, p=-0.3))
             if stv in ('sus', 'both'):
