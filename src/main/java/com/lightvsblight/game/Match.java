@@ -474,12 +474,13 @@ public class Match {
 		walk.build();
 
 		List<double[]> fieldPlan = new ArrayList<>(); // nominal x, z, crystals, growth, rich
-		fieldPlan.add(new double[]{cx - 66, cz + 34, 14, 0.11, 0});
-		fieldPlan.add(new double[]{cx + 66, cz - 34, 14, 0.11, 0});
+		double home = Tune.f("home.size", 14f), flank = Tune.f("village.size", 18f);
+		fieldPlan.add(new double[]{cx - 66, cz + 34, home, 0.11, 0});
+		fieldPlan.add(new double[]{cx + 66, cz - 34, home, 0.11, 0});
 		for (Sites.Site v : villageSites) {
 			// beside the village, on the side facing the middle of the map
 			double dx = cx - v.center.getX(), dz = cz - v.center.getZ(), len = Math.max(1, Math.hypot(dx, dz));
-			fieldPlan.add(new double[]{v.center.getX() + dx / len * 22, v.center.getZ() + dz / len * 22, 18, 0.11, 0});
+			fieldPlan.add(new double[]{v.center.getX() + dx / len * 22, v.center.getZ() + dz / len * 22, flank, 0.11, 0});
 		}
 		// lab knobs: 0 crystals = no field in the middle
 		int middle = (int) Tune.f("middle.size", 26f);
