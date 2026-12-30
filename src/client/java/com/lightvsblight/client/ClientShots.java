@@ -81,6 +81,7 @@ public final class ClientShots {
 		SCENES.add(new Scene(225, "11_night_battle", (mc, v) -> battle(mc, v, 26), 40));
 		SCENES.add(new Scene(240, "12_rotated", (mc, v) -> base(v, true, 34, 1), 60));
 		SCENES.add(new Scene(246, "12b_graveyard", (mc, v) -> select(v, BuildingType.GRAVEYARD, 26), 40));
+		SCENES.add(new Scene(249, "12c_tap", (mc, v) -> select(v, BuildingType.TAP, 26), 40));
 		SCENES.add(new Scene(249, "12c_hover_research", (mc, v) -> hover("action1"), 10));
 		SCENES.add(new Scene(252, "12d_bone_spire", (mc, v) -> {
 			hover = null;
