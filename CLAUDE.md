@@ -33,7 +33,7 @@ Workflow `.github/workflows/build.yml`:
 - **selftest** (seeds 42, 7, 1234): headless dedicated server, `./gradlew runSelftest`, an 8-minute AI-vs-AI match
   in a fresh random world. Pairings (`MatchManager.SELFTEST_SETTINGS`): 42 Hearth vs Blight, 7 Hearth vs Nether,
   1234 Nether vs Blight (Hard AI, short days); the others on Normal. Every map checks the
-  sites (placed and reachable; test squads recruit/infect a village and tame a den at 32-65 s); map 42 also hands each
+  sites (placed and reachable; test squads take a village and a Beast Den each at 32-65 s, and one den changes hands at 100-135 s); map 42 also hands each
   side its outpost at 70 s, hires a band and checks it leaves when the contract ends. The job ends with a
   `=== verdict` block (PASS/FAIL, score, site lines, `LVB PERF` server tick timing every 30 s): read that first.
   Seed 1234 also keeps Natural forests (the others use the default Thinned).
@@ -108,8 +108,8 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   `SkirmishScreen` (K outside a match, or `/lvb skirmish` which sends a `setup` event), sent as the `skirmish` action with
   a `key=value;...` string. Difficulty sets the AI faction's `Faction.incomeMult` / `speedMult`: all income goes through
   `Faction.earn()`, and build/train/research progress is multiplied. Day length is `Match.clockCarry` (clock rate).
-- Neutral sites (v0.11): `Sites` (villages, pillager outposts, wolf dens; capture by holding the ground once a second,
-  effects, mercenary `Band`s with `Unit.expiresAt`). Guards and wild wolves are units of `Match.neutral` (Side.NEUTRAL,
+- Neutral sites (v0.11): `Sites` (villages, pillager outposts, Beast Dens; capture by holding the ground once a second,
+  effects, mercenary `Band`s with `Unit.expiresAt`). Guards are units of `Match.neutral` (Side.NEUTRAL,
   not in `factions`; `Match.unitOwners()` = both sides + neutral). Who fights whom: `Match.hostile(Unit, Unit)` and
   `foesOf(Unit)`; use those, not `faction.enemy().units`, for anything that picks targets. `Faction.enemy()` is null for
   the neutral faction. Map layout (bases, sites, then a re-survey, then 5 fields) is in `Match.setupBattlefield`, spaced
@@ -150,17 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.37** (Dec 29 2026, from Zac's v0.36 play): orders heard at once, Giants behind an upgrade, Long Night for the Eclipse, a roaming Wither, Gilded ground, dearer mercenaries with waits,
-  AI income 70% / 85%. Jar: run 52618182723 (`shardfall-0.37.0.jar`).
-  Ask: do units now go where they're told; is hiring a real choice against training; are the Gilded easier to run; Normal at 70%.
-- **Wolf dens: waiting for Zac's pick.** He finds them useless (Hearth only) and asked for ideas; offered: a Trial Vault (recommended), a watchtower, or dens that serve all three sides.
+- **Version v0.38** (Dec 29 2026): Beast Dens replace the wolf dens (Zac's idea and his go-ahead). Jar: run 52648508080 (`shardfall-0.38.0.jar`).
+  Ask: are dens worth fighting over, is the pace of animals right. Still open from v0.37 (he hasn't played it yet): do units now go where they're told; is hiring a real choice
+  against training; are the Gilded easier to run; Normal at 70%.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 145 after v0.37; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 147 after v0.38; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -534,6 +533,14 @@ half the size + 4, an apron in front of Bastions and Hoglin Pens (`Territory.apr
 with the batch at almost the same incomes (704-705: 50/58/61) 45/53/47 over ~118. Games over 35 minutes still go to the Blight against the Hearth (29% of 41). Seeds used so far: up to 708. Self-tests 5 of 6 on the shipped build: the order check called a Giant
 in mid-jump up a ledge "not moving" (fixed after). `pulledBack` units fight what follows them within 9 blocks of their spot.
 Build workflow inputs: `pair` (who plays the screenshot match) and `tune` (also for the self-tests: old behaviour as a control). `UNIT.cost` knobs are multipliers, not prices.
+
+v0.38 (Dec 29 2026): **Beast Dens**. Offered a Trial Vault, Zac wanted something simpler that a stronger side can't use up: a den works like a village and gives its holder that side's animal (`Sites.denAnimal/denSeconds/denMax`, `tickDen`).
+Wolf 60 s / 3 alive, Spider 40 s / 4, Hoglin 140 s / 2; the wait only runs while there's room, so a lost one takes the full time. No Starshard, no wild wolves; hoglins are `sheltered` there. `dressDen` shows the owner. All three AIs take one
+at ~3 minutes and trade them all game (~14-19 changes of hands). Also: a village or den that changes hands forgets the last holder's units (they used to block the new holder's volunteers). `MatchView.SiteEntry.guards` is the wait for a den you hold.
+Balance (Hearth>Blight / Hearth>Gilded / Blight>Gilded): dens off 48/60/50 (~47/47/116 games); as agreed with Zac (Spider 60 s, 3 alive) 53/61/33 (144/96/161): two hoglins beat three spiders. Spider 40 s with 4 alive: 42/54/43 over 96/48/93 (last batch,
+seeds 720-722: 44/54/49); 30 s with 5: 36/-/49. Hoglin 180 s, or one at a time: no better. Seeds used so far: up to 722. Self-tests 5 of 6 on the shipped build (seed 7: a Lancer stuck crossing the map, known), both two-player tests pass. An earlier build failed the wall
+check once: three Hoglins made two holes with a block between (78,130 and 132) and turned zombified before they widened one; `wallBesideGap` helps but isn't the whole answer. The pull-back check no longer counts a golem set down inside a building.
+Den pictures: scenes 05z (unclaimed), 12z a/b (held). Seen so far: unclaimed and the Hearth's look, not yet the Blight's or the Gilded's.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
