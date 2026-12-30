@@ -130,7 +130,7 @@ on purpose: taking ground takes boots).
 
 | Site | Hearth | Blight |
 | --- | --- | --- |
-| Village | Recruit it: +1 Starshard a second, light that stops the creep, and up to 3 Militia volunteers who defend it | Infect it: +1 Starshard a second, and up to 3 zombies rise there to defend it |
+| Village | Recruit it: +1 Starshard a second, light that stops the creep, and Militia volunteers until 3 are waiting there | Infect it: +1 Starshard a second, and zombies rise there until 3 are waiting |
 | Taking it back | Curing an infected village needs a Cleric among your units in the ring | Just hold the ground |
 | Pillager outpost | The raiders keep to themselves. Walk any unit within about 16 blocks to talk to them; then hire a band in the Units tab (3 Pillagers 375, 2 Vindicators 450, a Ravager 900; each band can be hired again 2, 3 and 5 minutes later), click its target on the map, and it marches from the outpost and fights for you for 3 minutes | They won't deal with the Blight. Hold the ground around the tower (about 12 seconds) to consume it: the raiders are gone and their Starshard is yours (+1000) |
 | Attacking an outpost | Hurt one raider and its 3 pillagers and 2 vindicators fight you (and won't sell to you again). Beat them all for their Starshard (+500, or +1000 for the Blight); the outpost is then a ruin with nothing left to hire | Same, if you attack instead of consuming |

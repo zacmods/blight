@@ -626,6 +626,8 @@ public final class MatchManager {
 		if (m.playTicks == 20 * 100) {
 			checkDen(testDen, a.side, true, m.tick);
 			checkDen(testDenB, b.side, true, m.tick);
+			checkVillage(testVillageH, a.side, m.tick);
+			if (testVillageB != testVillageH) checkVillage(testVillageB, b.side, m.tick);
 			denRaid.clear();
 			if (testDenB != null && testDenB.owner == b.side) {
 				for (Unit u : new java.util.ArrayList<>(b.units)) if (testDenB.distanceTo(u.pos()) < 16) u.mob.discard();
@@ -646,6 +648,14 @@ public final class MatchManager {
 	}
 
 	private static final java.util.List<Unit> denRaid = new java.util.ArrayList<>();
+
+	/** A village someone took: its scenery is gone (it looked like units that take no orders) and it gives units. */
+	private static void checkVillage(Sites.Site v, Side side, int tick) {
+		if (v == null || v.owner != side) return;
+		LightVsBlight.LOGGER.info("LVB SELFTEST: site check, village {} for {}: made={} scenery={}", v.index, side, v.made, v.decor.size());
+		if (!v.decor.isEmpty()) unitProblems.add("a village " + side + " holds still has its scenery villagers");
+		if (v.made == 0 && tick > v.nextVolunteerTick + 40) unitProblems.add("the village " + side + " holds gave no units");
+	}
 
 	private static void checkDen(Sites.Site den, Side side, boolean animals, int tick) {
 		if (den == null) return;

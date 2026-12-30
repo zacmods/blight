@@ -175,6 +175,8 @@ public class Sites {
 	public int hires;
 	/** Animals the Beast Dens have given each side. */
 	public final java.util.EnumMap<Side, Integer> animals = new java.util.EnumMap<>(Side.class);
+	/** Units the villages have given each side. */
+	public final java.util.EnumMap<Side, Integer> volunteers = new java.util.EnumMap<>(Side.class);
 
 	public Sites(Match match) {
 		this.match = match;
@@ -353,7 +355,7 @@ public class Sites {
 		set(cx + 5, y0 + 2, cz - 4, Blocks.HAY_BLOCK);
 		set(cx + 6, y0 + 1, cz - 5, Blocks.COMPOSTER);
 		s.footprints.add(new int[]{cx + 5, cz - 5, cx + 6, cz - 4});
-		spawnDecor(s, false);
+		spawnDecor(s);
 	}
 
 	private void buildOutpost(Site s) {
@@ -439,16 +441,15 @@ public class Sites {
 		match.level.setBlock(s.flag, b.defaultBlockState(), 3);
 	}
 
-	/** Villagers standing about the square (zombie villagers once the Blight has it). Scenery, not units. */
-	private void spawnDecor(Site s, boolean infected) {
-		for (Mob m : s.decor) {
-			decorIds.remove(m.getId());
-			m.discard();
-		}
-		s.decor.clear();
+	/**
+	 * Villagers standing about the square of a village nobody holds. Scenery, not units: they leave once a side takes it
+	 * (v0.41). They used to stay, as zombie villagers for the Blight, and looked like units that wouldn't take orders.
+	 */
+	private void spawnDecor(Site s) {
+		clearDecor(s);
 		double[][] spots = {{-1.5, 1.5}, {1.5, -1.2}, {-0.5, -2.5}};
 		for (double[] p : spots) {
-			Mob m = (infected ? EntityTypes.ZOMBIE_VILLAGER : EntityTypes.VILLAGER).create(match.level, EntitySpawnReason.COMMAND);
+			Mob m = EntityTypes.VILLAGER.create(match.level, EntitySpawnReason.COMMAND);
 			if (m == null) continue;
 			double x = s.center.getX() + 0.5 + p[0], z = s.center.getZ() + 0.5 + p[1];
 			m.snapTo(new Vec3(x, match.surfaceY((int) Math.floor(x), (int) Math.floor(z)), z), (float) (Math.random() * 360), 0);
@@ -456,11 +457,18 @@ public class Sites {
 			m.setPersistenceRequired();
 			m.setSilent(true);
 			if (m.isBaby()) m.setBaby(false);
-			if (infected) m.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); // no burning in the sun
 			match.level.addFreshEntity(m);
 			s.decor.add(m);
 			decorIds.add(m.getId());
 		}
+	}
+
+	private void clearDecor(Site s) {
+		for (Mob m : s.decor) {
+			decorIds.remove(m.getId());
+			m.discard();
+		}
+		s.decor.clear();
 	}
 
 	public void cleanup() {
@@ -548,67 +556,73 @@ public class Sites {
 		if (s.kind == Kind.VILLAGE && s.owner != null) {
 			Faction owner = match.faction(s.owner);
 			owner.earn(VILLAGE_INCOME, "village");
-			if (match.tick >= s.nextVolunteerTick && s.volunteers.size() < VILLAGE_VOLUNTEERS) {
-				s.nextVolunteerTick = match.tick + 20 * VOLUNTEER_SECONDS;
-				UnitType t = s.owner == Side.HEARTH ? UnitType.MILITIA : s.owner == Side.NETHER ? UnitType.PIGLIN : UnitType.ZOMBIE;
-				if (owner.pop() + t.pop <= Faction.POP_CAP) {
-					Unit u = match.spawnUnit(owner, t, s.pos().add(match.level.getRandom().nextDouble() * 4 - 2, 0, 3));
-					if (u != null) {
-						s.volunteers.add(u);
-						if (s.owner == Side.BLIGHT) {
-							// the infected village's dead climb out of the ground
-							Fx.burst(match.level, ParticleTypes.SCULK_SOUL, u.pos().add(0, 0.6, 0), 14, 0.4, 0.04);
-							Fx.burst(match.level, ParticleTypes.LARGE_SMOKE, u.pos().add(0, 0.4, 0), 8, 0.4, 0.02);
-							Fx.sound(match.level, u.pos(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5f, 0.7f);
-						}
-						u.anchor = s.pos().add(match.level.getRandom().nextDouble() * 6 - 3, 0, match.level.getRandom().nextDouble() * 6 - 3);
-					}
-				}
-			}
+			tickGifts(s, owner);
 		}
-		if (s.kind == Kind.DEN && s.owner != null && DENS) tickDen(s, match.faction(s.owner));
-		// infected villagers keep their hats (so they don't burn in the sun)
-		for (Mob m : s.decor) {
-			ItemStack hat = m.getItemBySlot(EquipmentSlot.HEAD);
-			if (!hat.isEmpty()) hat.setDamageValue(0);
-		}
+		if (s.kind == Kind.DEN && s.owner != null && DENS) tickGifts(s, match.faction(s.owner));
 	}
 
-	/** Lab knob den.leash: 0 = every living animal counts against the den's limit, wherever it is (v0.38). */
-	private static final double DEN_LEASH = Tune.f("den.leash", 14f);
+	/** Lab knobs den.leash, village.leash: 0 = every living unit the place gave counts against its limit, wherever it is. */
+	private static final double DEN_LEASH = Tune.f("den.leash", 14f), VILLAGE_LEASH = Tune.f("village.leash", 16f);
 
-	/** The den's animals still waiting at it. Those sent off don't count, so it makes more (v0.39, Zac). */
-	private static int denCount(Site s) {
-		if (DEN_LEASH <= 0) return s.volunteers.size();
+	/** The units a den or village has given that still wait at it. Those sent off don't count, so it makes more (dens v0.39, villages v0.41, Zac). */
+	private static int waiting(Site s) {
+		double leash = s.kind == Kind.DEN ? DEN_LEASH : VILLAGE_LEASH;
+		if (leash <= 0) return s.volunteers.size();
 		int n = 0;
-		for (Unit u : s.volunteers) if (u.alive() && s.distanceTo(u.pos()) <= DEN_LEASH) n++;
+		for (Unit u : s.volunteers) if (u.alive() && s.distanceTo(u.pos()) <= leash) n++;
 		return n;
 	}
 
-	/** The wait only runs while there's room for another animal, so one that leaves or dies takes the full time to replace. */
-	private void tickDen(Site s, Faction owner) {
-		UnitType t = denAnimal(owner.side);
-		if (denCount(s) >= denMax(owner.side)) {
-			s.nextVolunteerTick = match.tick + 20 * denSeconds(owner.side);
+	/** What a village or den makes for its holder, how long each takes, and how many it has room for. */
+	public static UnitType gift(Kind kind, Side side) {
+		if (kind == Kind.DEN) return denAnimal(side);
+		return side == Side.HEARTH ? UnitType.MILITIA : side == Side.NETHER ? UnitType.PIGLIN : UnitType.ZOMBIE;
+	}
+
+	public static int giftSeconds(Kind kind, Side side) {
+		return kind == Kind.DEN ? denSeconds(side) : Math.round(VOLUNTEER_SECONDS * Tune.f(side + ".village", 1f));
+	}
+
+	public static int giftMax(Kind kind, Side side) {
+		return kind == Kind.DEN ? denMax(side) : VILLAGE_VOLUNTEERS;
+	}
+
+	/** The wait only runs while there's room for another, so one that leaves or dies takes the full time to replace. */
+	private void tickGifts(Site s, Faction owner) {
+		boolean den = s.kind == Kind.DEN;
+		UnitType t = gift(s.kind, owner.side);
+		if (waiting(s) >= giftMax(s.kind, owner.side)) {
+			s.nextVolunteerTick = match.tick + 20 * giftSeconds(s.kind, owner.side);
 			return;
 		}
 		if (match.tick < s.nextVolunteerTick || owner.pop() + t.pop > Faction.POP_CAP) return;
 		var r = match.level.getRandom();
-		Unit u = match.spawnUnit(owner, t, s.pos().add(r.nextDouble() * 2 - 1, 0, -1));
+		Unit u = match.spawnUnit(owner, t, den ? s.pos().add(r.nextDouble() * 2 - 1, 0, -1) : s.pos().add(r.nextDouble() * 4 - 2, 0, 3));
 		if (u == null) return;
-		s.nextVolunteerTick = match.tick + 20 * denSeconds(owner.side);
+		s.nextVolunteerTick = match.tick + 20 * giftSeconds(s.kind, owner.side);
 		s.volunteers.add(u);
+		s.made++;
+		if (!den) {
+			u.anchor = s.pos().add(r.nextDouble() * 6 - 3, 0, r.nextDouble() * 6 - 3);
+			volunteers.merge(owner.side, 1, Integer::sum);
+			if (owner.side == Side.BLIGHT) {
+				// the infected village's dead climb out of the ground
+				Fx.burst(match.level, ParticleTypes.SCULK_SOUL, u.pos().add(0, 0.6, 0), 14, 0.4, 0.04);
+				Fx.burst(match.level, ParticleTypes.LARGE_SMOKE, u.pos().add(0, 0.4, 0), 8, 0.4, 0.02);
+				Fx.sound(match.level, u.pos(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5f, 0.7f);
+			}
+			return;
+		}
 		u.anchor = s.pos().add(r.nextDouble() * 5 - 2.5, 0, r.nextDouble() * 3);
 		animals.merge(owner.side, 1, Integer::sum);
-		s.made++;
 		Fx.burst(match.level, ParticleTypes.POOF, u.pos().add(0, 0.6, 0), 12, 0.5, 0.03);
 		Fx.sound(match.level, u.pos(), owner.side == Side.HEARTH ? SoundEvents.AMETHYST_BLOCK_CHIME
 				: owner.side == Side.BLIGHT ? SoundEvents.SPIDER_AMBIENT : SoundEvents.HOGLIN_AMBIENT, 1.5f, 0.9f);
 	}
 
-	/** For the side that holds a den: seconds until its next animal, 0 when it has all it can. */
-	public int denWait(Site s) {
-		if (s.kind != Kind.DEN || s.owner == null || denCount(s) >= denMax(s.owner)) return 0;
+	/** For the side that holds a den or village: seconds until its next unit, 0 when it has all it has room for. */
+	public int giftWait(Site s) {
+		if (s.kind == Kind.OUTPOST || s.owner == null || waiting(s) >= giftMax(s.kind, s.owner)) return 0;
 		return Math.max(1, (s.nextVolunteerTick - match.tick + 19) / 20);
 	}
 
@@ -641,7 +655,7 @@ public class Sites {
 		switch (s.kind) {
 			case VILLAGE -> {
 				setFlag(s);
-				spawnDecor(s, side == Side.BLIGHT);
+				clearDecor(s);
 				s.nextVolunteerTick = match.tick + 20 * 20;
 				s.clericHintGiven = false;
 				if (side == Side.NETHER) {

@@ -1062,11 +1062,12 @@ public class CommanderScreen extends Screen {
 			if (s.owner() >= 0) {
 				color = ownerColor(s.owner());
 				status = ClientMatch.mine(s.owner()) ? "yours" : "enemy";
-				if (s.kind() == 2 && ClientMatch.mine(s.owner())) {
-					String animal = com.lightvsblight.game.Sites.denAnimal(ClientMatch.side).displayName;
-					status = s.guards() == 0 ? "yours (" + com.lightvsblight.game.Sites.denMax(ClientMatch.side) + " waiting there, no room for more)" : "yours, next " + animal + " in " + s.guards() + "s";
+				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : ClientMatch.side == Side.HEARTH ? "infected (needs a Cleric)" : "enemy";
+				if (s.kind() != 1 && ClientMatch.mine(s.owner())) {
+					var kind = com.lightvsblight.game.Sites.Kind.values()[s.kind()];
+					status += s.guards() == 0 ? " (" + com.lightvsblight.game.Sites.giftMax(kind, ClientMatch.side) + " waiting there, no room for more)"
+							: ", next " + com.lightvsblight.game.Sites.gift(kind, ClientMatch.side).displayName + " in " + s.guards() + "s";
 				}
-				if (s.kind() == 0 && s.owner() == Side.BLIGHT.ordinal()) status = ClientMatch.mine(s.owner()) ? "infected" : "infected (needs a Cleric)";
 			} else if (s.kind() == 1) {
 				boolean ruined = (s.flags() & MatchView.SiteEntry.RUINED) != 0;
 				boolean war = (s.flags() & MatchView.SiteEntry.HOSTILE) != 0;
@@ -1128,7 +1129,7 @@ public class CommanderScreen extends Screen {
 
 			case 0 -> "Village. Hold the ground around the bell (your units there, no enemies) to claim it. It pays +1 Starshard a second "
 					+ "and sends volunteers who defend it: Militia for the Hearth (and light that stops the creep), zombies for the Blight, piglins "
-					+ "for the Gilded (safe from turning there). Curing an infected village takes a Cleric.";
+					+ "for the Gilded (safe from turning there). It has room for " + com.lightvsblight.game.Sites.VILLAGE_VOLUNTEERS + " at a time: send them off and more come. Curing an infected village takes a Cleric.";
 			case 1 -> ClientMatch.side == Side.BLIGHT
 					? "Pillager outpost. The raiders keep to themselves unless attacked. Hold the ground around the tower to consume it: "
 							+ "the raiders are gone and their Starshard is yours (+1000). They won't deal with the Blight."

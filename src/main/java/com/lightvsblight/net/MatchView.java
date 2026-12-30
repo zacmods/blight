@@ -121,7 +121,7 @@ public class MatchView {
 
 	/**
 	 * A neutral site. kind = Sites.Kind ordinal; owner and capturing = Side ordinal or -1; progress 0..1 toward the
-	 * capturing side taking it; guards = outpost guards left, or for a den you hold the seconds until its next animal (0 = it has all it can); radius = how close units must be to hold it.
+	 * capturing side taking it; guards = outpost guards left, or for a den or village you hold the seconds until its next unit (0 = it has no room for more); radius = how close units must be to hold it.
 	 */
 	public record DarkZoneEntry(float x, float z, float radius, int secondsLeft) {}
 

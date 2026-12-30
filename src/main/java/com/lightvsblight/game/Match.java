@@ -3281,7 +3281,7 @@ public class Match {
 		for (Sites.Site s : sites.list) {
 			v.sites.add(new MatchView.SiteEntry(s.kind.ordinal(), s.center.getX(), s.center.getY(), s.center.getZ(),
 					s.owner == null ? -1 : s.owner.ordinal(), s.capturing == null ? -1 : s.capturing.ordinal(),
-					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.kind == Sites.Kind.DEN && s.owner == f.side ? sites.denWait(s) : s.guards.size(), (float) s.kind.radius,
+					(float) Math.min(1, s.progress / s.kind.seconds), s.contested, s.kind != Sites.Kind.OUTPOST && s.owner == f.side ? sites.giftWait(s) : s.guards.size(), (float) s.kind.radius,
 					(s.contacted.contains(f.side) ? MatchView.SiteEntry.TALKED : 0) | (s.provoked.contains(f.side) ? MatchView.SiteEntry.HOSTILE : 0)
 							| (s.kind == Sites.Kind.OUTPOST && s.cleared ? MatchView.SiteEntry.RUINED : 0)));
 		}
