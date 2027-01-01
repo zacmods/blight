@@ -35,7 +35,7 @@ public final class Tech {
 	/** Starshard to reach {@code to} from the level below. */
 	public static int cost(Side s, int to) {
 		if (s == Side.HEARTH) return switch (to) { case 1 -> 600; case 2 -> 1200; case 3 -> 2000; default -> 0; };
-		if (s == Side.BLIGHT) return switch (to) { case 1 -> 900; case 2 -> (int) Tune.f("deep.cost", 2000f); default -> 0; };
+		if (s == Side.BLIGHT) return switch (to) { case 1 -> 900; case 2 -> (int) Tune.f("deepdark.cost", 2000f); default -> 0; };
 		if (s == Side.NETHER) return switch (to) { case 1 -> 800; case 2 -> 1800; default -> 0; };
 		return 0;
 	}
