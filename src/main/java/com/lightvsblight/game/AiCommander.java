@@ -97,6 +97,7 @@ public class AiCommander {
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
+		this.climb = (int) Tune.f(f.side.name() + ".climb", Tune.f("ai.climb", 90f));
 		this.boom = (int) Tune.f(f.side.name() + ".boom", habit("eco", 1f) && !zac ? 24f : 0f);
 		this.eco = habit("eco", 1f) || zac;
 		this.tech = habit("tech", 0f) || zac;
@@ -199,11 +200,11 @@ public class AiCommander {
 		}
 	}
 
-	/** Lab knob ai.climb: seconds after a level's time from which the AI saves for it even beside a much bigger enemy army (-1 = never). */
-	private static final int CLIMB = (int) Tune.f("ai.climb", 90f);
+	/** Lab knob ai.climb (SIDE.climb): seconds after a level's time from which the AI saves for it even beside a much bigger enemy army (-1 = never). */
+	private final int climb;
 
 	private boolean overdue() {
-		return REBUILD && CLIMB >= 0 && f.level < Tech.max(f.side) && !f.levelling && match.playTicks > 20 * (levelTime(f.level + 1) + CLIMB);
+		return REBUILD && climb >= 0 && f.level < Tech.max(f.side) && !f.levelling && match.playTicks > 20 * (levelTime(f.level + 1) + climb);
 	}
 
 	/**
@@ -211,7 +212,7 @@ public class AiCommander {
 	 * and an army that kept dying: on Normal, against a good player, the Hearth never built its Golem Forge and never left Stone.
 	 */
 	private BuildingType keyBuilding() {
-		if (!REBUILD || CLIMB < 0 || zac || f.level >= Tech.max(f.side) || match.playTicks < 20 * (levelTime(f.level + 1) - 120)) return null;
+		if (!REBUILD || climb < 0 || zac || f.level >= Tech.max(f.side) || match.playTicks < 20 * (levelTime(f.level + 1) - 120)) return null;
 		BuildingType best = null;
 		for (BuildingType t : Tech.needs(f.side, f.level + 1)) {
 			if (f.count(t) > 0 || f.building == t || f.readyToPlace == t) return null;

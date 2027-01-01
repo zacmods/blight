@@ -187,6 +187,7 @@ public final class MatchManager {
 				Unit u = m.spawnUnit(foe, squad.get(i), new Vec3(bx + r + 6.5 + i / 6, m.walk.height(bx + r + 7, bz) + 1, bz - 2.5 + i % 6));
 				if (u == null) continue;
 				u.aiIgnore = true;
+				u.testNoTurn = true;
 				u.orderMove(ringed.center(), true);
 				testBreakers.add(u);
 			}

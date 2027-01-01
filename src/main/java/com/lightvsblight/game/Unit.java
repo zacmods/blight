@@ -1513,6 +1513,8 @@ public class Unit {
 
 	/** Self-test units the AI must not give orders to (it would spoil the check). */
 	public boolean aiIgnore;
+	/** Self-test squads that must stay what they are (the wall check's Hoglins turned zombified on the way to the wall). */
+	public boolean testNoTurn;
 	/** Creeper struck by Storm Call: twice the blast. */
 	public boolean charged;
 	/** Outpost guard: the outpost it belongs to (it fights only sides that attacked the outpost). */
@@ -2054,7 +2056,7 @@ public class Unit {
 				Fx.burst(level, ParticleTypes.SCULK_SOUL, p.add(0, mob.getBbHeight() * 0.6, 0), 3, 0.3, 0.02);
 			}
 			if (type.zombifies() && faction.constructionYard() != null) {
-				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p);
+				boolean home = onRack || mob.isPassenger() || match.inOwnFootprint(faction, p) || match.sites.sheltered(faction, p) || testNoTurn;
 				if (home) offRackTicks = Math.max(0, offRackTicks - 40);
 				else if (!(BATTLE_RAGE && inBattle())) offRackTicks += onCreep ? (int) (20 * CREEP_TURNS) : 20;
 				int limit = zombifyLimit();
