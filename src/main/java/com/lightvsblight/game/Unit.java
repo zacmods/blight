@@ -40,7 +40,7 @@ public class Unit {
 	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
 	/** Iron and Siege Golems against Giants (v0.42): at the last level Giants killed more of the Hearth than everything else together. */
-	private static final float GIANT_BANE = Tune.f("giant.bane", 1f);
+	private static final float GIANT_BANE = Tune.f("giant.bane", 2f);
 
 	private float smite() {
 		if (fightUnit != null && fightUnit.type == UnitType.GIANT && (type == UnitType.IRON_GOLEM || type == UnitType.SIEGE_GOLEM)) return GIANT_BANE;
@@ -1271,7 +1271,7 @@ public class Unit {
 	// ------------------------------------------------------------ movement
 
 	/** The Hearth's smiths waste less: this much more Starshard out of every crystal (v0.25). */
-	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.27f), GILDED_YIELD = Tune.f("gilded.yield", 1.5f);
+	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.2f), GILDED_YIELD = Tune.f("gilded.yield", 1.5f);
 
 	/** Lab option, off (no measurable effect over 288 games): a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
 	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;

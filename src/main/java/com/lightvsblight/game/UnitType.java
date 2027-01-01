@@ -31,7 +31,7 @@ public enum UnitType {
 	SNOW_GOLEM(Side.HEARTH, "Snow Golem", () -> EntityTypes.SNOW_GOLEM, null, 90, 8, 32, 2.5f, 10, 25, 0.27, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 1,
 			"Cheap support. Snowballs slow whatever they hit."),
 	SIEGE_GOLEM(Side.HEARTH, "Siege Golem", () -> EntityTypes.COPPER_GOLEM, null, 700, 24, 170, 27, 22, 70, 0.25, 24, BuildingType.GOLEM_FORGE, Role.FIGHTER, 4,
-			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings. Slow and fragile up close."),
+			"Artillery. A towering copper construct with a dispenser cannon: long range, splash damage, wrecks buildings, and hits Giants twice as hard. Slow and fragile up close."),
 	LANCER(Side.HEARTH, "Mounted Lancer", () -> EntityTypes.HORSE, null, 275, 12, 80, 8, 2.8, 18, 0.42, 16, BuildingType.STABLES, Role.FIGHTER, 2,
 			"Cavalry. A militia lancer on horseback: fast, hits hard, great for raids and running down archers."),
 	CAMEL_RIDER(Side.HEARTH, "Camel Rider", () -> EntityTypes.CAMEL, null, 450, 16, 140, 7, 10, 30, 0.30, 16, BuildingType.STABLES, Role.FIGHTER, 3,
@@ -39,7 +39,7 @@ public enum UnitType {
 	AIRSHIP(Side.HEARTH, "Ghast Airship", () -> EntityTypes.HAPPY_GHAST, null, 600, 20, 200, 0, 0, 0, 0.32, 16, BuildingType.GHAST_DOCK, Role.TRANSPORT, 3,
 			"Air transport. Select it and press L to load up to 4 nearby units, fly anywhere, press U to unload."),
 	IRON_GOLEM(Side.HEARTH, "Iron Golem", () -> EntityTypes.IRON_GOLEM, null, 500, 20, 220, 14, 2.8, 30, 0.26, 14, BuildingType.GOLEM_FORGE, Role.FIGHTER, 3,
-			"The Hearth's tank: tough, and it hits hard."),
+			"The Hearth's tank: tough, and it hits hard. Hits Giants twice as hard."),
 
 	// ---------------- Blight ----------------
 	RIFT_SEED(Side.BLIGHT, "Rift Seed", () -> EntityTypes.ENDERMITE, null, 0, 0, 120, 0, 0, 0, 0.28, 8, null, Role.DEPLOYER, 0,
@@ -51,7 +51,7 @@ public enum UnitType {
 	SKELETON_HORSEMAN(Side.BLIGHT, "Skeleton Horseman", () -> EntityTypes.SKELETON_HORSE, null, 220, 12, 60, 5, 12, 26, 0.42, 16, BuildingType.GRAVEYARD, Role.FIGHTER, 2,
 			"Fast raider. A skeleton archer on a skeleton horse that shoots while riding past: good for picking off Copper Golems and lone towers."),
 	GIANT(Side.BLIGHT, "Giant", () -> EntityTypes.GIANT, null, 400, 18, 215, 13, 3.0, 28, 0.25, 12, BuildingType.GRAVEYARD, Role.FIGHTER, 3,
-			"The horde's heavy: a towering zombie that stands up to Iron Golems and cavalry. Slow, and spears and bolts hurt it like any undead. Research Raise Giants at a Graveyard first."),
+			"The horde's heavy: a towering zombie that tramples infantry and cavalry. Slow; spears and bolts hurt it like any undead, and Iron and Siege Golems hit it twice as hard. Research Raise Giants at a Graveyard first."),
 	SPIDER(Side.BLIGHT, "Spider", () -> EntityTypes.SPIDER, null, 80, 6, 30, 4, 2.2, 18, 0.36, 14, BuildingType.BROOD_NEST, Role.FIGHTER, 1,
 			"All-terrain raider. Climbs walls."),
 	CREEPER(Side.BLIGHT, "Creeper", () -> EntityTypes.CREEPER, null, 125, 8, 40, 30, 2.6, 0, 0.27, 12, BuildingType.BROOD_NEST, Role.SAPPER, 1,
