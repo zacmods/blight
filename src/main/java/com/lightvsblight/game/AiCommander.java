@@ -199,6 +199,27 @@ public class AiCommander {
 		}
 	}
 
+	/** Lab knob ai.climb: seconds after a level's time from which the AI saves for it even beside a much bigger enemy army (-1 = never). */
+	private static final int CLIMB = (int) Tune.f("ai.climb", 90f);
+
+	private boolean overdue() {
+		return REBUILD && CLIMB >= 0 && f.level < Tech.max(f.side) && !f.levelling && match.playTicks > 20 * (levelTime(f.level + 1) + CLIMB);
+	}
+
+	/**
+	 * The building the next level asks for, when that level's time is near and none stands. It used to wait its turn behind towers, research
+	 * and an army that kept dying: on Normal, against a good player, the Hearth never built its Golem Forge and never left Stone.
+	 */
+	private BuildingType keyBuilding() {
+		if (!REBUILD || CLIMB < 0 || zac || f.level >= Tech.max(f.side) || match.playTicks < 20 * (levelTime(f.level + 1) - 120)) return null;
+		BuildingType best = null;
+		for (BuildingType t : Tech.needs(f.side, f.level + 1)) {
+			if (f.count(t) > 0 || f.building == t || f.readyToPlace == t) return null;
+			if (f.canBuild(t) && blockedUntil.getOrDefault(t, 0) <= match.playTicks && (best == null || t.cost < best.cost)) best = t;
+		}
+		return best;
+	}
+
 	private void manageLevel() {
 		if (depotLost()) return;
 		if (!levelDue()) return;
@@ -611,8 +632,11 @@ public class AiCommander {
 		}
 		if (needPylon && f.canBuild(BuildingType.PYLON) && f.count(BuildingType.PYLON) < 10) return BuildingType.PYLON;
 		if (homeNode && f.side == Side.BLIGHT && f.count(BuildingType.HEART_NODE) < 18 && !match.territory.stillSpreading(f)) return BuildingType.HEART_NODE;
+		BuildingType key = keyBuilding();
+		if (key != null && overdue() && !harvestBroken()) return key;
 		BuildingType out = fieldDepotStep();
 		if (out != null) return out;
+		if (key != null) return key;
 		BuildingType[] order = f.side == Side.HEARTH ? zac ? ZAC_ORDER : HEARTH_ORDER : f.side == Side.NETHER ? eco ? NETHER_ECO : NETHER_ORDER : eco ? BLIGHT_ECO : BLIGHT_ORDER;
 		// the superweapon comes as soon as the top level allows it (full games: it used to wait behind a dozen
 		// towers and generators and arrived at 30-45 minutes, or never)
@@ -947,6 +971,7 @@ public class AiCommander {
 
 	private void manageResearch() {
 		if (depotLost()) return;
+		BuildingType key = keyBuilding();
 		for (Building b : f.buildings) {
 			if (!b.complete || b.destroyed || b.researching != null) continue;
 			for (Research r : Research.at(b.type)) {
@@ -955,6 +980,7 @@ public class AiCommander {
 				// without a Tap the Blight earns next to nothing: soldiers, nodes and the Tap come first
 				if (eco && needsFirstTap() && f.shards < r.cost + 1000) continue;
 				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && r != Research.DEEP_ROOTS && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
+				if (key != null && r != Research.DEEP_ROOTS && r != Research.COPPER_CARTS && f.shards - r.cost < key.cost) continue;
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
 				if (busy) continue;
@@ -1038,8 +1064,12 @@ public class AiCommander {
 		// save for the level only while the army can hold: an army much smaller than the enemy's keeps training
 		boolean holding = army >= Math.max(6, enemyArmy() * Tune.f("ai.hold", 0.6f)) && army >= wantArmy * 0.75;
 		// a level long overdue: against a person's bigger army it waited for ever, and the Hearth never saw Redstone
-		if (REBUILD && !holding && levelDue() && army >= 6 && match.playTicks > 20 * (levelTime(f.level + 1) + 240)
-				&& (f.basePos == null || enemyUnitsNear(f.basePos, 40) < 4)) holding = true;
+		boolean quiet = f.basePos == null || enemyUnitsNear(f.basePos, 40) < 4;
+		if (!holding && levelDue() && army >= 6 && overdue() && quiet) holding = true;
+		if (army >= 6 && overdue() && quiet && f.building == null && f.readyToPlace == null) {
+			BuildingType key = keyBuilding();
+			if (key != null) reserve = Math.max(reserve, key.cost);
+		}
 		if (levelDue() && holding) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		// and likewise for the next research (full games: needing 600 spare, the Hearth AI researched nothing in most games)
 		else if (holding) {
