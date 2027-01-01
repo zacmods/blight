@@ -1,4 +1,4 @@
-# Shardfall (v0.41)
+# Shardfall (v0.42)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -100,16 +100,13 @@ your last setup is remembered.
 
 | AI difficulty | Easy | Normal | Hard | Expert |
 | --- | --- | --- | --- | --- |
-| AI income, compared with yours | Blight 70%, Gilded 60%, Hearth 50% | 70% | 85% | the same |
-| AI build, train and research speed | 25% slower | as yours | as yours | as yours |
-| First attack | after 8 minutes | after 5 minutes | after 4 minutes | after 3.5 minutes |
-| How it attacks | small waves (5, +2 each time, at most 14), every 2 minutes | saves up one army and goes when it's worth more than yours | the same, bigger | the same, bigger |
-| Economy | builds at home | expands to the fields and trains more harvesters | the same | the same |
-| Superweapon | never | yes | yes | yes |
-| Airship raids (Hearth AI), Greedy Roots (Blight AI), outposts and mercenaries | no | yes | yes | yes |
+| AI income, compared with yours | 70% | 85% | the same | 120% |
+| First attack | after 5 minutes | after 4 minutes | after 3.5 minutes | after 3 minutes |
+| Pause between attacks | 60 s | 45 s | 45 s | 30 s |
 
-The AI (Easy apart) learned to play in v0.35: on equal terms it beats the old one nine times in ten. So it earns less than
-you on Normal and Hard; **Expert** is the one that plays by exactly your rules. Each AI also lays out its base differently
+Every level plays the whole game: it expands to the fields, saves up one army and goes when it's worth more than yours, builds
+superweapons, raids and hires mercenaries. **Hard** plays by exactly your rules; **Expert** earns more than you. (Before v0.42 these were
+called Normal, Hard and Expert; the old Easy is gone.) Each AI also lays out its base differently
 from match to match, anywhere from huddled round the main building to spread over all its ground.
 
 Your own side always plays by the normal rules.
@@ -332,7 +329,7 @@ changes the music.
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
-- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. Each Depot has room for 5 Copper Golems and each Bastion Vault for 5 Ember Gluttons: more harvesters take more Depots. A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 21, an Ember Glutton about 28.
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. Each Depot has room for 7 Copper Golems and each Bastion Vault for 5 Ember Gluttons: more harvesters take more Depots. The panel at the top right always shows how many you have and how many fit, and you get a message when some are killed (Backspace jumps there). A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 23, an Ember Glutton about 28.
 - **The Blight's own income (v0.35):** The Heart brings 3 Starshard a second by itself. While the Blight has fewer than 12 soldiers, each Graveyard raises a free Zombie every 25 seconds.
 - **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (half the time, on Normal and Hard worlds alike; never on Easy). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
@@ -346,6 +343,7 @@ changes the music.
 
 ## Changelog
 
+- **v0.42**: the AI fights on after losing its Depots: it rebuilds them (selling a building if it's broke) where it used to give up, and it climbs to the next level even beside a much bigger enemy army. Difficulty names move up a step: the old Normal is Easy, the old Hard is Normal, the old Expert is Hard, and Expert is new (the AI earns 20% more than you). Each Depot has room for 7 Copper Golems (was 5), each bringing slightly less. The number of harvesters and how many fit is always in sight at the top right, with a message when some are killed. Blaze Braziers hit a third harder. Iron and Siege Golems hit Giants twice as hard.
 - **v0.41**: the villagers standing in a village leave once a side takes it: they were scenery, but looked like units that wouldn't take orders (worst for the Blight, where they turned into zombies). Villages count volunteers the way dens do: only those still waiting there, so more come once you send them off. A village you hold shows when the next one is due. The Hearth earns slightly more per crystal to make up for the extra units.
 - **v0.40**: the big Starshard field in the middle of the map is gone: it gave more than a side's other two fields together, and whoever held it won. Its crystals went to the four that are left (18 at home, 24 beside the villages), and incomes were set again for it.
 - **v0.39**: an attack-move (F) given in the middle of a fight now pulls your units out of it, where it used to be ignored; a den only counts the animals still waiting at it, so it goes on making more once you take them away; the Giant is back to its old strength and price (it still needs Raise Giants); a new Blight upgrade, Deep Roots, makes all Taps earn 40% more; each Depot or Bastion Vault has room for 5 harvesters; the Hearth earns a little less per crystal and the Gilded a little more; the AI harvests as hard as a person does; Copper Carts need Iron and cost 1000; Greedy Roots says clearly that it is switched on Tap by Tap.
