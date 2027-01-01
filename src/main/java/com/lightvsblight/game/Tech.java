@@ -112,7 +112,7 @@ public final class Tech {
 	public static float hpMult(Side s, int level) { // GILDED_RISE below: how much of the Blight's step the Gilded get
 		if (s == Side.HEARTH) return 1f + 0.15f * level;
 		if (s == Side.NETHER) return 1f + 0.22f * gildedSteps(level);
-		if (s == Side.BLIGHT) return 1f + 0.22f * level;
+		if (s == Side.BLIGHT) return 1f + 0.22f * blightSteps(level);
 		return 1f;
 	}
 
@@ -120,7 +120,7 @@ public final class Tech {
 	public static float damageMult(Side s, int level) {
 		if (s == Side.HEARTH) return 1f + 0.10f * level;
 		if (s == Side.NETHER) return 1f + 0.15f * gildedSteps(level);
-		if (s == Side.BLIGHT) return 1f + 0.15f * level;
+		if (s == Side.BLIGHT) return 1f + 0.15f * blightSteps(level);
 		return 1f;
 	}
 
@@ -163,6 +163,13 @@ public final class Tech {
 	private static final float GILDED_RISE = Tune.f("gilded.rise", 0.6f);
 	/** Lab knob: the extra the Gilded get at their last level (Soul Valley), as a share of the Blight's gain for one level. */
 	private static final float GILDED_LAST = Tune.f("gilded.last", 0f);
+
+	/** How much of its second step the Blight gets (lab knob deepdark.rise). */
+	private static float blightSteps(int level) {
+		return level < 2 ? level : 1 + DEEP_RISE;
+	}
+
+	private static final float DEEP_RISE = Tune.f("deepdark.rise", 1f);
 
 	private static float gildedSteps(int level) {
 		return GILDED_RISE * level + (level >= 2 ? GILDED_LAST : 0f);

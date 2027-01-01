@@ -39,7 +39,11 @@ public class Unit {
 	/** Iron Golems had the bonus too until v0.35: a stream of them walked over the Blight before it had anything big. */
 	private static final float GOLEM_SMITE = Tune.f("smite.golem", 1f);
 
+	/** Iron and Siege Golems against Giants (v0.42): at the last level Giants killed more of the Hearth than everything else together. */
+	private static final float GIANT_BANE = Tune.f("giant.bane", 1f);
+
 	private float smite() {
+		if (fightUnit != null && fightUnit.type == UnitType.GIANT && (type == UnitType.IRON_GOLEM || type == UnitType.SIEGE_GOLEM)) return GIANT_BANE;
 		return type == UnitType.MILITIA || type == UnitType.CROSSBOWMAN ? SMITE : type == UnitType.IRON_GOLEM ? GOLEM_SMITE : type.zombifies() ? GOLD_BITE : 1f;
 	}
 
