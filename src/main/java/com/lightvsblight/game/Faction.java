@@ -143,15 +143,22 @@ public class Faction {
 		return type.side == side && type.buildable && level >= Tech.level(type) && prereqsMet(type);
 	}
 
-	/** How many Copper Golems a Depot, and Ember Gluttons a Bastion Vault, has room for (v0.39; lab knob golem.room, 0 = any number). */
-	public static final int HARVESTER_ROOM = (int) Tune.f("golem.room", 5f);
+	/** How many Copper Golems a Depot, and Ember Gluttons a Bastion Vault, has room for (v0.39; lab knobs golem.room, glutton.room, 0 = any number). */
+	private static final int GOLEM_ROOM = (int) Tune.f("golem.room", 7f), GLUTTON_ROOM = (int) Tune.f("glutton.room", 5f);
+
+	public static int roomEach(Side side) {
+		return side == Side.HEARTH ? GOLEM_ROOM : GLUTTON_ROOM;
+	}
+
+	/** Harvesters killed since the commander was last told, and when that was. */
+	int harvestersGone, harvestersToldAt = -1000;
 
 	/** How many harvesters this side can keep. */
 	public int harvesterRoom() {
-		if (HARVESTER_ROOM <= 0) return Integer.MAX_VALUE;
+		if (roomEach(side) <= 0) return Integer.MAX_VALUE;
 		int n = 0;
 		for (Building b : buildings) if (b.complete && !b.destroyed && (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT)) n++;
-		return Math.max(1, n) * HARVESTER_ROOM;
+		return Math.max(1, n) * roomEach(side);
 	}
 
 	/** Harvesters alive and in training. */

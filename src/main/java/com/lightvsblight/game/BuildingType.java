@@ -71,7 +71,7 @@ public enum BuildingType {
 			"Trains Piglins, Piglin Crossbows and (Fortress level) Piglin Brutes."),
 	HOGLIN_PEN(Side.NETHER, "Hoglin Pen", 450, 12, 7, 7, 700, 0, 0, 0, 0, 0, 0, true,
 			"Raises Hoglins, Magma Cubes and Striders."),
-	BRAZIER(Side.NETHER, "Blaze Brazier", 300, 10, 3, 3, 500, 0, 8, 0, 6, 13, 40, true,
+	BRAZIER(Side.NETHER, "Blaze Brazier", 300, 10, 3, 3, 500, 0, 8, 0, 8, 13, 40, true,
 			"Defense: hurls fire at enemies. Its flames burn back creep around it."),
 	FORTRESS(Side.NETHER, "Nether Fortress", 800, 18, 7, 7, 1000, 0, 0, 0, 0, 0, 0, true,
 			"Trains Blazes and Wither Skeletons."),

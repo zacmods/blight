@@ -749,7 +749,11 @@ public class Match {
 						Vec3 dp = u.pos();
 						f.diedWhere.merge((u.inWave ? "attacking" : "home") + (territory.isLit(dp.x, dp.z) ? "-lit" : "") + (night ? "-night" : "-day"), 1, Integer::sum);
 					}
-					if (u.mob.isDeadOrDying() && u.type.role == UnitType.Role.HARVESTER) f.harvestersLost++;
+					if (u.mob.isDeadOrDying() && u.type.role == UnitType.Role.HARVESTER) {
+						f.harvestersLost++;
+						if (f.harvestersGone++ == 0) f.harvestersToldAt = Math.max(f.harvestersToldAt, tick - 180); // give a raid a second to show its size
+						if (f.commander != null) focusHint(f, u.pos());
+					}
 					f.units.remove(u);
 					unitsByEntity.values().remove(u);
 					dropRider(u.mob);
@@ -767,6 +771,7 @@ public class Match {
 			}
 		}
 
+		for (Faction f : factions.values()) tellHarvestersLost(f);
 		long p1 = System.nanoTime();
 		perf[0] += p1 - p0;
 		// buildings rising
@@ -2576,8 +2581,21 @@ public class Match {
 				harvesters.length() > 0 ? " | harvesters:" + harvesters : "");
 	}
 
+	/** Golems and Gluttons die out of sight: say so, with how many are left, at most every ten seconds. */
+	private void tellHarvestersLost(Faction f) {
+		if (f.harvestersGone == 0 || tick - f.harvestersToldAt < 200) return;
+		int left = 0;
+		for (Unit u : f.units) if (u.alive() && u.type.role == UnitType.Role.HARVESTER) left++;
+		String one = f.side == Side.HEARTH ? "Copper Golem" : "Ember Glutton";
+		announce(f, (f.harvestersGone == 1 ? one + " lost" : f.harvestersGone + " " + one + "s lost") + ": " + left + " left, room for " + f.harvesterRoom(),
+				f.side == Side.HEARTH ? "entity.iron_golem.damage" : "entity.magma_cube.hurt");
+		f.harvestersGone = 0;
+		f.harvestersToldAt = tick;
+	}
+
 	private void onBuildingComplete(Building b) {
 		Faction f = b.faction;
+		if (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT) event(f.side + " finished a " + b.type);
 		if (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT) {
 			Unit g = spawnUnit(f, b.type == BuildingType.DEPOT ? UnitType.COPPER_GOLEM : UnitType.EMBER_GLUTTON, b.door());
 			if (g != null) g.orderHarvest();
@@ -3155,7 +3173,7 @@ public class Match {
 		float grow = 1f + TOWER_LEVEL * b.faction.level;
 		if (b.type == BuildingType.BONE_SPIRE && b.faction.research.contains(Research.BARBED_SPIRES)) grow *= 1.6f;
 		if (b.type == BuildingType.LANTERN_TOWER && b.faction.research.contains(Research.LANTERN_OIL)) grow *= 1.5f;
-		target.mob.hurtServer(level, level.damageSources().magic(), (b.type.attackDamage + (rods ? 2 : 0)) * grow);
+		target.mob.hurtServer(level, level.damageSources().magic(), (b.type.attackDamage + (rods ? 3 : 0)) * grow);
 		b.faction.dealt.merge("TOWER", Math.max(0, before - target.mob.getHealth()), Float::sum);
 		if (!target.alive() && target.type.cost > 0) b.faction.killValue.merge("TOWER", target.type.cost, Integer::sum);
 	}
@@ -3289,7 +3307,7 @@ public class Match {
 		if (v.mercs) {
 			v.mercWait = new int[Sites.Band.values().length];
 			v.harvesters = f.harvesters();
-			v.harvesterRoom = Faction.HARVESTER_ROOM > 0 && f.side != Side.BLIGHT ? f.harvesterRoom() : 0;
+			v.harvesterRoom = Faction.roomEach(f.side) > 0 && f.side != Side.BLIGHT ? f.harvesterRoom() : 0;
 			for (Sites.Band b : Sites.Band.values()) v.mercWait[b.ordinal()] = sites.hireWait(f, b);
 		}
 		v.speed = speed;
@@ -3424,7 +3442,7 @@ public class Match {
 						return;
 					}
 					if (!f.hasRoomFor(t)) {
-						announce(f, "No room for more: each " + (f.side == Side.HEARTH ? "Depot keeps " : "Bastion Vault keeps ") + Faction.HARVESTER_ROOM + " " + t.displayName + "s", "entity.villager.no");
+						announce(f, "No room for more: each " + (f.side == Side.HEARTH ? "Depot keeps " : "Bastion Vault keeps ") + Faction.roomEach(f.side) + " " + t.displayName + "s", "entity.villager.no");
 						return;
 					}
 					Building best = null;

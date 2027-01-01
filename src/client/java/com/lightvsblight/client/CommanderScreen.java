@@ -795,6 +795,16 @@ public class CommanderScreen extends Screen {
 			g.text(font, "Creep +" + view.powerMade + "/min", x + 4, y, C_CRYSTAL);
 		}
 		y += 11;
+		if (view.harvesterRoom > 0) {
+			// always in sight: they die out of view, and you'd only notice when the money stopped
+			boolean golems = side == Side.HEARTH;
+			String n = (golems ? "Copper Golems " : "Ember Gluttons ") + view.harvesters + "/" + view.harvesterRoom;
+			g.text(font, n, x + 4, y, view.harvesters * 2 < view.harvesterRoom ? C_BAD : view.harvesters < view.harvesterRoom ? C_WARN : C_GOOD);
+			buttons.add(new Btn(x + 4, y - 1, font.width(n), 10, () -> {}, null,
+					"Harvesters working or in training, and how many you have room for. Each " + (golems ? "Depot" : "Bastion Vault") + " has room for "
+							+ com.lightvsblight.game.Faction.roomEach(side) + ". Train more in the Units tab."));
+			y += 11;
+		}
 		{
 			String lv = Tech.name(side, view.level);
 			if (view.levelProgress >= 0) lv += " > " + Tech.name(side, view.level + 1) + " " + (int) (view.levelProgress * 100) + "%";
@@ -1018,7 +1028,7 @@ public class CommanderScreen extends Screen {
 		String tip = t.displayName + " (✦" + t.cost + ", " + t.pop + " pop). " + t.description
 				+ (available ? "" : " Requires: " + (Tech.level(t) > view.level ? Tech.name(t.side, Tech.level(t)) + " level, " : "") + t.producer.displayName
 				+ (com.lightvsblight.game.Research.needed(t) != null ? ", " + com.lightvsblight.game.Research.needed(t).displayName + " upgrade" : "") + ".")
-				+ (housed ? " Each " + (t.side == Side.HEARTH ? "Depot" : "Bastion Vault") + " has room for " + com.lightvsblight.game.Faction.HARVESTER_ROOM + "." : "")
+				+ (housed ? " Each " + (t.side == Side.HEARTH ? "Depot" : "Bastion Vault") + " has room for " + com.lightvsblight.game.Faction.roomEach(t.side) + "." : "")
 				+ " Shift-click queues 5. Right-click cancels one.";
 		buttons.add(new Btn(x, y, w, h, () -> {
 			if (available) send(new Net.ActionPayload("queue_unit", t.name(), new int[0], 0, 0, 0, shift ? 5 : 1, -1));

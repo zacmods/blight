@@ -53,9 +53,9 @@ public final class MatchManager {
 	/** Map 1234 plays on Hard with short days, so CI covers the difficulty and day-length settings too. */
 	/** Every pairing gets a map: 42 Hearth vs Blight, 7 Hearth vs Nether, 1234 Nether vs Blight (Hard, short days, natural forests). */
 	private static final MatchSettings SELFTEST_SETTINGS = SELFTEST_SEED == 1234L
-			? new MatchSettings(Side.NETHER, MatchSettings.Difficulty.EXPERT, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL, 1f,
+			? new MatchSettings(Side.NETHER, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.SHORT, 2000, true, MatchSettings.Forests.NATURAL, 1f,
 					Side.BLIGHT)
-			: new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.EXPERT, MatchSettings.DayLength.NORMAL, 2000, true, MatchSettings.Forests.THINNED, 1f,
+			: new MatchSettings(Side.HEARTH, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.NORMAL, 2000, true, MatchSettings.Forests.THINNED, 1f,
 					SELFTEST_SEED == 7L ? Side.NETHER : Side.BLIGHT);
 
 	/** The two sides of the running match. */
@@ -255,7 +255,7 @@ public final class MatchManager {
 				}
 				Side[] s = Duels.sides();
 				int[] origin = findArenaOrigin(arena, RandomSource.create(99));
-				MatchSettings ms = new MatchSettings(s[0], MatchSettings.Difficulty.EXPERT, MatchSettings.DayLength.NORMAL, 0, false,
+				MatchSettings ms = new MatchSettings(s[0], MatchSettings.Difficulty.HARD, MatchSettings.DayLength.NORMAL, 0, false,
 						MatchSettings.Forests.NATURAL, 1f, s[1]);
 				current = new Match(server, arena, origin[0], origin[1], ms);
 				current.duelMode = true;
@@ -285,7 +285,7 @@ public final class MatchManager {
 				if (side == null) side = Side.HEARTH;
 				// with a named opponent the fog is off, so the camera can show the enemy's base too
 				MatchSettings ms = foe == null || foe == side ? MatchSettings.defaults(side)
-						: new MatchSettings(side, MatchSettings.Difficulty.EXPERT, MatchSettings.DayLength.NORMAL, 2000, false, MatchSettings.Forests.THINNED, 1f, foe);
+						: new MatchSettings(side, MatchSettings.Difficulty.HARD, MatchSettings.DayLength.NORMAL, 2000, false, MatchSettings.Forests.THINNED, 1f, foe);
 				String err = start(shotsPlayer, ms);
 				LightVsBlight.LOGGER.info("LVB SHOTS: skirmish started {}", err == null ? "ok" : err);
 			}

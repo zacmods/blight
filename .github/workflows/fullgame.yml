@@ -16,8 +16,8 @@ on:
         description: Time limit in game minutes
         default: '150'
       difficulty:
-        description: AI difficulty for both sides (EASY, NORMAL, HARD, EXPERT = equal terms)
-        default: 'EXPERT'
+        description: AI difficulty for both sides (EASY, NORMAL, HARD = equal terms, EXPERT)
+        default: 'HARD'
       tune:
         description: Lab knobs (map.bamboo=1 plays in a bamboo jungle)
         default: ''

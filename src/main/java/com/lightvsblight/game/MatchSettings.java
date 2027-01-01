@@ -30,14 +30,14 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 	 * What the AI gets at each level. Income and speed multiply what the AI side earns and how fast it builds, trains
 	 * and researches (the human side is never changed). Waves: the first attack, the size of the first wave, how much
 	 * each later wave grows, the cap, and the pause between waves.
+	 * <p>v0.42 (Zac: "Normal is really easy mode"): every name moved up a step. The old Easy, which hardly played, is gone; Easy is
+	 * the old Normal, Normal the old Hard, Hard the old Expert (equal terms: what the lab and the self-tests play), and Expert is new.
 	 */
 	public enum Difficulty {
-		EASY("Easy", 0.7f, 0.75f, 480, 5, 2, 14, 120, false, false),
-		// v0.35: the AI plays far better than it did (it beats the old one nine times in ten on equal terms), so it earns less than
-		// a person on Normal and Hard. In lab games it matched the old Normal at 60% income and passed the old Hard at 75%. Zac set 70% and 85% (v0.37).
-		NORMAL("Normal", 0.7f, 1f, 300, 7, 3, 24, 60, true, true),
-		HARD("Hard", 0.85f, 1f, 240, 8, 4, 32, 45, true, true),
-		EXPERT("Expert", 1f, 1f, 210, 8, 4, 32, 45, true, true);
+		EASY("Easy", 0.7f, 1f, 300, 7, 3, 24, 60),
+		NORMAL("Normal", 0.85f, 1f, 240, 8, 4, 32, 45),
+		HARD("Hard", 1f, 1f, 210, 8, 4, 32, 45),
+		EXPERT("Expert", 1.2f, 1f, 180, 9, 5, 40, 30);
 
 		public final String label;
 		public final float income;
@@ -47,22 +47,13 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 		public final int waveGrowth;
 		public final int waveCap;
 		public final int waveGapSeconds;
-		/** Builds a superweapon. */
-		public final boolean superweapon;
-		/** Uses the tricks: airship raids (Hearth) and Greedy Roots on contested fields (Blight). */
-		public final boolean tricks;
 
-		/**
-		 * The AI's income. Easy has no superweapons, and the Blight misses its own most: on equal terms the Easy Hearth beat
-		 * the Easy Blight in 87% of lab games and the Easy Gilded in 70%. So on Easy the other two come down to the Blight.
-		 */
+		/** Lab knob SIDE.income: one side's income on top of that. */
 		public float incomeFor(Side side) {
-			if (this != EASY) return income;
-			return side == Side.HEARTH ? Tune.f("easy.hearth", 0.5f) : side == Side.NETHER ? Tune.f("easy.gilded", 0.6f) : income;
+			return income * Tune.f(side.name() + ".income", 1f);
 		}
 
-		Difficulty(String label, float income, float speed, int firstWaveSeconds, int waveBase, int waveGrowth, int waveCap,
-				int waveGapSeconds, boolean superweapon, boolean tricks) {
+		Difficulty(String label, float income, float speed, int firstWaveSeconds, int waveBase, int waveGrowth, int waveCap, int waveGapSeconds) {
 			this.label = label;
 			this.income = income;
 			this.speed = speed;
@@ -71,17 +62,14 @@ public record MatchSettings(Side side, Difficulty difficulty, DayLength dayLengt
 			this.waveGrowth = waveGrowth;
 			this.waveCap = waveCap;
 			this.waveGapSeconds = waveGapSeconds;
-			this.superweapon = superweapon;
-			this.tricks = tricks;
 		}
 
 		public String describe() {
 			return switch (this) {
-				case EASY -> "The AI earns 30% less (the Gilded 40%, the Hearth 50%), builds 25% slower, attacks first after 8 minutes with small waves every 2 minutes, "
-						+ "and never builds a superweapon, flies airship raids, uses Greedy Roots, takes outposts or hires mercenaries.";
-				case NORMAL -> "The AI earns 30% less than you. It leaves you 5 minutes to build up, then saves up an army and attacks when it thinks it can win.";
-				case HARD -> "The AI earns 15% less than you and first attacks after 4 minutes.";
-				case EXPERT -> "The AI plays on equal terms: the same income as you. First attack after 3.5 minutes.";
+				case EASY -> "The AI earns 30% less than you. It leaves you 5 minutes to build up, then saves up an army and attacks when it thinks it can win.";
+				case NORMAL -> "The AI earns 15% less than you and first attacks after 4 minutes.";
+				case HARD -> "The AI plays on equal terms: the same income as you. First attack after 3.5 minutes.";
+				case EXPERT -> "The AI earns 20% more than you, first attacks after 3 minutes and waits less between attacks.";
 			};
 		}
 	}

@@ -35,12 +35,12 @@ public final class FullGame {
 		if (b == null || b == a) b = a == Side.BLIGHT ? Side.HEARTH : Side.BLIGHT;
 		String diff = System.getProperty("lvb.full.difficulty", "NORMAL");
 		MatchSettings d = MatchSettings.defaults(a).withEnemy(b);
-		MatchSettings.Difficulty dd = MatchSettings.Difficulty.EXPERT; // equal terms
+		MatchSettings.Difficulty dd = MatchSettings.Difficulty.HARD; // equal terms
 		try {
 			dd = MatchSettings.Difficulty.valueOf(diff.toUpperCase(java.util.Locale.ROOT));
 		} catch (IllegalArgumentException ignored) {
 		}
-		// lab knobs: the other choices of the skirmish screen, by number (set.difficulty 0-2, set.day 0-2, set.forests 0-2, set.shards)
+		// lab knobs: the other choices of the skirmish screen, by number (set.difficulty 0-3, 2 = equal terms, set.day 0-2, set.forests 0-2, set.shards)
 		dd = MatchSettings.Difficulty.values()[(int) Tune.f("set.difficulty", dd.ordinal())];
 		MatchSettings.DayLength day = MatchSettings.DayLength.values()[(int) Tune.f("set.day", d.dayLength().ordinal())];
 		MatchSettings.Forests forests = MatchSettings.Forests.values()[(int) Tune.f("set.forests", d.forests().ordinal())];
@@ -86,6 +86,16 @@ public final class FullGame {
 				}
 				LightVsBlight.LOGGER.info("LVB FULL MAP field {} at {},{} ({} crystals), blocks from base:{}", field.index, field.core.getX() - m.x0,
 						field.core.getZ() - m.z0, field.crystals.size(), d);
+			}
+		}
+		// experiment raze=600: at that second every Depot and Vault falls, and the Hearth's pylons out in the field with them
+		if (m.phase == Match.Phase.PLAYING && Tune.f("raze", 0f) > 0 && m.playTicks == 20 * (int) Tune.f("raze", 0f)) {
+			for (Side side : m.settings.sides()) {
+				Faction f = m.faction(side);
+				if (f == null || f.basePos == null) continue;
+				for (Building b : new java.util.ArrayList<>(f.buildings)) {
+					if (b.type == BuildingType.DEPOT || b.type == BuildingType.BASTION_VAULT || b.type == BuildingType.PYLON && b.distanceTo(f.basePos) > 25) m.destroyBuilding(b);
+				}
 			}
 		}
 		if (m.phase == Match.Phase.PLAYING && m.playTicks > 0 && m.playTicks % 1200 == 0) minute(m);

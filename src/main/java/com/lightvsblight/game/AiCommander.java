@@ -30,11 +30,11 @@ public class AiCommander {
 	private final boolean zac;
 	/**
 	 * Grow the harvest as people do (v0.39): up to this many harvesters, as many as the Depots or Vaults have room for, and
-	 * for the Hearth a third field as soon as it can. The AI used to stop at 13, which hid how rich a person gets. Never on
-	 * Easy. Lab knob SIDE.boom=0: the old way.
+	 * for the Hearth a third field as soon as it can. The AI used to stop at 13, which hid how rich a person gets. Lab
+	 * knob SIDE.boom=0: the old way.
 	 */
 	private final int boom;
-	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side); never on Easy. */
+	/** Smarter habits, each with a lab knob (smart.NAME for everybody, SIDE.smart.NAME for one side). */
 	private final boolean eco, tech, mix, fight, mass, post;
 
 	/**
@@ -44,7 +44,7 @@ public class AiCommander {
 	private final float spread;
 
 	private boolean habit(String name, float shipped) {
-		return difficulty != MatchSettings.Difficulty.EASY && Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
+		return Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
 	}
 
 	private final List<Unit> attackers = new ArrayList<>();
@@ -178,9 +178,8 @@ public class AiCommander {
 	/** Earliest match second the AI climbs to each Hearth level (the Blight's two levels use the 1st and 2nd). */
 	private int levelTime(int to) {
 		int[] t = tech ? new int[]{0, 100, 240, 420} : switch (difficulty) {
-			case EASY -> new int[]{0, 260, 640, 1000};
-			case HARD, EXPERT -> new int[]{0, 110, 330, 600};
-			default -> new int[]{0, 160, 440, 760};
+			case EASY -> new int[]{0, 160, 440, 760};
+			default -> new int[]{0, 110, 330, 600};
 		};
 		if (f.side == Side.BLIGHT && to == 2) return t[2] + 60;
 		return t[Math.min(to, 3)];
@@ -225,7 +224,7 @@ public class AiCommander {
 			if (!nearTarget) continue;
 			int buddies = 0;
 			for (Unit o : attackers) if (o != c && o.type == UnitType.CREEPER && o.alive() && o.pos().distanceTo(c.pos()) < Tech.STORM_RADIUS) buddies++;
-			if (buddies == 0 && difficulty != MatchSettings.Difficulty.EASY) continue;
+			if (buddies == 0) continue;
 			if (match.stormCall(f, c.pos()) == null) {
 				com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: BLIGHT Storm Call charges creepers at {} {}", (int) c.pos().x, (int) c.pos().z);
 			}
@@ -289,7 +288,7 @@ public class AiCommander {
 			if (s.kind == Sites.Kind.DEN && !Sites.DENS) continue;
 			if (s.kind == Sites.Kind.OUTPOST) {
 				// the Hearth walks up to talk (then hires there); the Blight walks in to consume it
-				if (!difficulty.tricks || s.cleared) continue;
+				if (s.cleared) continue;
 				// (the Gilded AI used to come back to talk again all game, and never got to the villages)
 				if ((f.side == Side.HEARTH || SITE_SENSE && f.side == Side.NETHER) && (s.contacted.contains(f.side) || s.provoked.contains(f.side))) continue;
 			}
@@ -339,7 +338,7 @@ public class AiCommander {
 	/** Talked to an outpost and flush with Starshard: hire a band and send it at the enemy building nearest the outpost. */
 	private void manageMercenaries() {
 		if (depotLost()) return; // it hired them with the money for the new Depot, over and over
-		if (!difficulty.tricks || match.playTicks < nextHire || !match.sites.canHire(f)) return;
+		if (match.playTicks < nextHire || !match.sites.canHire(f)) return;
 		if (levelDue() && f.shards < Tech.cost(f.side, f.level + 1) + 800) return; // saving for the next level comes first
 		Sites.Band band = null;
 		for (Sites.Band b : Sites.Band.values()) {
@@ -366,7 +365,7 @@ public class AiCommander {
 
 	/** Hearth: fly a squad over the walls and drop it on a Blight Tap far from the Heart. */
 	private void manageAirRaid() {
-		if (f.side != Side.HEARTH || !difficulty.tricks) return;
+		if (f.side != Side.HEARTH) return;
 		if (raidShip != null && !raidShip.alive()) {
 			raidShip = null;
 			raidStage = 0;
@@ -489,7 +488,7 @@ public class AiCommander {
 
 	/** Blight: switch on Greedy Roots where Hearth golems are picking at the same field, to starve them out. */
 	private void manageTaps() {
-		if (f.side != Side.BLIGHT || !difficulty.tricks || !f.research.contains(Research.GREEDY_ROOTS)) return;
+		if (f.side != Side.BLIGHT || !f.research.contains(Research.GREEDY_ROOTS)) return;
 		for (Building b : f.buildings) {
 			if (b.type != BuildingType.TAP || !b.complete) continue;
 			StarshardField field = match.fieldNear((int) b.centerX(), (int) b.centerZ(), Match.TAP_RANGE);
@@ -542,9 +541,11 @@ public class AiCommander {
 			return;
 		}
 		if (f.building != null) return;
+		sellForDepot();
 		BuildingType next = nextBuilding();
 		// saving for the next tech level: only economy buildings may dip into the savings
-		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR && !depotLost() ? Tech.cost(f.side, f.level + 1) : 0;
+		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR && !depotLost()
+				&& !(harvestBroken() && (next == harvestBuilding() || next == BuildingType.PYLON)) ? Tech.cost(f.side, f.level + 1) : 0;
 		if (next != null && f.shards >= next.cost + keep) {
 			f.shards -= next.cost;
 			f.noteSpent("buildings", next.cost);
@@ -553,14 +554,55 @@ public class AiCommander {
 		}
 	}
 
-	/** The Hearth has lost every Depot: nothing its golems carry counts until one stands again. */
+	/** Lab knob ai.rebuild: 0 = the AI as it was before v0.42, which gave up once a person had broken its Depots. */
+	private static final boolean REBUILD = Tune.f("ai.rebuild", 1f) > 0;
+
+	/** What this side harvests with: Depots, Bastion Vaults or Taps. */
+	private BuildingType harvestBuilding() {
+		return f.side == Side.HEARTH ? BuildingType.DEPOT : f.side == Side.NETHER ? BuildingType.BASTION_VAULT : BuildingType.TAP;
+	}
+
+	/** The Hearth (or the Gilded) has lost every Depot: nothing its harvesters carry counts until one stands again. */
 	private boolean depotLost() {
-		return f.side == Side.HEARTH && match.playTicks > 20 * 180 && f.count(BuildingType.DEPOT) == 0 && f.canBuild(BuildingType.DEPOT)
-				&& f.building != BuildingType.DEPOT && f.readyToPlace != BuildingType.DEPOT;
+		BuildingType t = harvestBuilding();
+		return (f.side == Side.HEARTH || REBUILD && f.side == Side.NETHER) && match.playTicks > 20 * 180 && f.count(t) == 0 && f.canBuild(t)
+				&& f.building != t && f.readyToPlace != t;
+	}
+
+	/** The most Depots, Vaults or Taps this side has had at once. */
+	private int harvestPeak;
+
+	/** It had more Depots, Vaults or Taps than now: getting those back comes before a bigger army. */
+	private boolean harvestBroken() {
+		if (!REBUILD) return false;
+		BuildingType t = harvestBuilding();
+		int have = f.count(t);
+		harvestPeak = Math.max(harvestPeak, have);
+		return have < harvestPeak && f.building != t && f.readyToPlace != t;
+	}
+
+	/** No Depot and no money for one: give up a building the army can do without, as a person would. */
+	private void sellForDepot() {
+		if (!REBUILD || !depotLost() || f.building != null || f.readyToPlace != null) return;
+		BuildingType need = harvestBuilding();
+		int missing = need.cost - f.shards;
+		if (missing <= 0) return;
+		BuildingType[] spare = f.side == Side.HEARTH
+				? new BuildingType[]{BuildingType.GHAST_DOCK, BuildingType.STABLES, BuildingType.WELL, BuildingType.LANTERN_TOWER, BuildingType.GOLEM_FORGE}
+				: new BuildingType[]{BuildingType.GHAST_ROOST, BuildingType.HOGLIN_PEN, BuildingType.BRAZIER, BuildingType.FORTRESS};
+		for (BuildingType t : spare) {
+			for (Building b : f.buildings) {
+				if (b.type != t || b.destroyed || !b.complete || b.type.cost / 2 < Math.min(missing, 150)) continue;
+				match.event(f.side + " sells a " + t + " to pay for a " + need);
+				f.shards += t.cost / 2;
+				match.destroyBuilding(b);
+				return; // one a second until it's enough
+			}
+		}
 	}
 
 	private BuildingType nextBuilding() {
-		if (depotLost() && blockedUntil.getOrDefault(BuildingType.DEPOT, 0) <= match.playTicks) return BuildingType.DEPOT;
+		if (depotLost() && blockedUntil.getOrDefault(harvestBuilding(), 0) <= match.playTicks) return harvestBuilding();
 		if (f.side == Side.HEARTH && f.has(BuildingType.TOWN_HALL) && f.powerMade - f.powerUsed < 20 && f.canBuild(BuildingType.GENERATOR)) {
 			if (f.canBuild(BuildingType.REDSTONE_ENGINE) && f.count(BuildingType.REDSTONE_ENGINE) < 3 && f.shards >= BuildingType.REDSTONE_ENGINE.cost) {
 				return BuildingType.REDSTONE_ENGINE;
@@ -574,11 +616,9 @@ public class AiCommander {
 		BuildingType[] order = f.side == Side.HEARTH ? zac ? ZAC_ORDER : HEARTH_ORDER : f.side == Side.NETHER ? eco ? NETHER_ECO : NETHER_ORDER : eco ? BLIGHT_ECO : BLIGHT_ORDER;
 		// the superweapon comes as soon as the top level allows it (full games: it used to wait behind a dozen
 		// towers and generators and arrived at 30-45 minutes, or never)
-		if (difficulty.superweapon) {
-			for (BuildingType t : order) {
-				if (t.isSuperweapon() && f.count(t) == 0 && f.level >= Tech.level(t) && f.canBuild(t)
-						&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) return t;
-			}
+		for (BuildingType t : order) {
+			if (t.isSuperweapon() && f.count(t) == 0 && f.level >= Tech.level(t) && f.canBuild(t)
+					&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) return t;
 		}
 		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
 			// against fire: every other Lantern Tower becomes a Well
@@ -595,8 +635,6 @@ public class AiCommander {
 		for (BuildingType t : order) {
 			seen[t.ordinal()]++;
 			if (f.count(t) < seen[t.ordinal()]) {
-				if (t.isSuperweapon() && !difficulty.superweapon) continue;
-				if (t == BuildingType.GHAST_DOCK && !difficulty.tricks) continue; // no airship raids on Easy
 				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (f.level < Tech.level(t) && f.prereqsMet(t)) continue; // needs the next tech level: build what we can meanwhile
 				if (!f.canBuild(t)) return null; // wait for prerequisites
@@ -681,14 +719,21 @@ public class AiCommander {
 		return c.add(d.normalize().scale(Math.min(9, d.length())));
 	}
 
-	private int fieldPylons;
+	private int fieldPylons, lastPylons, lastFieldDepots;
 	private StarshardField pylonField;
 
 	/** Hearth: Copper Pylons out to the next field, then a Depot beside it. Null = nothing to do now. */
 	private BuildingType fieldDepotStep() {
-		if (!eco || f.side != Side.HEARTH || f.count(BuildingType.GENERATOR) == 0) return null;
+		if (!eco || f.side != Side.HEARTH) return null;
+		// the pylons used to be counted once for the whole match: a line that had been broken and built again ran into the limit of
+		// six, and the Hearth never went back to that field. A Depot or a pylon lost starts the count again.
+		int standing = f.count(BuildingType.PYLON), depots = fieldDepots();
+		if (REBUILD && (standing < lastPylons || depots < lastFieldDepots)) pylonField = null;
+		lastPylons = standing;
+		lastFieldDepots = depots;
+		if (f.count(BuildingType.GENERATOR) == 0) return null;
 		if (zac && (f.count(BuildingType.DEPOT) == 0 || f.countUnits(UnitType.COPPER_GOLEM) < 2)) return null;
-		int have = fieldDepots(), golems = f.countUnits(UnitType.COPPER_GOLEM);
+		int have = depots, golems = f.countUnits(UnitType.COPPER_GOLEM);
 		int want = have == 0 ? 1 : have == 1 ? golems >= 5 && match.playTicks > 20 * 200 ? 2 : 1 : match.playTicks > 20 * 540 && golems >= 8 ? 3 : 2;
 		if (boom > 0) want = have == 0 ? 1 : have == 1 ? golems >= 5 ? 2 : 1 : golems >= 10 ? 3 : 2;
 		if (have >= want || !f.canBuild(BuildingType.DEPOT) || blockedUntil.getOrDefault(BuildingType.DEPOT, 0) > match.playTicks) return null;
@@ -702,6 +747,7 @@ public class AiCommander {
 		if (match.nearGrid(f, at.x, at.z)) return BuildingType.DEPOT;
 		if (fieldPylons >= 6 || blockedUntil.getOrDefault(BuildingType.PYLON, 0) > match.playTicks) {
 			fieldBlockedUntil.put(fl, match.playTicks + 20 * 180); // cliffs or water in the way
+			if (REBUILD) pylonField = null;
 			return null;
 		}
 		return BuildingType.PYLON;
@@ -957,7 +1003,7 @@ public class AiCommander {
 			int fieldSide = eco ? fieldDepots() : 0;
 			int most = boom > 0 ? Math.min(boom, fieldSide * 7 + (depots - fieldSide) * 3 + 2) : eco ? Math.min(13, fieldSide * 4 + (depots - fieldSide) * 2 + 2) : Math.min(8, depots * 3 + 1);
 			if (depots > 0 && golems < most) queue(UnitType.COPPER_GOLEM);
-			if (difficulty.tricks && f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
+			if (f.canTrain(UnitType.AIRSHIP) && f.countUnits(UnitType.AIRSHIP) == 0 && f.shards > 900) queue(UnitType.AIRSHIP);
 		}
 		if (f.side == Side.NETHER) {
 			// relight fallen portals first: they hold the netherrack and the network together
@@ -966,14 +1012,14 @@ public class AiCommander {
 			}
 			if (f.countUnits(UnitType.STRIDER) < 2 && f.canTrain(UnitType.STRIDER) && f.shards > 600) queue(UnitType.STRIDER);
 			int vaults = f.count(BuildingType.BASTION_VAULT);
-			if (f.countUnits(UnitType.EMBER_GLUTTON) < (boom > 0 ? Math.min(boom, Math.max(1, vaults) * Faction.HARVESTER_ROOM) : eco ? Math.min(12, vaults * 3 + 3) : Math.min(7, vaults * 2 + 3))) queue(UnitType.EMBER_GLUTTON);
+			if (f.countUnits(UnitType.EMBER_GLUTTON) < (boom > 0 ? Math.min(boom, Math.max(1, vaults) * Faction.roomEach(f.side)) : eco ? Math.min(12, vaults * 3 + 3) : Math.min(7, vaults * 2 + 3))) queue(UnitType.EMBER_GLUTTON);
 		}
 		int army = 0;
 		for (Unit u : f.units) if (isArmy(u)) army++;
 		int reserve = 0;
 		// ai.army: units per game minute the AI wants standing before it saves for buildings (0 = the shipped flat 8)
 		int wantArmy = (int) Math.max(8, Math.min(Tune.f("ai.armyMax", 45f), Tune.f(f.side.name() + ".ai.army", Tune.f("ai.army", 0f)) * match.playTicks / 1200f));
-		if (mass) wantArmy = Math.max(wantArmy, Math.min(40, 4 + (int) (Tune.f("mass.army", 1.2f) * match.playTicks / 1200)));
+		if (mass) wantArmy = Math.max(wantArmy, Math.min(40, 4 + (int) (Tune.f("mass.army", 1.2f) * match.playTicks / 1200 * (REBUILD ? Math.min(1, f.incomeMult) : 1))));
 		if (rushing() && f.buildings.size() >= 5) wantArmy = 30;
 		if (zac && match.playTicks < 20 * 900) {
 			// five soldiers to hold the door, everything else goes into the way to Iron Golems, and then into those
@@ -991,6 +1037,9 @@ public class AiCommander {
 		}
 		// save for the level only while the army can hold: an army much smaller than the enemy's keeps training
 		boolean holding = army >= Math.max(6, enemyArmy() * Tune.f("ai.hold", 0.6f)) && army >= wantArmy * 0.75;
+		// a level long overdue: against a person's bigger army it waited for ever, and the Hearth never saw Redstone
+		if (REBUILD && !holding && levelDue() && army >= 6 && match.playTicks > 20 * (levelTime(f.level + 1) + 240)
+				&& (f.basePos == null || enemyUnitsNear(f.basePos, 40) < 4)) holding = true;
 		if (levelDue() && holding) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
 		// and likewise for the next research (full games: needing 600 spare, the Hearth AI researched nothing in most games)
 		else if (holding) {
@@ -999,7 +1048,11 @@ public class AiCommander {
 		}
 		// no Depot, no income: save for a new one (full games: the Hearth AI spent its last trickle on Militia for 20 minutes)
 		if (needsFirstTap() && army >= 5 && f.building != BuildingType.TAP) reserve = Math.max(reserve, BuildingType.TAP.cost);
-		if (depotLost() && army >= 3) reserve = Math.max(reserve, BuildingType.DEPOT.cost);
+		if (depotLost() && army >= 3) reserve = Math.max(reserve, harvestBuilding().cost);
+		if (army >= 5 && f.building == null && f.readyToPlace == null && harvestBroken()) {
+			BuildingType next = nextBuilding();
+			if (next == harvestBuilding() || next == BuildingType.PYLON || next == BuildingType.HEART_NODE) reserve = Math.max(reserve, next.cost);
+		}
 		if (f.shards < reserve + 100) return;
 		List<UnitType> options = new ArrayList<>();
 		for (UnitType t : UnitType.values()) {
