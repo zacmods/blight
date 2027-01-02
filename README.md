@@ -1,4 +1,4 @@
-# Shardfall (v0.42)
+# Shardfall (v0.43)
 
 A Command & Conquer-style RTS mode for Minecraft Java 26.3 (Fabric).
 Command the Hearth (villagers, golems, light), the Blight (hostile mobs, creep) or the Gilded (piglins, fire,
@@ -79,7 +79,7 @@ Both players need the same version of Shardfall (and Fabric API), and a Minecraf
 A move order is obeyed at once, even in the middle of a fight (v0.37), and units pulled back that way hold their new spot: they hit what comes
 close, and only go after the enemy again when shot at from further off, or once none has been in sight for five seconds. Attack-move (F) pulls units out of a fight the same way, but they stop for enemies nearer to where you sent them. To send them back in, attack-move onto the enemy or right-click a target.
 
-Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map.
+Sidebar: left-click a structure to start building it; when it says READY, click it again and place it on the map. The outline is green where it may stand; where it may not, it's red and says why, and the structure stays in your hand until it stands (right-click or Esc puts it back).
 Units: left-click to queue (Shift for 5), right-click to cancel.
 
 ### Skirmish setup
@@ -308,7 +308,7 @@ In the commander view press **O** (or click the ⚙) to choose what plays during
 
 - **Shardfall soundtrack** (default, needs the music download; 1.3.0 has all of it, 53 tracks): tracks shuffle
   with no repeats; night has its own pool; some tracks bring in a battle layer when fighting breaks out near your
-  units; the first superweapon charge of the match (yours, or else the enemy's) gets a 4-minute countdown that ends
+  units; the first superweapon charge of the match (yours, or else the enemy's) gets a countdown over its last 4 minutes that ends
   when it's ready; short cues (the music dips under them) mark the start and the end, nightfall and daybreak, a
   superweapon coming ready, the enemy's superweapon, and your base coming under attack. Each faction has its own start,
   victory and defeat stingers, its own cue for its superweapon (the Beacon Lance, the Eclipse, the Wither) and the
@@ -331,7 +331,7 @@ changes the music.
 
 - **Hearth:** buildings must be within 18 blocks of the Town Hall or a powered Copper Pylon. Windmills make power; if you use more than you make, production halves and Lantern Towers go dark. Light from the Town Hall and Lantern Towers stops creep and burns it back.
 - **Blight:** structures must stand on creep (sculk). Creep grows from The Heart, Heart Nodes and Taps, but only while they're chained back to The Heart. Cut the chain and the creep recedes and buildings starve.
-- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. Each Depot has room for 7 Copper Golems and each Bastion Vault for 5 Ember Gluttons: more harvesters take more Depots. The panel at the top right always shows how many you have and how many fit, and you get a message when some are killed (Backspace jumps there). A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 23, an Ember Glutton about 29.
+- **Starshard:** crystals grow bud, small, large, cluster. Only full clusters can be harvested. Copper Golems pick them instantly and carry them to a Depot. Each Depot has room for 7 Copper Golems and each Bastion Vault for 5 Ember Gluttons: more harvesters take more Depots. The panel at the top right always shows how many you have and how many fit, and you get a message when some are killed (Backspace jumps there). A Blight Tap sends its roots round the Meteor Core and slowly drinks every ripe cluster its creep reaches, for 5 or 6 Starshard each. A crystal carried home brings a Copper Golem about 24, an Ember Glutton about 27.
 - **The Blight's own income (v0.35):** The Heart brings 3 Starshard a second by itself. While the Blight has fewer than 12 soldiers, each Graveyard raises a free Zombie every 25 seconds.
 - **Medics:** a Cleric heals the most hurt living ally within 8 blocks every second (5 health, more at higher tech levels) and a little to anyone hurt beside it. An Engineer repairs the most damaged golem within 6 blocks every second (8 health) whatever else it is doing, and walks to damaged buildings and golems near its post. On an attack-move both walk with the army and step aside for the wounded. Right-click one of your units with them selected and they stay with it.
 - **Turned villagers:** a villager unit killed by a zombie can rise as a Blight zombie where it fell (half the time, on Normal and Hard worlds alike; never on Easy). You hear it, see smoke and souls, and get a message; Backspace jumps to the spot. An infected village also raises up to 3 zombies, one every 45 s.
@@ -341,10 +341,11 @@ changes the music.
 - **Selling:** Sell pays back half the price. It sits apart from the other buttons and needs two clicks.
 - **The Warden (v0.24):** 650 health; its fists catch those beside its target, and every 7 seconds its sonic boom hits every unit and building in a line 15 blocks long. Enemy ground doesn't slow it. It takes 60 seconds to raise.
 - **The Eclipse (v0.25):** for 30 seconds the deep tears at every enemy building within 11 blocks (up to 1240 damage each), and for two minutes the dark in a 24-block circle puts out lights and braziers, cancels enemy home ground, and slows and drains enemy units, while the Blight fights there as if on its own creep.
-- **Superweapons:** Beacon Lance (Hearth), Eclipse Altar (Blight) and Wither Altar (Gilded) charge for 4 minutes.
+- **Superweapons:** Beacon Lance (Hearth), Eclipse Altar (Blight) and Wither Altar (Gilded) charge for 6 minutes.
 
 ## Changelog
 
+- **v0.43**: a structure stays in your hand when a spot is refused, and the outline now asks the game itself: red, with the reason, wherever a click would be refused (Storm Call and Portal Breach stay in hand too). The AI really builds and fires its superweapon (it used to stop building everything while it waited for money that never came), aims it at the richest cluster, sends its attackers on to the next building instead of leaving them standing, and goes for the kill when it's far ahead. Superweapons charge for 6 minutes (was 4). Incomes adjusted to match.
 - **v0.42**: the AI fights on after losing its Depots: it rebuilds them (selling a building if it's broke) where it used to give up, and it climbs to the next level even beside a much bigger enemy army. Difficulty names move up a step: the old Normal is Easy, the old Hard is Normal, the old Expert is Hard, and Expert is new (the AI earns 20% more than you). Each Depot has room for 7 Copper Golems (was 5), each bringing slightly less. The number of harvesters and how many fit is always in sight at the top right, with a message when some are killed. Blaze Braziers hit a third harder. Iron and Siege Golems hit Giants twice as hard.
 - **v0.41**: the villagers standing in a village leave once a side takes it: they were scenery, but looked like units that wouldn't take orders (worst for the Blight, where they turned into zombies). Villages count volunteers the way dens do: only those still waiting there, so more come once you send them off. A village you hold shows when the next one is due. The Hearth earns slightly more per crystal to make up for the extra units.
 - **v0.40**: the big Starshard field in the middle of the map is gone: it gave more than a side's other two fields together, and whoever held it won. Its crystals went to the four that are left (18 at home, 24 beside the villages), and incomes were set again for it.
