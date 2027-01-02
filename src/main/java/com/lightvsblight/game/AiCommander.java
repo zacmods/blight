@@ -142,6 +142,7 @@ public class AiCommander {
 		manageProduction();
 		manageDefense();
 		recallStragglers();
+		manageOnward();
 		manageAttacks();
 		manageSuperweapon();
 		manageWalls();
@@ -525,6 +526,25 @@ public class AiCommander {
 
 	// ------------------------------------------------------------ building
 
+	/** Lab knob ai.super: Starshard a second the AI puts aside for its superweapon once it's allowed to build one (0 = before v0.43). */
+	private static final float SUPER_RATE = Tune.f("ai.super", 8f);
+	private int superSince = -1;
+
+	/** What should have been put aside for the superweapon by now: it grows, so soldiers and buildings get the rest. */
+	private int superFund() {
+		if (SUPER_RATE <= 0 || zac || depotLost() || harvestBroken() || f.level < Tech.max(f.side)) {
+			superSince = -1;
+			return 0;
+		}
+		BuildingType weapon = f.side == Side.HEARTH ? BuildingType.BEACON_LANCE : f.side == Side.NETHER ? BuildingType.WITHER_ALTAR : BuildingType.ECLIPSE_ALTAR;
+		if (f.count(weapon) > 0 || f.building == weapon || f.readyToPlace == weapon || !f.canBuild(weapon)) {
+			superSince = -1;
+			return 0;
+		}
+		if (superSince < 0) superSince = match.playTicks;
+		return (int) Math.min(weapon.cost, (match.playTicks - superSince) / 20f * SUPER_RATE * Math.min(1, f.incomeMult));
+	}
+
 	private void manageConstruction() {
 		if (f.readyToPlace != null) {
 			int[] spot = findSpot(f.readyToPlace);
@@ -568,6 +588,7 @@ public class AiCommander {
 		// saving for the next tech level: only economy buildings may dip into the savings
 		int keep = levelDue() && next != BuildingType.TAP && next != BuildingType.GENERATOR && !depotLost()
 				&& !(harvestBroken() && (next == harvestBuilding() || next == BuildingType.PYLON)) ? Tech.cost(f.side, f.level + 1) : 0;
+		if (next != null && !next.isSuperweapon() && !next.isProducer() && next != BuildingType.GENERATOR) keep = Math.max(keep, superFund());
 		if (next != null && f.shards >= next.cost + keep) {
 			f.shards -= next.cost;
 			f.noteSpent("buildings", next.cost);
@@ -643,7 +664,11 @@ public class AiCommander {
 		// towers and generators and arrived at 30-45 minutes, or never)
 		for (BuildingType t : order) {
 			if (t.isSuperweapon() && f.count(t) == 0 && f.level >= Tech.level(t) && f.canBuild(t)
-					&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) return t;
+					&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) {
+				// until the money is there, everything else goes on: waiting for it here used to stop all building for the rest of
+				// the match in most games (soldiers ate the 2500), lost barracks and towers included
+				if (SUPER_RATE <= 0 || f.shards >= t.cost) return t;
+			}
 		}
 		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
 			// against fire: every other Lantern Tower becomes a Well
@@ -662,6 +687,7 @@ public class AiCommander {
 			if (f.count(t) < seen[t.ordinal()]) {
 				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (f.level < Tech.level(t) && f.prereqsMet(t)) continue; // needs the next tech level: build what we can meanwhile
+				if (SUPER_RATE > 0 && t.isSuperweapon() && f.level >= Tech.level(t)) continue; // being saved for, see superFund()
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
@@ -981,6 +1007,7 @@ public class AiCommander {
 				// without a Tap the Blight earns next to nothing: soldiers, nodes and the Tap come first
 				if (eco && needsFirstTap() && f.shards < r.cost + 1000) continue;
 				if (levelDue() && !(zac && r == Research.COPPER_CARTS) && r != Research.DEEP_ROOTS && f.shards - r.cost < Tech.cost(f.side, f.level + 1) + 100) continue; // the level comes first
+				if (r != Research.DEEP_ROOTS && f.shards - r.cost < superFund()) continue;
 				if (key != null && r != Research.DEEP_ROOTS && r != Research.COPPER_CARTS && f.shards - r.cost < key.cost) continue;
 				boolean busy = false;
 				for (Building o : f.buildings) busy |= o.researching == r;
@@ -1072,6 +1099,7 @@ public class AiCommander {
 			if (key != null) reserve = Math.max(reserve, key.cost);
 		}
 		if (levelDue() && holding) reserve = Math.max(reserve, Tech.cost(f.side, f.level + 1));
+		else if (army >= Math.max(6, enemyArmy() * 0.4) && quiet && superFund() > 0) reserve = Math.max(reserve, superFund());
 		// and likewise for the next research (full games: needing 600 spare, the Hearth AI researched nothing in most games)
 		else if (holding) {
 			Research r = nextResearch();
@@ -1381,6 +1409,67 @@ public class AiCommander {
 		com.lightvsblight.LightVsBlight.LOGGER.info("LVB AI: {} pulls {} units back from {} worth of enemies", f.side, n, Math.round(theirs));
 	}
 
+	/** Lab knob ai.onward: 0 = attackers stay where their target fell (before v0.43). ai.finish: how many times the enemy's army ours must be worth to go for the kill (0 = never). */
+	private static final boolean ONWARD = Tune.f("ai.onward", 1f) > 0;
+	private static final float FINISH = Tune.f("ai.finish", 2f);
+	private int nextOnward;
+
+	/** One side's army is beaten: no more waiting for daylight or a bigger wave. */
+	private boolean finishing() {
+		if (FINISH <= 0 || f.enemy() == null || match.playTicks < 20 * 600) return false;
+		List<Unit> mine = new ArrayList<>();
+		for (Unit u : f.units) if (u.alive() && isArmy(u)) mine.add(u);
+		int ours = worth(mine);
+		return ours >= 1500 && ours >= FINISH * worth(f.enemy().units);
+	}
+
+	/**
+	 * Attackers with nothing left to do go on to the next building, together, or come home when what waits there is too much
+	 * for them. They used to stand in the enemy's base until something came by: a won match took another 8-14 minutes.
+	 */
+	private void manageOnward() {
+		if (!ONWARD || zac || match.playTicks < nextOnward || f.enemy() == null || f.basePos == null) return;
+		nextOnward = match.playTicks + 20 * 5;
+		List<Unit> free = new ArrayList<>();
+		double x = 0, z = 0;
+		for (Unit u : attackers) {
+			if (!u.alive() || !u.inWave || siteSquad.contains(u) || raiders.contains(u) || u.recalled || u.order != Unit.Order.IDLE || u.inCombat() || u.mob.isPassenger() || !isArmy(u)) continue;
+			free.add(u);
+			x += u.pos().x;
+			z += u.pos().z;
+		}
+		if (free.isEmpty()) return;
+		Vec3 at = new Vec3(x / free.size(), 0, z / free.size());
+		Building next = null;
+		double best = Double.MAX_VALUE;
+		boolean finishing = finishing();
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed || b.type.isWall()) continue;
+			double d = b.distanceTo(at);
+			// what keeps the enemy in the match comes first when it's time to end it
+			if (finishing && (b.type.isConstructionYard() || b.type.isProducer())) d -= 60;
+			if (d < best) {
+				best = d;
+				next = b;
+			}
+		}
+		if (next == null) return;
+		boolean strong = finishing || worth(free) >= 0.8 * strengthAt(f.enemy(), next.center(), 30);
+		if (free.size() >= 3 && strong && (f.side != Side.NETHER || finishing || portalNear(next.center(), 70))) {
+			for (Unit u : free) u.orderMove(next.center().add((random.nextDouble() - 0.5) * 6, 0, (random.nextDouble() - 0.5) * 6), true);
+			onward++;
+			return;
+		}
+		for (Unit u : free) {
+			u.orderMove(f.basePos.add((random.nextDouble() - 0.5) * 14, 0, (random.nextDouble() - 0.5) * 14), false);
+			u.inWave = false;
+			attackers.remove(u);
+		}
+	}
+
+	/** Times a group of attackers went on to another building by itself (diagnostics). */
+	public int onward;
+
 	private void manageAttacks() {
 		attackers.removeIf(u -> !u.alive());
 		if (fight) manageRetreat();
@@ -1428,6 +1517,7 @@ public class AiCommander {
 			// the Blight's army.)
 			go = worth(home) >= PRESS_EDGE * worth(f.enemy().units);
 		}
+		if (!go && home.size() >= 6 && finishing()) go = true;
 		if (!go) return;
 		Vec3 target = pickTarget();
 		if (target == null) return;
@@ -1497,9 +1587,11 @@ public class AiCommander {
 		}
 		Building best = null;
 		double bestD = Double.MAX_VALUE;
+		boolean kill = finishing();
 		for (Building b : f.enemy().buildings) {
 			if (b.destroyed) continue;
 			double d = b.distanceTo(f.basePos);
+			if (kill && (b.type.isConstructionYard() || b.type.isProducer())) d -= 60;
 			// harvest infrastructure is a juicy early target
 			if (b.type == BuildingType.DEPOT || b.type == BuildingType.TAP) d -= 25;
 			if (d < bestD) {
