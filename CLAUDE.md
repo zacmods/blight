@@ -150,16 +150,16 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
 
 ## Start here (current state, Dec 29 2026)
 
-- **Version v0.41** (Dec 30 2026): the scenery villagers leave a taken village (Zac: "3 zombies stand there like statues"), villages count volunteers like dens (his yes). Jar: run 52852671080 (`shardfall-0.41.0.jar`).
-  Still to hear from v0.40: are matches still a blowout after the first big fight; is there enough to fight over without the middle field; is the Hearth too rich or the Blight too poor with two fields each. He confirmed F works much better now (v0.39).
-  Still open: is 5 golems a Depot too tight; is hiring a real choice against training; Normal at 70%.
+- **Version v0.42** (Jan 1 2027): the AI rebuilds lost Depots and climbs levels, difficulty names moved up a step, 7 golems a Depot with a counter always in sight, stronger Braziers. Jar: run 53222986795 (`shardfall-0.42.0.jar`).
+  To hear from v0.42: is the new Normal (85%) right, and how is Hard; does the Hearth AI fight on after losing a Depot; is 7 golems a Depot right; Braziers; golems against Giants.
+  Still open from v0.40-41: enough to fight over without the middle field; a blowout after one lost fight; hiring against training.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
 - **Balance targets (v0.20, proposed to Zac):** neutral ground at equal cost within about ±0.15 per pairing (unit average
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 150 after v0.41; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 152 after v0.42; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -561,6 +561,14 @@ v0.41 (Dec 30 2026). (1) **Statues in a village**: `Sites.spawnDecor` stood thre
 (2) Villages and dens share `tickGifts` / `waiting` / `gift` / `giftSeconds` / `giftMax` / `giftWait`; `village.leash` 16 (0 = old rule), 45 s for everybody, 3 waiting. The label counts down for both (`SiteEntry.guards`). ~36 -> 42-49 volunteers a game. Waits by worth (Militia 74 s, Zombie 36, Piglin 50) tilted it to the Blight: 29/46/54 over 48.
 Balance (Hearth>Blight / Hearth>Gilded / Blight>Gilded): old rule 48/45/38 (48 a pairing), new rule 39/42/46 (112, seeds 752-758), with `HEARTH_YIELD` 1.30 67/56/46 (64). Shipped 1.27, in between, itself not run. Seeds used so far: up to 758.
 Self-tests 6 of 6 on the shipped build. An earlier one failed the order check: an Iron Golem had dropped 9 blocks into a hole in a desert (`below=sandstone`, y 63 against 72) and couldn't get out in 16 s; pits are still what stops units (`unstuck`'s hop reaches 12 up, but comes late).
+
+v0.42 (Jan 1 2027, from Zac's v0.41 play: "break a depot, they don't replace it", never Redstone on Normal, Normal too easy, a cap and counter for golems, weak Braziers). (1) **Depots**: `fieldPylons` was counted once for the whole match, so a pylon line built twice hit the limit of 6 and the field stayed
+blocked. `harvestBroken/depotLost/sellForDepot` (knob `ai.rebuild`). `raze=600` knocks every Depot and Vault down at that second, `/home/claude/tools/raze.py` reads it: rebuilt in 4 of 8 games before, 8 of 8 now (0.3 minutes). (2) **Levels**: among equals the AI climbed fine; against a richer side it never did, which no even game could show.
+Test with `HEARTH.income=0.85,BLIGHT.income=1.15,NETHER.income=1.15` (a good player). Its army never reached what it wanted before saving, and research ate the money for the Golem Forge. `keyBuilding`, `overdue` (`ai.climb` 90 s). Iron 2 -> 21 of 24 games, Redstone 1 -> 14, game 24 -> 34 minutes (`levels.py`).
+(3) **Difficulty** names moved up; HARD is equal terms and the lab's default (`set.difficulty=2`), no more EASY special cases, tricks or superweapon flags. (4) `Faction.roomEach(side)` 7 / 5, sidebar counter, `Match.tellHarvestersLost`. (5) Brazier 8 damage, rods +3.
+(6) **Balance**: the climbing AI gets the Blight to Deep Dark at minute 10 (was 19), and there ~30 Giants a game killed 95 Hearth units: Hearth>Blight fell to ~24%. Taps -9%, Deep Dark at 3200, a smaller Deep Dark step, `blight.lit` 0.5, smite 1.75: nothing. `giant.bane` 2 (Iron and Siege Golems): 45% of 40. Mistake on the way: two batches
+used `deep.cost`, which is the price of Deep Roots: **grep a knob's name before adding it**. Final (Hearth>Blight / Hearth>Gilded / Blight>Gilded), seeds 779-781, both starts, ~47 a pairing: `GILDED_YIELD` 1.5 49/68/52, 1.55 38/50/50 (shipped; Hearth-Blight has the same rules in both: 43% of 94). Median game ~41 minutes. Seeds used so far: up to 781.
+The wall check's Hoglins no longer turn zombified (`Unit.testNoTurn`).
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
