@@ -9,6 +9,8 @@ jobs:
   speedtest:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -51,3 +53,12 @@ jobs:
           grep -E "LVB SPEEDTEST|Window [0-9]|Geometry|xdotool|[Vv]ideo driver|LVB game speed|Can't keep up|ERROR|Exception" client.log | cut -c1-400 | head -120
           tail -5 client.log
           grep -q "LVB SPEEDTEST DONE PASS" client.log
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir -p pics && cp run-speedtest/screenshots/*.png pics/ 2>/dev/null || true
+          cd pics && git init -q && git checkout -q -b speed-screens
+          echo "Single-player client test, ${{ github.sha }}" > README.md
+          git add -A
+          git -c user.name="lvb-ci" -c user.email="ci@users.noreply.github.com" commit -qm "Client test ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" speed-screens

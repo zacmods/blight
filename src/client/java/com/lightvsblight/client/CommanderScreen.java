@@ -173,6 +173,10 @@ public class CommanderScreen extends Screen {
 			mx = (int) SpeedTest.spots.get(ClientShots.hover)[0];
 			my = (int) SpeedTest.spots.get(ClientShots.hover)[1];
 		}
+		if (SpeedTest.ON && SpeedTest.fakeY >= 0) {
+			mx = SpeedTest.fakeX;
+			my = SpeedTest.fakeY;
+		}
 		this.mouseX = mx;
 		SpeedTest.frames++;
 		if (SpeedTest.ON && SpeedTest.fakeX >= 0) mouseX = SpeedTest.fakeX;
@@ -369,6 +373,29 @@ public class CommanderScreen extends Screen {
 		g.fill(x2 - 1, y1, x2, y2, C_SELECT);
 	}
 
+	/** What the server said about the spot under the outline: which column, why not ("" = fine), and when we last asked. */
+	private int checkedX = Integer.MIN_VALUE, checkedZ, askedX = Integer.MIN_VALUE, askedZ;
+	private String checkedErr = "";
+	private long askedAt;
+
+	void placeable(int cx, int cz, String err) {
+		checkedX = cx;
+		checkedZ = cz;
+		checkedErr = err;
+	}
+
+	/** The structure stands: nothing in hand any more. Until then a refused click leaves it ready to try again. */
+	void placed() {
+		if (mode == Mode.PLACE) mode = Mode.NONE;
+		checkedX = Integer.MIN_VALUE;
+	}
+
+	/** A power whose spot was refused stays in hand too. */
+	void again(String what) {
+		if (mode != Mode.NONE) return;
+		for (Mode m : Mode.values()) if (m.name().equals(what)) mode = m;
+	}
+
 	private void drawPlacementGhost(GuiGraphicsExtractor g, Minecraft mc, MatchView view) {
 		if (mode != Mode.PLACE || view == null || overUi(mouseX, mouseY)) return;
 		BuildingType type = BuildingType.byName(view.readyBuilding);
@@ -381,7 +408,19 @@ public class CommanderScreen extends Screen {
 		int cx = (int) Math.floor(hit.x), cz = (int) Math.floor(hit.z);
 		int minX = cx - type.sizeX / 2, minZ = cz - type.sizeZ / 2;
 		int maxX = minX + type.sizeX, maxZ = minZ + type.sizeZ;
-		boolean ok = clientValid(view, type, minX, minZ, maxX - 1, maxZ - 1);
+		// ask the server about this spot: at once when the mouse moves on (ten times a second at most), twice a second while it rests
+		long now = System.currentTimeMillis();
+		if ((cx != askedX || cz != askedZ) ? now - askedAt >= 100 : now - askedAt >= 500) {
+			askedAt = now;
+			askedX = cx;
+			askedZ = cz;
+			send(new Net.ActionPayload("place_check", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
+		}
+		boolean known = checkedX == cx && checkedZ == cz;
+		// between answers: what we can see ourselves, and the last answer if it was for the next column or so
+		boolean near = checkedX != Integer.MIN_VALUE && Math.abs(checkedX - cx) + Math.abs(checkedZ - cz) <= 3;
+		boolean ok = known ? checkedErr.isEmpty() : clientValid(view, type, minX, minZ, maxX - 1, maxZ - 1) && (!near || checkedErr.isEmpty());
+		if (!ok && (known || near) && !checkedErr.isEmpty()) hoverTip = checkedErr;
 		int color = ok ? C_GOOD : C_BAD;
 		double y = hit.y + 0.05;
 		Vec3[] c = {new Vec3(minX, y, minZ), new Vec3(maxX, y, minZ), new Vec3(maxX, y, maxZ), new Vec3(minX, y, maxZ)};
@@ -1333,6 +1372,25 @@ public class CommanderScreen extends Screen {
 		return w + 8;
 	}
 
+	/** SpeedTest: takes the ready structure in hand, as its button in the Build tab does. */
+	void holdReady() {
+		mode = Mode.PLACE;
+	}
+
+	/** SpeedTest: a structure is in hand. */
+	boolean placing() {
+		return mode == Mode.PLACE;
+	}
+
+	String lastCheck() {
+		return checkedX == Integer.MIN_VALUE ? "nothing" : checkedErr.isEmpty() ? "fine" : checkedErr;
+	}
+
+	/** SpeedTest: where a point in the world is on the screen. */
+	double[] onScreen(Vec3 p) {
+		return project(p);
+	}
+
 	/** SpeedTest: waiting for a superweapon target. */
 	boolean aiming() {
 		return mode == Mode.SUPERWEAPON;
@@ -1714,8 +1772,8 @@ public class CommanderScreen extends Screen {
 			switch (mode) {
 				case PLACE -> {
 					Vec3 hit = CommanderCamera.pickGround(mc, basis, mx, my, this.width, this.height);
+					// it stays in hand until the server says it stands (see placed())
 					if (hit != null) send(new Net.ActionPayload("place", "", new int[0], hit.x, hit.y, hit.z, -1, -1));
-					mode = Mode.NONE;
 					return true;
 				}
 				case WALL -> {

@@ -3210,6 +3210,10 @@ public class Match {
 		if (p != null) Net.send(p, new Net.EventPayload("announce", text, sound == null ? "" : sound, 0, 0));
 	}
 
+	private static void tell(ServerPlayer p, String kind, String text, double x, double z) {
+		if (p != null) Net.send(p, new Net.EventPayload(kind, text, "", x, z));
+	}
+
 	public void focusHint(Faction f, Vec3 where) {
 		// Reserved for a "jump to alert" key; the client remembers the last alert position.
 		if (f == null || f.commander == null) return;
@@ -3431,6 +3435,14 @@ public class Match {
 				}
 				f.readyToPlace = null;
 				place(f, t, cx, cz);
+				tell(player, "placed", "", cx, cz);
+			}
+			case "place_check" -> {
+				// the outline under the mouse asks whether its spot would do, so it never shows green where a click is refused
+				if (f.readyToPlace == null) return;
+				int cx = (int) Math.floor(a.x()), cz = (int) Math.floor(a.z());
+				String err = canPlace(f, f.readyToPlace, cx, cz);
+				tell(player, "placeable", err == null ? "" : err, cx, cz);
 			}
 			case "queue_unit" -> {
 				UnitType t = UnitType.byName(a.arg());
@@ -3585,10 +3597,13 @@ public class Match {
 			case "storm" -> {
 				String err = stormCall(f, point);
 				if (err != null) announce(f, err, "entity.villager.no");
+				// only the spot was wrong: it stays ready in the player's hand
+				if (err != null && err.startsWith("No creepers")) tell(player, "again", "STORM", point.x, point.z);
 			}
 			case "breach" -> {
 				String err = portalBreach(f, point);
 				if (err != null) announce(f, err, "entity.villager.no");
+				if (err != null && f.level >= Tech.BREACH_LEVEL && tick >= f.breachReadyAt) tell(player, "again", "BREACH", point.x, point.z);
 			}
 			case "superweapon" -> {
 				if (!fireSuperweapon(f, point)) announce(f, "Superweapon not ready", "entity.villager.no");

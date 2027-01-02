@@ -74,6 +74,15 @@ public class LightVsBlightClient implements ClientModInitializer {
 					CommanderCamera.focus(payload.x(), payload.z());
 					CommanderCamera.height = 30;
 				}
+				case "placed" -> {
+					if (mc.gui.screen() instanceof CommanderScreen s) s.placed();
+				}
+				case "placeable" -> {
+					if (mc.gui.screen() instanceof CommanderScreen s) s.placeable((int) payload.x(), (int) payload.z(), payload.text());
+				}
+				case "again" -> {
+					if (mc.gui.screen() instanceof CommanderScreen s) s.again(payload.text());
+				}
 				case "alert" -> {
 					ClientMatch.lastAlert = new Vec3(payload.x(), 0, payload.z());
 					MusicDirector.onAlert();

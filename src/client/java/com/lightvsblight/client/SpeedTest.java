@@ -29,6 +29,8 @@ final class SpeedTest {
 	private static double[] from, to;
 	/** Where the test pretends the mouse is, in GUI pixels, or -1. */
 	static int fakeX = -1;
+	/** ... and the same for its height (the placing test only). */
+	static int fakeY = -1;
 	private static int keys;
 	/** Where the info panel's buttons are, by the first word of their text: the right-hand end of each. */
 	static final java.util.Map<String, double[]> spots = new java.util.HashMap<>();
@@ -74,12 +76,59 @@ final class SpeedTest {
 				cs.mouseClicked(event(spots.get("Sell")), false);
 			}
 			case 7 -> check(lance() == null, "a second click sells it");
+			// Zac (Jan 1 2027): a refused spot must leave the structure in hand
+			case 8 -> mc.getSingleplayerServer().execute(() -> {
+				com.lightvsblight.game.Match m = com.lightvsblight.game.MatchManager.current();
+				com.lightvsblight.game.Faction f = m.faction(com.lightvsblight.game.Side.HEARTH);
+				f.readyToPlace = com.lightvsblight.game.BuildingType.GENERATOR;
+				badSpot = f.basePos;
+				com.lightvsblight.game.BuildingType g = com.lightvsblight.game.BuildingType.GENERATOR;
+				for (int d = 6; d < 16 && goodSpot == null; d++) for (int a = 0; a < 16 && goodSpot == null; a++) {
+					int x = (int) Math.floor(f.basePos.x + Math.cos(a * Math.PI / 8) * d), z = (int) Math.floor(f.basePos.z + Math.sin(a * Math.PI / 8) * d);
+					if (m.canPlace(f, g, x, z) == null) goodSpot = new net.minecraft.world.phys.Vec3(x + 0.5, m.surfaceY(x, z), z + 0.5);
+				}
+			});
+			case 9 -> {
+				check(ClientMatch.view.readyBuilding.equals("GENERATOR") && goodSpot != null, "a Generator is ready, and there's room for it at " + goodSpot);
+				CommanderCamera.focus(badSpot.x, badSpot.z);
+				cs.holdReady();
+			}
+			case 10 -> point(cs.onScreen(badSpot));
+			case 11 -> {
+				check(!cs.lastCheck().equals("fine") && !cs.lastCheck().equals("nothing"), "the outline over the Town Hall says: " + cs.lastCheck());
+				net.minecraft.client.Screenshot.grab(mc, false);
+				cs.mouseClicked(event(new double[]{fakeX, fakeY}), false);
+			}
+			case 12 -> {
+				check(cs.placing() && ClientMatch.view.readyBuilding.equals("GENERATOR"), "after a refused click it's still in hand");
+				point(goodSpot == null ? null : cs.onScreen(goodSpot));
+			}
+			case 13 -> {
+				check(cs.lastCheck().equals("fine"), "the outline over free ground says: " + cs.lastCheck());
+				net.minecraft.client.Screenshot.grab(mc, false);
+				cs.mouseClicked(event(new double[]{fakeX, fakeY}), false);
+			}
+			case 14 -> {
+				check(!cs.placing() && ClientMatch.view.readyBuilding.isEmpty(), "a good click places it and empties the hand");
+				fakeX = fakeY = -1;
+			}
 			default -> {
 				return true;
 			}
 		}
 		fireStep++;
 		return false;
+	}
+
+	private static volatile net.minecraft.world.phys.Vec3 badSpot, goodSpot;
+
+	private static void point(double[] at) {
+		if (at == null) {
+			check(false, "the spot is off the screen");
+			return;
+		}
+		fakeX = (int) Math.round(at[0]);
+		fakeY = (int) Math.round(at[1]);
 	}
 
 	private static void check(boolean ok, String what) {
