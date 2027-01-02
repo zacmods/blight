@@ -85,6 +85,11 @@ final class SpeedTest {
 			case 8 -> mc.getSingleplayerServer().execute(() -> {
 				com.lightvsblight.game.Match m = com.lightvsblight.game.MatchManager.current();
 				com.lightvsblight.game.Faction f = m.faction(com.lightvsblight.game.Side.HEARTH);
+				for (com.lightvsblight.game.Unit u : new ArrayList<>(f.units)) if (f.constructionYard() == null && u.type.role == com.lightvsblight.game.UnitType.Role.DEPLOYER) m.deploy(u);
+				if (f.constructionYard() != null) {
+					while (!f.constructionYard().complete) f.constructionYard().tickRise(m.level);
+					f.basePos = f.constructionYard().center();
+				}
 				f.readyToPlace = com.lightvsblight.game.BuildingType.GENERATOR;
 				badSpot = f.basePos;
 				com.lightvsblight.game.BuildingType g = com.lightvsblight.game.BuildingType.GENERATOR;
