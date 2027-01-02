@@ -1,4 +1,4 @@
-"""Builds the optional music download: light-vs-blight-music-<version>.jar (a client-only Fabric mod holding the
+"""Builds the optional music download: shardfall-music-<version>.jar (a client-only Fabric mod holding the
 soundtrack as streamed .ogg files plus the sounds.json that defines the lightvsblight:music.* events).
 
 Render the tracks first (tracks3.py, tracks4.py, remaster.py; Sculkwake R1 writes its calm and battle stems), then:
@@ -117,7 +117,7 @@ def main():
     }
     with open(f'{stage}/fabric.mod.json', 'w') as f:
         json.dump(mod, f, indent=1)
-    jar = f'out/light-vs-blight-music-{VERSION}.jar'
+    jar = f'out/shardfall-music-{VERSION}.jar'
     with zipfile.ZipFile(jar, 'w', zipfile.ZIP_STORED) as z:   # ogg is already compressed
         for root, _, files in os.walk(stage):
             for name in sorted(files):

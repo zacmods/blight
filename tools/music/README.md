@@ -37,7 +37,7 @@ parts keep their shape; the in-game level is meant to be set per sound in `sound
 | `tracks11.py` | The Nether's own stingers (start/victory/defeat) and cues (Wither ready, enemy Wither, Rainstorm) |
 | `tracks12.py` | The Hearth's and the Blight's own stingers, superweapon cues (Lance, Eclipse) and power warnings |
 | `tracks13.py` | Batch 13 (tracks 71-82): six shared, three Hearth, three Blight, with `song()`; picks pending |
-| `package_pack.py` | Builds the optional music download `light-vs-blight-music-<version>.jar` from the renders |
+| `package_pack.py` | Builds the optional music download `shardfall-music-<version>.jar` from the renders |
 | `blight.py` | Sculkwake (renders stems to `out/blight_stems.npz`) |
 | `variants.py` | The three adaptive drive layers over a calm layer: `python3 variants.py A sculk` (or `lantern`) |
 | `lanternlight.py`, `hearth.py` | Lanternlight and Hearthlight (both superseded, kept for reference) |
@@ -124,7 +124,7 @@ Hearthstone, Ore Run.
 
 ## The music download
 
-`python3 package_pack.py 1.0.0` writes `out/light-vs-blight-music-1.0.0.jar`: a client-only Fabric mod with the
+`python3 package_pack.py 1.0.0` writes `out/shardfall-music-1.0.0.jar`: a client-only Fabric mod with the
 streamed .ogg files and a `sounds.json` defining `lightvsblight:music.<id>`. The ids must match
 `MusicDirector`'s track lists in the mod. Layered tracks are two files that play in sync (`sculkwake` and
 `sculkwake_battle`); Countdown comes as `countdown_240/180/120/60` (the full piece and its last 3/2/1 minutes).

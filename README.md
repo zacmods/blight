@@ -301,7 +301,7 @@ On by default; switch it in the skirmish setup (or `/lvb fog off` / `on` for mat
 
 ### Music (optional download)
 
-The soundtrack is a separate, optional file: **light-vs-blight-music-x.y.z.jar**. Put it in your `mods` folder next to
+The soundtrack is a separate, optional file: **shardfall-music-x.y.z.jar**. Put it in your `mods` folder next to
 the main mod. The mod works fine without it.
 
 In the commander view press **O** (or click the ⚙) to choose what plays during a match:

@@ -3,7 +3,7 @@
 #   ./render_all.sh 1.1.0
 # Needs python3 with numpy + scipy, and ffmpeg with libvorbis/libmp3lame. Runs one render at a time on purpose:
 # the layered tracks (R1, 30, 31) need ~3 GB each and two at once ran out of memory on a 7 GB machine.
-# Roughly an hour on 2 cores. Output: out/light-vs-blight-music-<version>.jar
+# Roughly an hour on 2 cores. Output: out/shardfall-music-<version>.jar
 set -e
 cd "$(dirname "$0")"
 mkdir -p out
