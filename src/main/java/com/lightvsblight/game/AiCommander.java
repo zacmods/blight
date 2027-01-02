@@ -104,7 +104,7 @@ public class AiCommander {
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
 		this.superRate = own("ai.super", 8f);
 		this.onwards = own("ai.onward", 1f) > 0;
-		this.onwardEdge = own("ai.onwardEdge", 0.8f);
+		this.onwardEdge = own("ai.onwardEdge", 1.5f);
 		this.finish = own("ai.finish", 2f);
 		this.climb = (int) Tune.f(f.side.name() + ".climb", Tune.f("ai.climb", 90f));
 		this.boom = (int) Tune.f(f.side.name() + ".boom", habit("eco", 1f) && !zac ? 24f : 0f);
