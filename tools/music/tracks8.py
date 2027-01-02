@@ -72,7 +72,7 @@ def fit(iv, rel):
 
 
 def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, trip=False, drift=None, tex=(),
-         procs=None, targets=None, layered=None, fade=4.0, ost_fit=False):
+         procs=None, targets=None, layered=None, fade=4.0, ost_fit=False, arp_style='run', outname=None):
     """secs: list of (name, bars, cfg). progs: {'A': [(root, voicing), ...]}. mels: {'MA': phrase, ...}.
     cfg keys (all optional): prog, tr, dr (drums), gt (guitar), rf (riff name), bs (bass), st (strings),
     ch (choir), br (brass), arp (brightness), acid, pb (piano bed), pad, mel [(name, inst, transpose)], tex."""
@@ -182,8 +182,15 @@ def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, tri
                 mx.add('brass', mx.bar(b), brass(voic, beat * 7.8 if i < n - 1 else beat * 3.9, 0.45, attack=0.5))
             arp = cfg.get('arp')
             if arp and not (last and nxt is None):
-                seq = [voic[0], voic[2], voic[1] + 12, voic[2], voic[0] + 12, voic[1], voic[2] + 12, voic[1]]
-                for k in range(grid):
+                if arp_style == 'wave':    # 8ths rising and falling through the chord, once a bar (batch 13 on)
+                    seq = [voic[0], voic[1], voic[2], voic[0] + 12, voic[2] + 12, voic[0] + 12, voic[2], voic[1]]
+                    for j, k in enumerate(range(0, grid, 2)):
+                        mx.add('arp', at(b, k), synth_pluck(seq[j % 8], unit * 1.9, 0.38 if j % 4 == 0 else 0.3,
+                                                            bright=arp * 0.8, wave='saw', p=-0.3 if j % 2 else 0.3))
+                    seq = []
+                else:
+                    seq = [voic[0], voic[2], voic[1] + 12, voic[2], voic[0] + 12, voic[1], voic[2] + 12, voic[1]]
+                for k in (range(grid) if seq else ()):
                     mx.add('arp', at(b, k), synth_pluck(seq[k % 8], unit * 0.9, 0.42 if k % 4 == 0 else 0.3, bright=arp,
                                                         wave='saw' if k % 2 else 'square', p=-0.4 if k % 2 else 0.4))
             if cfg.get('pad'):
@@ -263,7 +270,7 @@ def song(num, bpm, secs, progs, mels, tape, riffs=None, ost=None, swing=0.0, tri
     stems = None
     if layered:
         stems = {'calm': [k for k in used if k in layered], 'battle': [k for k in used if k not in layered]}
-    finish(mx, str(num), used, {k: tg[k] for k in used}, tape, fade=fade, stems=stems)
+    finish(mx, outname or str(num), used, {k: tg[k] for k in used}, tape, fade=fade, stems=stems)
 
 
 def chug(mx, bus, t, m, dur, vel=1.0, muted=False, drive=20):

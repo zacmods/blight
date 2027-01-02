@@ -75,8 +75,9 @@ def t71():
          ost_fit=True)
 
 
-def t72():
-    """Motherlode: a breakbeat groove. A minor, 112."""
+def t72(arp_style='run', tune='old', name=None):
+    """Motherlode: a breakbeat groove. A minor, 112. Zac (Jan 2027): good except the part that comes in at 8 seconds and
+    drives through the song; 72a swaps the running arpeggio for a calmer one, 72b swaps the main tune."""
     progs = {'A': C(('A1', 'E3 A3 C4'), ('A1', 'E3 A3 C4'), ('F1', 'F3 A3 C4'), ('G1', 'D3 G3 B3')),
              'B': C(('D2', 'D3 F3 A3'), ('E1', 'E3 G#3 B3'), ('F1', 'F3 A3 C4'), ('E1', 'E3 G#3 B3')),
              'C': C(('C2', 'E3 G3 C4'), ('G1', 'D3 G3 B3'), ('A1', 'E3 A3 C4'), ('E1', 'E3 G3 B3'))}
@@ -87,6 +88,11 @@ def t72():
                    (3, 0, 16, 'B5')],
             'MC': [(0, 0, 6, 'G5'), (0, 6, 2, 'E5'), (0, 8, 8, 'C5'), (1, 0, 6, 'D5'), (1, 6, 2, 'B4'), (1, 8, 8, 'G4'),
                    (2, 0, 6, 'A4'), (2, 6, 2, 'C5'), (2, 8, 8, 'E5'), (3, 0, 16, 'B4')]}
+    if tune == 'new':
+        mels['MA'] = [(0, 0, 8, 'E5'), (0, 8, 4, 'D5'), (0, 12, 4, 'C5'), (1, 0, 12, 'A4'), (1, 12, 4, 'B4'),
+                      (2, 0, 8, 'C5'), (2, 8, 4, 'A4'), (2, 12, 4, 'C5'), (3, 0, 8, 'D5'), (3, 8, 8, 'B4'),
+                      (4, 0, 8, 'E5'), (4, 8, 4, 'G5'), (4, 12, 4, 'E5'), (5, 0, 12, 'A5'), (5, 12, 4, 'G5'),
+                      (6, 0, 8, 'F5'), (6, 8, 4, 'E5'), (6, 12, 4, 'C5'), (7, 0, 16, 'D5')]
     riffs = {'A': [[(0, 0, 0, 2), (3, 0, 1, 1), (6, 0, 0, 2), (10, 0, 0, 2), (14, 3, 1, 1)],
                    [(0, 0, 0, 2), (3, 0, 1, 1), (6, 0, 0, 2), (10, 7, 0, 2), (13, 5, 0, 3)]]}
     secs = [
@@ -100,7 +106,7 @@ def t72():
         ('B2', 8, dict(prog='B', tr=-2, dr='brkbeat', gt='half', bs='seq', st='sus', ch='ah', mel=[('MB', 'horns', -12)])),
         ('out', 4, dict(tr=-2, dr='pulse', bs='sub', pb=True, mel=[('MA', 'synth', 0)])),
     ]
-    song(72, 112, secs, progs, mels, dict(drive=1.6, wow=0.0007), riffs=riffs, swing=0.012)
+    song(72, 112, secs, progs, mels, dict(drive=1.6, wow=0.0007), riffs=riffs, swing=0.012, arp_style=arp_style, outname=name)
 
 
 def t73():
@@ -399,6 +405,8 @@ def t82():
 
 JOBS = {str(n): f for n, f in ((71, t71), (72, t72), (73, t73), (74, t74), (75, t75), (76, t76), (77, t77), (78, t78),
                                (79, t79), (80, t80), (81, t81), (82, t82))}
+JOBS['72a'] = lambda: t72(arp_style='wave', name='72a')
+JOBS['72b'] = lambda: t72(tune='new', name='72b')
 
 if __name__ == '__main__':
     JOBS[sys.argv[1]]()
