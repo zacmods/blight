@@ -16,7 +16,8 @@ public class Building {
 	public static final int RISE_TICKS = 80;
 	/** Self-test buildings the AI neither defends nor counts on. */
 	public boolean testOnly;
-	public static final int SUPER_CHARGE_TICKS = 20 * 240;
+	/** Lab knob super.charge: seconds a superweapon takes to charge. */
+	public static final int SUPER_CHARGE_TICKS = 20 * (int) Tune.f("super.charge", 240f);
 
 	public final int id;
 	public final BuildingType type;

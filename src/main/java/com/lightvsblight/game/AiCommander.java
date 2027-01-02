@@ -1650,17 +1650,7 @@ public class AiCommander {
 				if (!Match.ECLIPSE_TEARS) return;
 				if (superReadyAt < 0) superReadyAt = match.playTicks;
 				if (match.playTicks - superReadyAt < 20 * 60) return;
-				Building best = null;
-				double worth = 0;
-				for (Building b : f.enemy().buildings) {
-					if (b.destroyed || b.type.isWall()) continue;
-					double w = 0;
-					for (Building o : f.enemy().buildings) if (!o.destroyed && o.distanceTo(b.center()) <= 10) w += Math.max(o.type.cost, 200);
-					if (w > worth) {
-						worth = w;
-						best = b;
-					}
-				}
+				Building best = richest(10);
 				superReadyAt = -1;
 				if (best != null) match.fireSuperweapon(f, best.center());
 				return;
@@ -1678,6 +1668,32 @@ public class AiCommander {
 			if (b.destroyed) continue;
 			if (best == null || b.type.cost > best.type.cost) best = b;
 		}
+		// (until v0.43 always the dearest building: that was the other superweapon, which one shot hardly ever brings down)
+		if (AIM) best = richest(8);
 		if (best != null) match.fireSuperweapon(f, best.center());
+	}
+
+	/** Lab knob ai.aim: 0 = the Lance and the Wither go for the dearest building (before v0.43). */
+	private static final boolean AIM = Tune.f("ai.aim", 1f) > 0;
+
+	/** The enemy building with the most around it: what a shot can bring down counts, a tough superweapon only if it's hurt already. */
+	private Building richest(double radius) {
+		Building best = null;
+		double worth = 0;
+		for (Building b : f.enemy().buildings) {
+			if (b.destroyed || b.type.isWall()) continue;
+			double w = 0;
+			for (Building o : f.enemy().buildings) {
+				if (o.destroyed || o.type.isWall() || o.distanceTo(b.center()) > radius) continue;
+				double v = Math.max(200, Math.min(o.type.cost, 900));
+				if (o.type.isSuperweapon() && o.hp < o.maxHp() * 0.6) v = o.type.cost;
+				w += v * (o == b ? 1 : 0.8);
+			}
+			if (w > worth) {
+				worth = w;
+				best = b;
+			}
+		}
+		return best;
 	}
 }
