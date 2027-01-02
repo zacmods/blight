@@ -16,6 +16,7 @@ for t in 44 45 46 47 48; do run tracks7.py $t; done
 for t in 49 50 55 57; do run tracks8.py $t; done
 for t in 60 61 65; do run tracks9.py $t; done
 for t in 67 68 69 70; do run tracks10.py $t; done
+for t in 71 73 74 75 76 77 78 81 82; do run tracks13.py $t; done
 run tracks11.py all
 run tracks12.py all
 python3 package_pack.py "${1:-1.1.0}"

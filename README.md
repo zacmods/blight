@@ -306,13 +306,15 @@ the main mod. The mod works fine without it.
 
 In the commander view press **O** (or click the ⚙) to choose what plays during a match:
 
-- **Shardfall soundtrack** (default, needs the music download, 1.2.0 for the Gilded's music): tracks shuffle
+- **Shardfall soundtrack** (default, needs the music download; 1.3.0 has all of it, 53 tracks): tracks shuffle
   with no repeats; night has its own pool; some tracks bring in a battle layer when fighting breaks out near your
   units; the first superweapon charge of the match (yours, or else the enemy's) gets a 4-minute countdown that ends
   when it's ready; short cues (the music dips under them) mark the start and the end, nightfall and daybreak, a
-  superweapon coming ready, the enemy's superweapon, and your base coming under attack. Playing the Gilded you get its
-  own start, victory and defeat stingers, Wither cues, and a warning when a Rainstorm is called on you; and no
-  nightfall or daybreak cue, since the Gilded ignore the time of day.
+  superweapon coming ready, the enemy's superweapon, and your base coming under attack. Each faction has its own start,
+  victory and defeat stingers, its own cue for its superweapon (the Beacon Lance, the Eclipse, the Wither) and the
+  enemy's, and its own warning when an enemy power hits it (a Rainstorm, a Portal Breach, or a Storm Call you can see).
+  The Gilded get no nightfall or daybreak cue, since they ignore the time of day. Every track plays for every faction.
+  An older download still works: the tracks it lacks are skipped and the shared cues stand in.
 - **Minecraft's music**: whatever Minecraft would normally play.
 - **No music.**
 

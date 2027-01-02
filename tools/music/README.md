@@ -85,6 +85,11 @@ Batch 10 (`tracks10.py`): Tusk (militant orchestral 12/8), Lava Sea (Tiberian Su
 Warpath (Tiberian Dawn industrial electronics) and Banner (piano over a field-drum cadence). Zac: "That's a batch of
 winners right there."
 
+Music 1.3.0 (Jan 1 2027): batch 13 picks kept by Zac: Shardfall, Fault Line, Fog of War (night), Hold the Line, Beacon,
+Windmill, Taproot, Shrieker, Attrition; cut: Motherlode (both redos too), Long Night, Curfew (still in `tracks13.py`, not
+packaged). Plus Basalt and the Hearth's and Blight's stingers and cues (`tracks12.py`, all kept). Faction labels, set with
+Zac in the sheet (they don't affect play): Shared 22, Hearth 11, Blight 10, Gilded 10.
+
 The Nether set, final (Dec 2026), all in `package_pack.py` / `render_all.sh` / `MusicDirector`, for music 1.2.0:
 day Weight, Pyre, Signal, Rite, Brimstone, Bastion (original), Molten (layered, tightened), Tusk, Lava Sea, Warpath,
 Banner; night Low Fire, Soul Valley, Wail, Turning. Basalt (the batch-8 version, `trk50`) was kept later and is wired

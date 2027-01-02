@@ -49,6 +49,9 @@ TRACKS = {
     'soul_valley': ('trk60', None), 'wail': ('trk61', None), 'turning': ('trk65', None),
     # batch 10 keepers
     'tusk': ('trk67', None), 'lava_sea': ('trk68', None), 'warpath': ('trk69', None), 'banner': ('trk70', None),
+    'shardfall': ('trk71', None), 'fault_line': ('trk73', None), 'fog_of_war': ('trk74', None),
+    'hold_the_line': ('trk75', None), 'beacon': ('trk76', None), 'windmill': ('trk77', None), 'taproot': ('trk78', None),
+    'shrieker': ('trk81', None), 'attrition': ('trk82', None),
 }
 # cues play on top of the (ducked) music, so they sit a little lower
 CUES = {'cue_nightfall': 'trkcue_nightfall', 'cue_daybreak': 'trkcue_daybreak',

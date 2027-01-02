@@ -51,11 +51,16 @@ public final class MusicDirector {
 			new Track("weight", null), new Track("pyre", null), new Track("signal", null), new Track("rite", null),
 			new Track("brimstone", null), new Track("bastion", null), new Track("molten", "molten_battle"),
 			new Track("tusk", null), new Track("lava_sea", null), new Track("warpath", null), new Track("banner", null),
-			new Track("basalt", null));
+			new Track("basalt", null),
+			// batch 13 (music 1.3.0)
+			new Track("shardfall", null), new Track("fault_line", null), new Track("hold_the_line", null),
+			new Track("attrition", null), new Track("beacon", null), new Track("windmill", null),
+			new Track("taproot", null), new Track("shrieker", null));
 	private static final List<Track> NIGHT = List.of(
 			new Track("night_watch", null), new Track("deep_dark", null), new Track("lamplight", null),
 			new Track("embers", null), new Track("hollow_moon", null), new Track("sentry", null), new Track("ashfall", null),
-			new Track("low_fire", null), new Track("soul_valley", null), new Track("wail", null), new Track("turning", null));
+			new Track("low_fire", null), new Track("soul_valley", null), new Track("wail", null), new Track("turning", null),
+			new Track("fog_of_war", null));
 	/** The first track of a match comes from here. */
 	private static final List<String> OPENING = List.of("briefing", "dead_reckoning");
 	/** Countdown comes as a full 4-minute version and shorter tails, for when a charge is already under way. */
@@ -105,13 +110,14 @@ public final class MusicDirector {
 	/** How long the name of a new song stays up, in milliseconds (the last part of it fading). */
 	public static final long SONG_MS = 5000;
 
-	/** Shows a track's name for a few seconds: "iron_rain" is Iron Rain, "countdown_120" Countdown. */
+	/** Shows a track's name for a few seconds: "iron_rain" is Iron Rain, "countdown_120" Countdown, "fog_of_war" Fog of War. */
 	public static void announceSong(String id) {
 		StringBuilder t = new StringBuilder();
 		for (String w : id.split("_")) {
 			if (w.isEmpty() || Character.isDigit(w.charAt(0))) continue;
 			if (t.length() > 0) t.append(' ');
-			t.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+			boolean small = t.length() > 0 && (w.equals("of") || w.equals("the") || w.equals("and"));
+			t.append(small ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1));
 		}
 		songTitle = t.toString();
 		songAt = System.currentTimeMillis();
