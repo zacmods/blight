@@ -92,14 +92,12 @@ final class SpeedTest {
 				}
 				f.readyToPlace = com.lightvsblight.game.BuildingType.GENERATOR;
 				badSpot = f.basePos;
-				com.lightvsblight.game.BuildingType g = com.lightvsblight.game.BuildingType.GENERATOR;
-				for (int d = 6; d < 16 && goodSpot == null; d++) for (int a = 0; a < 16 && goodSpot == null; a++) {
-					int x = (int) Math.floor(f.basePos.x + Math.cos(a * Math.PI / 8) * d), z = (int) Math.floor(f.basePos.z + Math.sin(a * Math.PI / 8) * d);
-					if (m.canPlace(f, g, x, z) == null) goodSpot = new net.minecraft.world.phys.Vec3(x + 0.5, m.surfaceY(x, z), z + 0.5);
-				}
 			});
 			case 9 -> {
-				if (!ClientMatch.view.readyBuilding.equals("GENERATOR") && patience++ < 20) return false;
+				if ((goodSpot == null || !ClientMatch.view.readyBuilding.equals("GENERATOR")) && patience++ < 20) {
+					mc.getSingleplayerServer().execute(SpeedTest::findSpot);
+					return false;
+				}
 				check(ClientMatch.view.readyBuilding.equals("GENERATOR") && goodSpot != null, "a Generator is ready, and there's room for it at " + goodSpot);
 				CommanderCamera.focus(badSpot.x, badSpot.z);
 				cs.holdReady();
@@ -134,6 +132,23 @@ final class SpeedTest {
 	private static volatile net.minecraft.world.phys.Vec3 badSpot, goodSpot;
 
 	private static int patience;
+
+	/** Server side: somewhere near the Town Hall where a Generator may stand. */
+	private static void findSpot() {
+		com.lightvsblight.game.Match m = com.lightvsblight.game.MatchManager.current();
+		com.lightvsblight.game.Faction f = m.faction(com.lightvsblight.game.Side.HEARTH);
+		java.util.Map<String, Integer> why = new java.util.TreeMap<>();
+		for (int d = 4; d <= 15; d++) for (int a = 0; a < 16; a++) {
+			int x = (int) Math.floor(badSpot.x + Math.cos(a * Math.PI / 8) * d), z = (int) Math.floor(badSpot.z + Math.sin(a * Math.PI / 8) * d);
+			String err = m.canPlace(f, com.lightvsblight.game.BuildingType.GENERATOR, x, z);
+			if (err == null) {
+				goodSpot = new net.minecraft.world.phys.Vec3(x + 0.5, m.surfaceY(x, z), z + 0.5);
+				return;
+			}
+			why.merge(err, 1, Integer::sum);
+		}
+		LightVsBlight.LOGGER.info("LVB SPEEDTEST no room for a Generator: {}, base at {}, yard {}", why, badSpot, f.constructionYard() == null ? "none" : f.constructionYard().center() + " complete " + f.constructionYard().complete);
+	}
 
 	private static void sell(CommanderScreen cs) {
 		if (spots.get("Sell") == null) check(false, "no Sell button");
