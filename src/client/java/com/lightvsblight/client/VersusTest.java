@@ -256,7 +256,7 @@ final class VersusTest {
 				next(0);
 			}
 			case 16 -> {
-				if (!v.waiting) return;
+				if (!v.waiting || v.pauseNote.isEmpty()) return; // the note can come one view later (a step that never ends fails by itself)
 				check(v.paused && v.pauseNote.contains("GuestPlayer lost connection"), "the match waits: " + v.pauseNote);
 				next(60);
 			}

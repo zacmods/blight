@@ -1271,7 +1271,7 @@ public class Unit {
 	// ------------------------------------------------------------ movement
 
 	/** The Hearth's smiths waste less: this much more Starshard out of every crystal (v0.25). */
-	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.2f), GILDED_YIELD = Tune.f("gilded.yield", 1.5f);
+	public static final float HEARTH_YIELD = Tune.f("hearth.yield", 1.2f), GILDED_YIELD = Tune.f("gilded.yield", 1.55f);
 
 	/** Lab option, off (no measurable effect over 288 games): a piglin or hoglin that is fighting doesn't turn; the timer only runs while it stands or walks off netherrack. */
 	public static final boolean BATTLE_RAGE = Tune.f("zombify.rage", 0f) > 0;
