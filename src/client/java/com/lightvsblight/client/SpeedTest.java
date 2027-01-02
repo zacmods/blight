@@ -57,11 +57,16 @@ final class SpeedTest {
 				lanceId = b.id;
 			});
 			case 1 -> {
+				if (lanceId < 0 || ClientMatch.building(lanceId) == null) return false; // a slow machine: not in the client's view yet
 				ClientMatch.selectedUnits.clear();
 				ClientMatch.selectedBuilding = lanceId;
 				spots.clear();
 			}
 			case 2 -> {
+				if (spots.get("Charging") == null && patience++ < 10) {
+					ClientMatch.selectedBuilding = lanceId;
+					return false;
+				}
 				chargingSpot = spots.get("Charging");
 				mc.getSingleplayerServer().execute(() -> lance().charge = com.lightvsblight.game.Building.SUPER_CHARGE_TICKS);
 			}
@@ -70,10 +75,10 @@ final class SpeedTest {
 				else cs.mouseClicked(event(chargingSpot), false);
 			}
 			case 4 -> check(lance() != null && cs.aiming(), "clicking where Charging was: aiming=" + cs.aiming() + ", still standing=" + (lance() != null));
-			case 5 -> cs.mouseClicked(event(spots.get("Sell")), false);
+			case 5 -> sell(cs);
 			case 6 -> {
 				check(lance() != null, "one click on Sell leaves it standing");
-				cs.mouseClicked(event(spots.get("Sell")), false);
+				sell(cs);
 			}
 			case 7 -> check(lance() == null, "a second click sells it");
 			// Zac (Jan 1 2027): a refused spot must leave the structure in hand
@@ -89,6 +94,7 @@ final class SpeedTest {
 				}
 			});
 			case 9 -> {
+				if (!ClientMatch.view.readyBuilding.equals("GENERATOR") && patience++ < 20) return false;
 				check(ClientMatch.view.readyBuilding.equals("GENERATOR") && goodSpot != null, "a Generator is ready, and there's room for it at " + goodSpot);
 				CommanderCamera.focus(badSpot.x, badSpot.z);
 				cs.holdReady();
@@ -121,6 +127,13 @@ final class SpeedTest {
 	}
 
 	private static volatile net.minecraft.world.phys.Vec3 badSpot, goodSpot;
+
+	private static int patience;
+
+	private static void sell(CommanderScreen cs) {
+		if (spots.get("Sell") == null) check(false, "no Sell button");
+		else cs.mouseClicked(event(spots.get("Sell")), false);
+	}
 
 	private static void point(double[] at) {
 		if (at == null) {
