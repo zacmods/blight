@@ -43,6 +43,11 @@ public class AiCommander {
 	 */
 	private final float spread;
 
+	/** A lab knob for one side (SIDE.key) or both (key): an old habit against a new one in the same match. */
+	private float own(String key, float shipped) {
+		return Tune.f(f.side.name() + "." + key, Tune.f(key, shipped));
+	}
+
 	private boolean habit(String name, float shipped) {
 		return Tune.f(f.side.name() + ".smart." + name, Tune.f("smart." + name, shipped)) > 0;
 	}
@@ -97,6 +102,10 @@ public class AiCommander {
 		this.difficulty = match.settings.difficulty();
 		this.rush = (int) Tune.f(f.side.name() + ".rush", 0f);
 		this.zac = Tune.f(f.side.name() + ".zac", 0f) > 0;
+		this.superRate = own("ai.super", 8f);
+		this.onwards = own("ai.onward", 1f) > 0;
+		this.onwardEdge = own("ai.onwardEdge", 0.8f);
+		this.finish = own("ai.finish", 2f);
 		this.climb = (int) Tune.f(f.side.name() + ".climb", Tune.f("ai.climb", 90f));
 		this.boom = (int) Tune.f(f.side.name() + ".boom", habit("eco", 1f) && !zac ? 24f : 0f);
 		this.eco = habit("eco", 1f) || zac;
@@ -527,12 +536,12 @@ public class AiCommander {
 	// ------------------------------------------------------------ building
 
 	/** Lab knob ai.super: Starshard a second the AI puts aside for its superweapon once it's allowed to build one (0 = before v0.43). */
-	private static final float SUPER_RATE = Tune.f("ai.super", 8f);
+	private final float superRate;
 	private int superSince = -1;
 
 	/** What should have been put aside for the superweapon by now: it grows, so soldiers and buildings get the rest. */
 	private int superFund() {
-		if (SUPER_RATE <= 0 || zac || depotLost() || harvestBroken() || f.level < Tech.max(f.side)) {
+		if (superRate <= 0 || zac || depotLost() || harvestBroken() || f.level < Tech.max(f.side)) {
 			superSince = -1;
 			return 0;
 		}
@@ -542,7 +551,7 @@ public class AiCommander {
 			return 0;
 		}
 		if (superSince < 0) superSince = match.playTicks;
-		return (int) Math.min(weapon.cost, (match.playTicks - superSince) / 20f * SUPER_RATE * Math.min(1, f.incomeMult));
+		return (int) Math.min(weapon.cost, (match.playTicks - superSince) / 20f * superRate * Math.min(1, f.incomeMult));
 	}
 
 	private void manageConstruction() {
@@ -667,7 +676,7 @@ public class AiCommander {
 					&& blockedUntil.getOrDefault(t, 0) <= match.playTicks) {
 				// until the money is there, everything else goes on: waiting for it here used to stop all building for the rest of
 				// the match in most games (soldiers ate the 2500), lost barracks and towers included
-				if (SUPER_RATE <= 0 || f.shards >= t.cost) return t;
+				if (superRate <= 0 || f.shards >= t.cost) return t;
 			}
 		}
 		if (f.side == Side.HEARTH && f.enemy() != null && f.enemy().side == Side.NETHER) {
@@ -687,7 +696,7 @@ public class AiCommander {
 			if (f.count(t) < seen[t.ordinal()]) {
 				if (t != BuildingType.TAP && blockedUntil.getOrDefault(t, 0) > match.playTicks) continue;
 				if (f.level < Tech.level(t) && f.prereqsMet(t)) continue; // needs the next tech level: build what we can meanwhile
-				if (SUPER_RATE > 0 && t.isSuperweapon() && f.level >= Tech.level(t)) continue; // being saved for, see superFund()
+				if (superRate > 0 && t.isSuperweapon() && f.level >= Tech.level(t)) continue; // being saved for, see superFund()
 				if (!f.canBuild(t)) return null; // wait for prerequisites
 				if (t == BuildingType.TAP) {
 					StarshardField field = freeFieldForTap();
@@ -1410,17 +1419,17 @@ public class AiCommander {
 	}
 
 	/** Lab knob ai.onward: 0 = attackers stay where their target fell (before v0.43). ai.finish: how many times the enemy's army ours must be worth to go for the kill (0 = never). */
-	private static final boolean ONWARD = Tune.f("ai.onward", 1f) > 0;
-	private static final float FINISH = Tune.f("ai.finish", 2f);
+	private final boolean onwards;
+	private final float finish, onwardEdge;
 	private int nextOnward;
 
 	/** One side's army is beaten: no more waiting for daylight or a bigger wave. */
 	private boolean finishing() {
-		if (FINISH <= 0 || f.enemy() == null || match.playTicks < 20 * 600) return false;
+		if (finish <= 0 || f.enemy() == null || match.playTicks < 20 * 600) return false;
 		List<Unit> mine = new ArrayList<>();
 		for (Unit u : f.units) if (u.alive() && isArmy(u)) mine.add(u);
 		int ours = worth(mine);
-		return ours >= 1500 && ours >= FINISH * worth(f.enemy().units);
+		return ours >= 1500 && ours >= finish * worth(f.enemy().units);
 	}
 
 	/**
@@ -1428,7 +1437,7 @@ public class AiCommander {
 	 * for them. They used to stand in the enemy's base until something came by: a won match took another 8-14 minutes.
 	 */
 	private void manageOnward() {
-		if (!ONWARD || zac || match.playTicks < nextOnward || f.enemy() == null || f.basePos == null) return;
+		if (!onwards || zac || match.playTicks < nextOnward || f.enemy() == null || f.basePos == null) return;
 		nextOnward = match.playTicks + 20 * 5;
 		List<Unit> free = new ArrayList<>();
 		double x = 0, z = 0;
@@ -1454,7 +1463,7 @@ public class AiCommander {
 			}
 		}
 		if (next == null) return;
-		boolean strong = finishing || worth(free) >= 0.8 * strengthAt(f.enemy(), next.center(), 30);
+		boolean strong = finishing || worth(free) >= onwardEdge * strengthAt(f.enemy(), next.center(), 40);
 		if (free.size() >= 3 && strong && (f.side != Side.NETHER || finishing || portalNear(next.center(), 70))) {
 			for (Unit u : free) u.orderMove(next.center().add((random.nextDouble() - 0.5) * 6, 0, (random.nextDouble() - 0.5) * 6), true);
 			onward++;

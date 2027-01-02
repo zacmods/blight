@@ -92,7 +92,7 @@ loom {
 			client()
 			name = "Speed Test"
 			vmArg "-Dlvb.speedtest=true"
-			vmArg "-Dlvb.shots=${project.findProperty('lvb.pair') ?: 'blight:hearth'}"
+			vmArg "-Dlvb.shots=${project.findProperty('lvb.pair') ?: 'hearth:blight'}"
 			programArgs "--quickPlaySingleplayer", "world", "--width", "1600", "--height", "900"
 			runDir "run-speedtest"
 		}
