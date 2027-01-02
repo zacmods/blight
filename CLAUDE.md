@@ -148,10 +148,11 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   The score is code in `tools/music` (see its README); the music jar is built there, not in CI.
 - `net/Net` payloads: ActionPayload (client orders by string action), StatePayload (MatchView), EventPayload.
 
-## Start here (current state, Dec 29 2026)
+## Start here (current state, Jan 2 2027)
 
-- **Version v0.42** (Jan 1 2027): the AI rebuilds lost Depots and climbs levels, difficulty names moved up a step, 7 golems a Depot with a counter always in sight, stronger Braziers. Jar: run 53222986795 (`shardfall-0.42.0.jar`).
-  To hear from v0.42: is the new Normal (85%) right, and how is Hard; does the Hearth AI fight on after losing a Depot; is 7 golems a Depot right; Braziers; golems against Giants.
+- **Version v0.43** (Jan 2 2027): a refused spot leaves the structure in hand and the outline says why (his ask); the AI really uses superweapons, goes on after its first target and finishes won games; superweapons charge 6 minutes. Jar: run 53262806183 (`shardfall-0.43.0.jar`).
+  v0.42 "feels pretty good so far" after one game (Jan 1); he thinks only fine tuning is left and wants suggestions to go over. Offered with v0.43: an AI that gives up when it's beaten, showing where an enemy superweapon stands, a better Blight answer to Ghasts. Wait for his picks.
+  To hear: are AI superweapons fun or too much on Normal; is the new Normal (85%) right, and Hard; 7 golems a Depot; Braziers; golems against Giants.
   Still open from v0.40-41: enough to fight over without the middle field; a blowout after one lost fight; hiring against training.
 - Waiting on Zac: one-on-one works (Dec 28); is the camera smooth on the laptop now; can a breach be defended against now, does a Gilded player survive the first Hearth attack (~minute 5-6). He has
   confirmed: big units at walls are fine, the Eclipse is strong enough. They started playing v0.29 on Dec 27; he worried v0.27 went too far.
@@ -159,7 +160,7 @@ The game options file uses `preferredGraphicsBackend`; the CI client runs on Vul
   and same-tier armies); home ground swings 0.25-0.5 toward the home side; the Blight loses by day; AI-vs-AI within
   0.67-1.5 over several matches. Round-3 numbers are in the design doc's "Balance" section.
 - **Design doc:** Claude Doc, project id `5e80d2d6-5271-48ef-88a1-b00433c735d8`, prose node `2cb90770-66c0`, tab
-  `e4e5b3bd-668a` (rev 152 after v0.42; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
+  `e4e5b3bd-668a` (rev 153 after v0.43; v0.20 added the "Balance: strengths, weaknesses and counters" section before "Decisions"). Its top has a "Current state" section: keep it current. Read with the Claude Docs tools (`read` kind `search`/`view`, `update`
   engine `prose`). Each version gets an "Added in vX" heading-3 + table placed after the previous one, before
   "Open questions". Zac sometimes has it open; re-read (`sinceRev`) before editing.
 - **What Zac is doing:** playing with the full soundtrack (music 1.2.0) to judge it in the game; he expects to
@@ -569,6 +570,15 @@ Test with `HEARTH.income=0.85,BLIGHT.income=1.15,NETHER.income=1.15` (a good pla
 (6) **Balance**: the climbing AI gets the Blight to Deep Dark at minute 10 (was 19), and there ~30 Giants a game killed 95 Hearth units: Hearth>Blight fell to ~24%. Taps -9%, Deep Dark at 3200, a smaller Deep Dark step, `blight.lit` 0.5, smite 1.75: nothing. `giant.bane` 2 (Iron and Siege Golems): 45% of 40. Mistake on the way: two batches
 used `deep.cost`, which is the price of Deep Roots: **grep a knob's name before adding it**. Final (Hearth>Blight / Hearth>Gilded / Blight>Gilded), seeds 779-781, both starts, ~47 a pairing: `GILDED_YIELD` 1.5 49/68/52, 1.55 38/50/50 (shipped; Hearth-Blight has the same rules in both: 43% of 94). Median game ~41 minutes. Seeds used so far: up to 781.
 The wall check's Hoglins no longer turn zombified (`Unit.testNoTurn`).
+
+v0.43 (Jan 2 2027, ~2,300 lab games on his "play a bunch of games"). v0.42's rules first, 96 a pairing (Hearth>Blight / Hearth>Gilded / Blight>Gilded): 42/51/40, median 33-38 minutes. Income steps are clean: a side at 85% wins ~20-38%, at 70% ~5-12%, at 120% ~85%. (1) **Placing** (Zac): `CommanderScreen` keeps Mode.PLACE until event `placed`;
+the outline asks the server (`place_check` -> event `placeable`, ten times a second at most) because `clientValid` knew nothing of creep, netherrack, slopes, water, sites or unpowered pylons; event `again` puts Storm Call / Portal Breach back in hand when only the spot was wrong. `speedtest.yml` tests it (pictures: branch `speed-screens`; it plays the Hearth now).
+(2) **AI superweapon**: `nextBuilding` returned it first at the top level and nothing else was built until 2500 lay there, which soldiers never allowed: fired in 17-24% of Hearth games. `superFund` (`ai.super` 8 a second). (3) `manageOnward` (attackers stood where their first target fell: 8-14 minutes from a beaten army to the end, now 4-8), `finishing` (`ai.finish` 2).
+Each habit alone against the old AI: 45 of 96 wins against 48, so no stronger, no weaker. `own(key)` = a knob for one side. `ai.onwardEdge` 0.8 fed armies in piecemeal (peak 45 -> 30), 1.5 shipped. (4) `richest`: the Lance and the Wither always aimed at the other superweapon (370 shots, 15 kills).
+(5) **Whoever fires first won 88% of 187**, also from behind (24 of 34). Less building damage (`super.bld` 1) did little; `super.charge` 360 (was 240): from behind 47%. With it Hearth>Blight 28% of 143 -> ~40% of 144. The Countdown piece waits for the last 4 minutes by itself. `HEARTH_YIELD` 1.25, `GILDED_YIELD` 1.43.
+Final, seeds 809-811, both starts, 48 a pairing: 33/58/40. `GHAST.cost` 1.25: no clear difference (Ghasts do ~20,000 building damage a game against the Blight, its worst problem). Duels: the Warden is the best unit per Starshard (+0.5 to +0.8), yet the AI raises 0.4 a game. The Hearth loses 43 golems a game.
+Tools: `review.py DIR V,V` (every unit, upgrade, spending), `flow.py` (when games are decided), `first.py` (first superweapon). Wall check: the v0.42 music build had three Hoglins standing at a ring for a minute, 0 blocks broken; `wall.loops=1` (build input `tune`) repeats it on random spots: 51 passes, 0 failures; `Unit.wallDiag` is printed if it happens again.
+Self-tests 5 of 6 (a Cave Spider in spruce leaves, known), both two-player tests pass. Seeds used so far: up to 811.
 
 ROADMAP (decided with Zac, Dec 2026; in the design doc's Roadmap section):
 1. Speed slider + pause + no weather (done, v0.14).
