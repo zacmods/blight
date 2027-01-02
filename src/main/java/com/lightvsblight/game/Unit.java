@@ -670,6 +670,15 @@ public class Unit {
 	/** Lab knob walls.widen: 0 = big units break the block nearest to them, not the one beside the gap (before v0.37). */
 	private static final boolean GAP_WIDEN = Tune.f("walls.widen", 1f) > 0;
 
+	/** Diagnostics: what this unit thinks about the walls around it. */
+	public String wallDiag() {
+		Building near = match.nearestEnemyWall(faction, pos(), 3.5 + mob.getBbWidth() / 2);
+		return "walls: inTheWay=" + (inTheWay == null ? "-" : inTheWay.type + String.format(" %.1f off", inTheWay.distanceTo(pos()))) + " breach="
+				+ (breach == null ? "-" : String.format("%.1f off", breach.distanceTo(pos()))) + " near=" + (near == null ? "-" : String.format("%.1f off", near.distanceTo(pos())))
+				+ " range=" + range() + " fight=" + (fightUnit != null ? fightUnit.type : fightBuilding != null ? fightBuilding.type : "-") + " openings=" + (match.walk == null ? 0 : match.walk.openings)
+				+ "/" + seenOpenings + " walled=" + routeWalled + " checkIn=" + (wallCheckAt - match.tick) + " moved=" + (wallFrom == null ? "-" : String.format("%.1f", pos().distanceTo(wallFrom)));
+	}
+
 	private void breakThrough(Building b) {
 		inTheWay = b;
 		inTheWayUntil = match.tick + 20 * 25;

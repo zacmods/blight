@@ -117,6 +117,39 @@ public final class MatchManager {
 	private static int ringStage, ringUp;
 	private static final String[] RING_SQUADS = {"(foot soldiers)", "(big units)", "(mixed horde)"};
 
+	/** Flat reachable ground for the ring: the spot furthest from everything, or any of them. */
+	private static int[] ringSpot(Match m, boolean any) {
+		final int r = 5;
+		int bx = 0, bz = 0;
+		double best = -1;
+		java.util.List<int[]> spots = new java.util.ArrayList<>();
+		for (int x = m.x0 + 24; x < m.x0 + Match.SIZE - 24; x += 2) {
+			spot:
+			for (int z = m.z0 + 24; z < m.z0 + Match.SIZE - 24; z += 2) {
+				double far = Double.MAX_VALUE;
+				for (Building b : m.buildings) far = Math.min(far, b.distanceTo(new Vec3(x, 80, z)));
+				for (Sites.Site site : m.sites.list) far = Math.min(far, Math.hypot(site.pos().x - x, site.pos().z - z));
+				for (StarshardField field : m.fields) far = Math.min(far, Math.hypot(field.core.getX() - x, field.core.getZ() - z));
+				if (far < 30 || !any && far <= best) continue;
+				int h = m.walk.height(x, z);
+				for (int dx = -r - 9; dx <= r + 9; dx++) {
+					for (int dz = -r - 2; dz <= r + 2; dz++) {
+						if (!m.walk.dryReachable(x + dx, z + dz) || Math.abs(m.walk.height(x + dx, z + dz) - h) > 1) continue spot;
+					}
+				}
+				if (any) spots.add(new int[]{x, z});
+				else best = far;
+				bx = x;
+				bz = z;
+			}
+		}
+		if (any) return spots.isEmpty() ? null : spots.get(m.level.getRandom().nextInt(spots.size()));
+		return best < 0 ? null : new int[]{bx, bz};
+	}
+
+	/** Lab knob wall.loops: 1 = after the three squads, big squads go at rings on random spots until the test ends. */
+	private static final boolean RING_LOOPS = Tune.f("wall.loops", 0f) > 0;
+
 	/**
 	 * Wall check: a building ringed by walls with no way in, far from everything, and a squad sent at it. It must break an
 	 * opening, go through it and hit the building, and leave the rest of the ring alone.
@@ -129,33 +162,11 @@ public final class MatchManager {
 			ringAt = null;
 			Faction hearth = m.faction(Side.HEARTH);
 			if (hearth == null || m.walk == null) return;
-			final int r = 5;
-			int bx = 0, bz = 0;
-			double best = -1;
-			for (int x = m.x0 + 24; x < m.x0 + Match.SIZE - 24; x += 2) {
-				spot:
-				for (int z = m.z0 + 24; z < m.z0 + Match.SIZE - 24; z += 2) {
-					double far = Double.MAX_VALUE;
-					for (Building b : m.buildings) far = Math.min(far, b.distanceTo(new Vec3(x, 80, z)));
-					for (Sites.Site site : m.sites.list) far = Math.min(far, Math.hypot(site.pos().x - x, site.pos().z - z));
-					for (StarshardField field : m.fields) far = Math.min(far, Math.hypot(field.core.getX() - x, field.core.getZ() - z));
-					if (far < 30 || far <= best) continue;
-					int h = m.walk.height(x, z);
-					for (int dx = -r - 9; dx <= r + 9; dx++) {
-						for (int dz = -r - 2; dz <= r + 2; dz++) {
-							if (!m.walk.dryReachable(x + dx, z + dz) || Math.abs(m.walk.height(x + dx, z + dz) - h) > 1) continue spot;
-						}
-					}
-					best = far;
-					bx = x;
-					bz = z;
-				}
-			}
-			if (best < 0) {
+			ringAt = ringSpot(m, false);
+			if (ringAt == null) {
 				LightVsBlight.LOGGER.info("LVB SELFTEST: wall check skipped, no flat ground on this map");
 				return;
 			}
-			ringAt = new int[]{bx, bz};
 			ringStage = 0;
 			ringUp = m.playTicks;
 		}
@@ -197,7 +208,7 @@ public final class MatchManager {
 			LightVsBlight.LOGGER.info("LVB SELFTEST: wall check {} at {} s, {} of {} wall blocks down, building at {} of {}, squad {}", RING_SQUADS[ringStage], (m.playTicks - ringUp) / 20, down, testRing.size(),
 					Math.round(ringed.hp), Math.round(ringedHp), testBreakers.stream().filter(Unit::alive).map(u -> Math.round(ringed.distanceTo(u.pos())) + "b " + u.order).toList());
 			boolean hit = ringed.hp < ringedHp;
-			if (!hit && down > 0 && (m.playTicks - ringUp) % 200 == 0) {
+			if (!hit && ((m.playTicks - ringUp) % 200 == 0 && down > 0 || (m.playTicks - ringUp) % 400 == 0)) {
 				// an opening, and still nobody at the building: what does the gap look like, and what are they doing?
 				for (Building b : testRing) {
 					if (!b.destroyed) continue;
@@ -208,7 +219,7 @@ public final class MatchManager {
 					}
 					LightVsBlight.LOGGER.info("LVB SELFTEST: wall check gap at {},{}: heights around it{} (x: not walkable)", b.minX(), b.minZ(), ground);
 				}
-				for (Unit u : testBreakers) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: wall check unit {} | {}", u.stallDiag(), u.walkTrace());
+				for (Unit u : testBreakers) if (u.alive()) LightVsBlight.LOGGER.info("LVB SELFTEST: wall check unit {} | {} | {}", u.wallDiag(), u.stallDiag(), u.walkTrace());
 			}
 			boolean done = ringStage == 2 ? ringed.destroyed || ringed.hp <= 0 : hit;
 			int most = ringStage == 0 ? 4 : 10;
@@ -221,8 +232,14 @@ public final class MatchManager {
 				for (Building b : testRing) if (!b.destroyed) m.removeQuietly(b);
 				if (!ringed.destroyed) m.removeQuietly(ringed);
 				ringed = null;
-				if (++ringStage > 2) ringAt = null;
-				else ringUp = m.playTicks + 100;
+				if (++ringStage > 2) {
+					ringAt = RING_LOOPS && m.playTicks < 20 * 410 ? ringSpot(m, true) : null;
+					ringStage = 1;
+				} else if (RING_LOOPS && ringStage == 2 && m.playTicks > 20 * 90) {
+					ringAt = m.playTicks < 20 * 410 ? ringSpot(m, true) : null;
+					ringStage = 1;
+				}
+				ringUp = m.playTicks + 40;
 			}
 		}
 	}
